@@ -4,6 +4,7 @@ const NAME_COLLATOR = new Intl.Collator(undefined, {
   sensitivity: "base",
   numeric: false,
 });
+const PAGE_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 type TreeNode = {
   type: "file" | "directory";
@@ -98,7 +99,7 @@ export function cloneAndSortTree(node: TreeNode, sortMode: string): TreeNode {
   };
 }
 
-export function flattenTree(tree: TreeNode) {
+export function flattenTree(tree: TreeNode, options?: { naturalImageOrder: boolean }) {
   const nodesByPath = new Map<string, TreeNode>();
   const folderImages = new Map<string, string[]>();
   const folderPreviewables = new Map<string, string[]>();
@@ -111,10 +112,9 @@ export function flattenTree(tree: TreeNode) {
       const imageChildren = directoryChildren.filter(
         (child) => classifyNodeKind(child) === "image",
       );
-      folderImages.set(
-        node.path,
-        imageChildren.map((child) => child.path),
-      );
+      const imagePaths = imageChildren.map((child) => child.path);
+      if (options?.naturalImageOrder) imagePaths.sort(PAGE_COLLATOR.compare);
+      folderImages.set(node.path, imagePaths);
       folderPreviewables.set(
         node.path,
         directoryChildren

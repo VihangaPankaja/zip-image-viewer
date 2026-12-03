@@ -14,7 +14,10 @@ const createObjectURL = vi.fn(() => "blob:preview");
 const revokeObjectURL = vi.fn();
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response()));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(response())),
+  );
   createObjectURL.mockClear();
   revokeObjectURL.mockClear();
   vi.spyOn(URL, "createObjectURL").mockImplementation(createObjectURL);
@@ -52,6 +55,17 @@ it("does not recreate an image URL after its session cache is cleared", async ()
   expect(await pending).toBe("");
   expect(createObjectURL).not.toHaveBeenCalled();
   expect(await result.current.loadImagePreview("photo.jpg", "balanced")).toBe("blob:preview");
+});
+
+it("evicts older previews when turning through a large album", async () => {
+  const { result } = renderHook(() => useImagePreviewCache(initial));
+  for (let page = 1; page <= 13; page++)
+    await result.current.loadImagePreview(`page${page}.jpg`, "balanced");
+  expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:preview");
+  await result.current.loadImagePreview("page13.jpg", "balanced");
+  expect(fetch).toHaveBeenCalledTimes(13);
+  await result.current.loadImagePreview("page1.jpg", "balanced");
+  expect(fetch).toHaveBeenCalledTimes(14);
 });
 
 it("keeps a replacement request when an older cleared request fails", async () => {

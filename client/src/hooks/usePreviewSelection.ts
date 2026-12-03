@@ -28,6 +28,7 @@ type UsePreviewSelectionParams = {
   sortMode: string;
   selectedPath: string;
   previewQuality: string;
+  slideshowOpen: boolean;
 };
 
 type FlatPreviewData = ReturnType<typeof flattenTree>;
@@ -59,18 +60,14 @@ function buildPreviewUrls(
 
 function buildImageItems(
   paths: readonly string[],
+  currentIndex: number,
   flatData: FlatPreviewData | null,
   sessionId: string,
-  quality: string,
 ) {
-  return paths.map((path) => ({
+  const start = Math.min(Math.max(0, currentIndex - 3), Math.max(0, paths.length - 7));
+  return paths.slice(start, start + 7).map((path) => ({
     path,
     name: flatData?.nodesByPath.get(path)?.name || path.split("/").at(-1) || path,
-    url: buildFileUrl(sessionId, path),
-    previewUrl: buildFileUrl(sessionId, path, {
-      imagePreview: true,
-      quality,
-    }),
     thumbnailUrl: buildFileUrl(sessionId, path, {
       thumbnail: true,
       size: STRIP_THUMB_SIZE,
@@ -98,6 +95,7 @@ export function usePreviewSelection({
   sortMode,
   selectedPath,
   previewQuality,
+  slideshowOpen,
 }: UsePreviewSelectionParams) {
   const sortedTree = useMemo(() => {
     if (!session?.tree) {
@@ -107,7 +105,10 @@ export function usePreviewSelection({
     return cloneAndSortTree(session.tree, sortMode);
   }, [session, sortMode]);
 
-  const flatData = useMemo(() => (sortedTree ? flattenTree(sortedTree) : null), [sortedTree]);
+  const flatData = useMemo(
+    () => (sortedTree ? flattenTree(sortedTree, { naturalImageOrder: slideshowOpen }) : null),
+    [sortedTree, slideshowOpen],
+  );
 
   const selectedNode = flatData?.nodesByPath.get(selectedPath) || null;
   const selectedKind = classifyNodeKind(selectedNode);
@@ -127,9 +128,9 @@ export function usePreviewSelection({
   const urls = buildPreviewUrls(session?.id || "", selectedNode, selectedKind, previewQuality);
   const currentFolderImageItems = buildImageItems(
     currentFolderImages,
+    currentImageIndex,
     flatData,
     session?.id || "",
-    previewQuality,
   );
 
   const navigation = buildImageNavigation(currentFolderImages, currentImageIndex, flatData);

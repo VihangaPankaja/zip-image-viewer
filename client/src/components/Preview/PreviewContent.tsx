@@ -140,9 +140,7 @@ function SelectedPreview({
 }) {
   const { selectedKind, formatBytes, formatDate, textPreview } = props;
   if (selectedKind === "image") {
-    return (
-      <ImagePreviewContent key={props.selectedFileUrl} {...props} selectedNode={selectedFile} />
-    );
+    return <ImagePreviewContent {...props} selectedNode={selectedFile} />;
   }
   if (selectedKind === "text") {
     return (

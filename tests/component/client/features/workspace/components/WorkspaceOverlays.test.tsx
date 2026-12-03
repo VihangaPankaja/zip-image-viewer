@@ -6,6 +6,7 @@ describe("WorkspaceOverlays", () => {
     render(
       <WorkspaceOverlays
         currentFolderImages={["one.jpg"]}
+        currentFolderImageItems={[]}
         currentImageIndex={0}
         explorerModalOpen={false}
         formatBytes={() => "1 KB"}
@@ -17,16 +18,18 @@ describe("WorkspaceOverlays", () => {
         onSelectPath={vi.fn()}
         previousImageName=""
         previousImagePath="one.jpg"
-        selectedImageUrl="/one.jpg"
+        readingRtl={false}
+        selectedImagePreviewUrl="/one.jpg"
+        selectedImageUrl=""
         selectedKind="image"
         selectedNode={{ name: "one.jpg" }}
         selectedPath="one.jpg"
         setExplorerModalOpen={vi.fn()}
+        setReadingRtl={vi.fn()}
         setSlideshowChromeHidden={vi.fn()}
         setSlideshowFitMode={vi.fn()}
         slideshowChromeHidden={false}
         slideshowFitMode="best-fit"
-        slideshowFitOptions={[{ value: "best-fit", label: "Best fit" }]}
         slideshowOpen
         sortedTree={null}
       />,

@@ -70,7 +70,7 @@ export function createSession(
   entries: Awaited<ReturnType<typeof extractSessionSource>>,
 ): Session {
   const archiveName = path.basename(sourceName) || "download";
-  const rootName = archiveName.replace(/\.(zip|rar|7z|tar|gz|tgz)$/i, "") || archiveName;
+  const rootName = archiveName.replace(/\.(zip|cbz|rar|cbr|7z|tar|gz|tgz)$/i, "") || archiveName;
   const { tree, firstFilePath, stats } = buildTree(entries, rootName);
   const videoCount = entries.filter(
     ({ type, relativePath }) =>

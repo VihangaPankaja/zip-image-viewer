@@ -76,11 +76,13 @@ export function useKeyboardShortcuts({
 }
 
 function handleKeyboardShortcut(event: KeyboardEvent, context: UseKeyboardShortcutsParams): void {
+  const target = event.target instanceof Element ? event.target : null;
+  const readerNavigation = context.slideshowOpen && target?.matches("[data-image-navigation]");
   if (
     event.defaultPrevented ||
     (document.querySelector("dialog[open]") && !context.slideshowOpen) ||
-    isInteractiveTarget(event.target instanceof Element ? event.target : null) ||
-    isInteractiveTarget(document.activeElement)
+    (!readerNavigation &&
+      (isInteractiveTarget(target) || isInteractiveTarget(document.activeElement)))
   ) {
     return;
   }

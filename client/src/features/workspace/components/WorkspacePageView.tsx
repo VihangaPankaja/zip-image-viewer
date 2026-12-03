@@ -3,7 +3,6 @@ import { WorkspaceSettings } from "./WorkspaceSettings";
 import { useState } from "react";
 import { SessionStorageDialog } from "./SessionStorageDialog";
 import { SessionRail } from "../../../components/Workspace/SessionRail";
-import { SLIDESHOW_FIT_OPTIONS } from "../../../lib/appConstants";
 import { formatBytes, formatDate } from "../../../lib/formatterUtils";
 import type { WorkspacePageController } from "../useWorkspacePageController";
 import { WorkspaceAppBar } from "./WorkspaceAppBar";
@@ -175,8 +174,7 @@ function WorkspacePageOverlays({ controller }: ViewProps) {
       onCloseExplorer={() => state.setExplorerModalOpen(false)}
       onCloseSlideshow={() => state.setSlideshowOpen(false)}
       onSelectPath={state.setSelectedPath}
-      selectedImageUrl={image.selectedImageSrc || selection.selectedImagePreviewUrl}
-      slideshowFitOptions={SLIDESHOW_FIT_OPTIONS}
+      selectedImageUrl={image.selectedImageSrc}
     />
   );
 }

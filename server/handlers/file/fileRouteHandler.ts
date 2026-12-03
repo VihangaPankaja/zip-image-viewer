@@ -178,7 +178,7 @@ async function serveImagePreview(
       context.targetPath,
       quality,
     );
-    res.type("image/jpeg");
+    res.type(previewPath === context.targetPath ? context.contentType : "image/jpeg");
     createReadStream(previewPath).pipe(res);
   } catch (error) {
     deps.logEvent("warn", "session.image_preview.failed", {

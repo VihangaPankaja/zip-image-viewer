@@ -110,6 +110,9 @@ export async function verifyArchiveMatrix(
     create(filename, ["-tzip", `-mm=${method}`]);
     await verify(filename, `zip-${method}`, true);
   }
+  const comicZip = path.join(root, "comic.cbz");
+  create(comicZip, ["-tzip", "-mm=Deflate"]);
+  await verify(comicZip, "comic-zip", true);
   for (const method of ["LZMA", "LZMA2"]) {
     const filename = path.join(root, `${method}.7z`);
     create(filename, ["-t7z", `-m0=${method}`]);
@@ -205,6 +208,7 @@ export async function verifyArchiveMatrix(
   }
   for (const [name, member, size, checksum] of [
     [samples[0].name, "test.bin", 1200, 0x7cca70cd],
+    ["comic.cbr", "test.bin", 1200, 0x7cca70cd],
     [
       samples[1].name.replace(".part1.rar", ".part01.rar"),
       "LibarchiveAddingTest.html",
@@ -214,6 +218,8 @@ export async function verifyArchiveMatrix(
   ]) {
     const filename = path.join(root, name),
       output = path.join(root, `${name}-output`);
+    if (name === "comic.cbr")
+      await writeFile(filename, await readFile(path.join(root, samples[0].name)));
     await mkdir(output);
     assert.equal((await inspect7zip(executable, filename)).entries[0].size, size);
     await extractWith7zip(executable, filename, output);

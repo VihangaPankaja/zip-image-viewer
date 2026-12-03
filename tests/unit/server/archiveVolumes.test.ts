@@ -42,6 +42,8 @@ test("groups numbered 7z and RAR volumes by their full path and orders volume on
   expect(archiveVolume("book.part02.rar")?.first).toBe("book.part01.rar");
   expect(isArchiveName("book.7z.002")).toBe(true);
   expect(isArchiveName("book.part01.rar")).toBe(true);
+  expect(isArchiveName("book.CBZ")).toBe(true);
+  expect(isArchiveName("book.CBR")).toBe(true);
   expect(isArchiveName("photo.001")).toBe(false);
 });
 

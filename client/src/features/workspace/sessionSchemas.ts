@@ -1,7 +1,7 @@
 import "zod/compile";
 import { z } from "zod";
 
-export type SessionTree = {
+type SessionTree = {
   children?: SessionTree[];
   extension?: string;
   modifiedAt?: number;

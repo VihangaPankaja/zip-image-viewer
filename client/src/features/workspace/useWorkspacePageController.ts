@@ -22,6 +22,7 @@ function useWorkspaceMedia(state: WorkspacePageState) {
     previewQuality: state.previewQuality,
     selectedPath: state.selectedPath,
     session: state.session,
+    slideshowOpen: state.slideshowOpen,
     sortMode: state.sortMode,
   });
   const text = useTextPreview({
@@ -80,18 +81,35 @@ function useWorkspaceKeyboard(
   settings: WorkspaceSettings,
   media: WorkspaceMedia,
 ): void {
+  const { selection } = media;
+  const reading = state.slideshowOpen && selection.selectedKind === "image";
   useKeyboardShortcuts({
-    currentFolderImages: media.selection.currentFolderPreviewables,
-    currentImageIndex: state.activeView === "explore" ? media.selection.currentPreviewIndex : -1,
+    currentFolderImages: reading
+      ? selection.currentFolderImages
+      : selection.currentFolderPreviewables,
+    currentImageIndex:
+      state.activeView === "explore"
+        ? reading
+          ? selection.currentImageIndex
+          : selection.currentPreviewIndex
+        : -1,
     keyboardSettings: settings.keyboardSettings,
-    nextImagePath: media.selection.nextPreviewPath,
-    previousImagePath: media.selection.previousPreviewPath,
-    selectedKind: state.activeView === "explore" ? media.selection.selectedKind : "",
+    nextImagePath: reading
+      ? state.readingRtl
+        ? selection.previousImagePath
+        : selection.nextImagePath
+      : selection.nextPreviewPath,
+    previousImagePath: reading
+      ? state.readingRtl
+        ? selection.nextImagePath
+        : selection.previousImagePath
+      : selection.previousPreviewPath,
+    selectedKind: state.activeView === "explore" ? selection.selectedKind : "",
     setSelectedPath: state.setSelectedPath,
     setSlideshowOpen: state.setSlideshowOpen,
     setVideoPlaybackRate: media.video.setVideoPlaybackRate,
     setVideoVolume: media.video.setVideoVolume,
-    slideshowOpen: state.slideshowOpen,
+    slideshowOpen: reading,
     videoRef: media.video.videoRef,
     videoShellRef: media.video.videoShellRef,
   });
