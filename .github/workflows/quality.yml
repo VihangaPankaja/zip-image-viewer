@@ -168,9 +168,9 @@ jobs:
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
-      - name: Use Ubuntu archive for browser dependencies
+      - name: Use HTTPS for Ubuntu packages
         if: runner.os == 'Linux'
-        run: sudo sed -i 's|azure.archive.ubuntu.com|archive.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
+        run: sudo sed -Ei 's|https?://(azure\.)?archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
       - run: vp exec playwright install --with-deps ${{ matrix.browser }}
       - name: Enable WebKit keyboard navigation through all controls
         if: runner.os == 'macOS'

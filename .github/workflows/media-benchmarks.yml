@@ -41,6 +41,8 @@ jobs:
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
+      - name: Use HTTPS for Ubuntu packages
+        run: sudo sed -Ei 's|https?://(azure\.)?archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
       - run: vp exec playwright install --with-deps chromium
       # Keep workloads sequential so encoders do not distort measurements.
       - name: Measure host encoders and CPU fallback
