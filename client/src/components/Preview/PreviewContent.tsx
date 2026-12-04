@@ -5,6 +5,7 @@ import { TextPreviewContent } from "./TextPreviewContent";
 import { VideoPreviewContent } from "./VideoPreviewContent";
 import { AudioPreviewContent } from "./AudioPreviewContent";
 import { BinaryPreviewContent } from "./BinaryPreviewContent";
+import { PdfPreviewContent } from "./PdfPreviewContent";
 import type {
   ImagePreviewProps,
   PreviewFileNode,
@@ -152,6 +153,9 @@ function SelectedPreview({
         textPreview={textPreview}
       />
     );
+  }
+  if (selectedKind === "pdf") {
+    return <PdfPreviewContent key={props.selectedFileUrl} url={props.selectedFileUrl} />;
   }
   if (selectedKind === "video") {
     return <VideoPreviewContent {...props} selectedNode={selectedFile} />;

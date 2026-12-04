@@ -92,6 +92,58 @@
   object-fit: contain;
 }
 
+.pdf-preview,
+.pdf-password {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+.pdf-password label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pdf-page-controls,
+.pdf-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pdf-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.pdf-search input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.pdf-search-result:empty {
+  display: none;
+}
+
+.pdf-page-scroll {
+  min-height: 160px;
+  max-height: min(68dvh, 760px);
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.pdf-page-scroll canvas:not([hidden]) {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+}
+
 .text-preview {
   display: grid;
   gap: var(--space-2);
@@ -104,7 +156,7 @@
   color: var(--text);
 }
 
-.preview-panel:has(.text-preview) {
+.preview-panel:has(.text-preview, .pdf-preview) {
   flex: 0 0 auto;
 }
 

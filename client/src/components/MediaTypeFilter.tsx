@@ -20,6 +20,7 @@ export function MediaTypeFilter({
         <option value="video">Videos</option>
         <option value="audio">Audio</option>
         <option value="text">Text</option>
+        <option value="pdf">PDFs</option>
         <option value="binary">Other files</option>
       </select>
     </label>

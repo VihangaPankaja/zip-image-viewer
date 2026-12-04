@@ -250,7 +250,7 @@ const archiveManifestSchema = archiveSummarySchema.extend({
 });
 export type ArchiveManifest = z.infer<typeof archiveManifestSchema>;
 
-const workspaceMediaSchema = z.enum(["all", "image", "video", "audio", "text", "binary"]);
+const workspaceMediaSchema = z.enum(["all", "image", "video", "audio", "text", "pdf", "binary"]);
 export const workspaceLocationSchema = z.object({
   live: z
     .object({ jobId: z.string().min(1).max(200), fileId: z.string().min(1).max(200) })

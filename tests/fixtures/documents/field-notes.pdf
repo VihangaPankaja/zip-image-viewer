@@ -1,0 +1,205 @@
+%PDF-1.3
+%‚„œ”
+1 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+/OpenAction <<
+/S /JavaScript
+/JS (app\056alert\050\047PDF fixture action\047\051)
+>>
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 3
+/Kids [ 3 0 R 6 0 R 8 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 520 640 ]
+/Parent 2 0 R
+/Contents 11 0 R
+/Annots [ 5 0 R ]
+>>
+endobj
+4 0 obj
+<<
+/Length 346
+>>
+stream
+
+0.94 0.97 0.96 rg 0 0 520 640 re f
+0.08 0.20 0.18 rg 0 490 520 150 re f
+0.75 0.89 0.83 rg BT /F1 12 Tf 36 592 Td (FIELD GUIDE / 01) Tj ET
+1 1 1 rg BT /F1 31 Tf 36 535 Td (Field notes) Tj ET
+0.08 0.20 0.18 rg BT /F1 13 Tf 36 450 Td (Keep source files where you can find them before importing documents.) Tj ET
+0.82 0.89 0.86 rg 36 420 448 1 re f
+
+endstream
+endobj
+5 0 obj
+<<
+/Type /Annot
+/Subtype /Link
+/P 3 0 R
+/Rect [ 31 438 475 468 ]
+/H /I
+/Border [ 2 2 2 ]
+/A <<
+/S /URI
+/URI (https\072\057\057example\056invalid\057pdf\055annotation)
+>>
+>>
+endobj
+6 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 520 640 ]
+/Parent 2 0 R
+/Contents 12 0 R
+>>
+endobj
+7 0 obj
+<<
+/Length 347
+>>
+stream
+
+0.94 0.97 0.96 rg 0 0 520 640 re f
+0.08 0.20 0.18 rg 0 490 520 150 re f
+0.75 0.89 0.83 rg BT /F1 12 Tf 36 592 Td (FIELD GUIDE / 02) Tj ET
+1 1 1 rg BT /F1 31 Tf 36 535 Td (Storage checklist) Tj ET
+0.08 0.20 0.18 rg BT /F1 13 Tf 36 450 Td (Verify the workspace files before clearing downloaded originals.) Tj ET
+0.82 0.89 0.86 rg 36 420 448 1 re f
+
+endstream
+endobj
+8 0 obj
+<<
+/Type /Page
+/Resources <<
+/Font <<
+/F1 <<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+>>
+>>
+/MediaBox [ 0.0 0.0 520 640 ]
+/Parent 2 0 R
+/Contents 13 0 R
+>>
+endobj
+9 0 obj
+<<
+/Length 354
+>>
+stream
+
+0.94 0.97 0.96 rg 0 0 520 640 re f
+0.08 0.20 0.18 rg 0 490 520 150 re f
+0.75 0.89 0.83 rg BT /F1 12 Tf 36 592 Td (FIELD GUIDE / 03) Tj ET
+1 1 1 rg BT /F1 31 Tf 36 535 Td (After an interrupted import) Tj ET
+0.08 0.20 0.18 rg BT /F1 13 Tf 36 450 Td (Use the source file to retry when local storage is available.) Tj ET
+0.82 0.89 0.86 rg 36 420 448 1 re f
+
+endstream
+endobj
+10 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+11 0 obj
+<<
+/Length 346
+>>
+stream
+
+0.94 0.97 0.96 rg 0 0 520 640 re f
+0.08 0.20 0.18 rg 0 490 520 150 re f
+0.75 0.89 0.83 rg BT /F1 12 Tf 36 592 Td (FIELD GUIDE / 01) Tj ET
+1 1 1 rg BT /F1 31 Tf 36 535 Td (Field notes) Tj ET
+0.08 0.20 0.18 rg BT /F1 13 Tf 36 450 Td (Keep source files where you can find them before importing documents.) Tj ET
+0.82 0.89 0.86 rg 36 420 448 1 re f
+
+endstream
+endobj
+12 0 obj
+<<
+/Length 347
+>>
+stream
+
+0.94 0.97 0.96 rg 0 0 520 640 re f
+0.08 0.20 0.18 rg 0 490 520 150 re f
+0.75 0.89 0.83 rg BT /F1 12 Tf 36 592 Td (FIELD GUIDE / 02) Tj ET
+1 1 1 rg BT /F1 31 Tf 36 535 Td (Storage checklist) Tj ET
+0.08 0.20 0.18 rg BT /F1 13 Tf 36 450 Td (Verify the workspace files before clearing downloaded originals.) Tj ET
+0.82 0.89 0.86 rg 36 420 448 1 re f
+
+endstream
+endobj
+13 0 obj
+<<
+/Length 354
+>>
+stream
+
+0.94 0.97 0.96 rg 0 0 520 640 re f
+0.08 0.20 0.18 rg 0 490 520 150 re f
+0.75 0.89 0.83 rg BT /F1 12 Tf 36 592 Td (FIELD GUIDE / 03) Tj ET
+1 1 1 rg BT /F1 31 Tf 36 535 Td (After an interrupted import) Tj ET
+0.08 0.20 0.18 rg BT /F1 13 Tf 36 450 Td (Use the source file to retry when local storage is available.) Tj ET
+0.82 0.89 0.86 rg 36 420 448 1 re f
+
+endstream
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000015 00000 n 
+0000000150 00000 n 
+0000000221 00000 n 
+0000000421 00000 n 
+0000000818 00000 n 
+0000001006 00000 n 
+0000001188 00000 n 
+0000001586 00000 n 
+0000001768 00000 n 
+0000002173 00000 n 
+0000002213 00000 n 
+0000002611 00000 n 
+0000003010 00000 n 
+trailer
+<<
+/Size 14
+/Root 1 0 R
+/Info 10 0 R
+>>
+startxref
+3416
+%%EOF
