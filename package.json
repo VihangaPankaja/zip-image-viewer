@@ -83,7 +83,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "catalog:",
     "concurrently": "^10.0.7",
-    "fallow": "^3.51.0",
+    "fallow": "^3.40.0",
     "jsdom": "^31.0.1",
     "postcss-html": "2.0.1",
     "stylelint": "17.16.0",
