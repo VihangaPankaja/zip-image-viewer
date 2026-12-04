@@ -34,7 +34,7 @@ function iconForNode(node: ExplorerNode | null | undefined) {
   if (kind === "image") return <FileImage size={14} />;
   if (kind === "video") return <FileVideo size={14} />;
   if (kind === "audio") return <FileAudio size={14} />;
-  if (kind === "text") return <FileText size={14} />;
+  if (kind === "text" || kind === "pdf") return <FileText size={14} />;
   if (["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz"].includes(ext))
     return <FileArchive size={14} />;
   return <File size={14} />;

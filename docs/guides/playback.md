@@ -1,6 +1,6 @@
 # Media playback
 
-Choose a file in **Explore** to open an image, text, audio or video preview.
+Choose a file in **Explore** to open an image, text, PDF, audio or video preview.
 **Open raw** opens the original file. Files without an inline preview can still
 be opened or downloaded.
 
@@ -47,6 +47,21 @@ malformed records are labelled; Raw text retains the loaded source.
 The text cache evicts the least recently used chunks above 2 MiB of retained
 string and metadata bytes. Changing selection cancels the previous request;
 closing or resetting the session clears its text cache.
+
+## PDF documents
+
+In **Explore**, select a PDF. Use **Previous page**, **Next page** and **Zoom**
+to read it. **Find page** jumps to the next page with matching text, wrapping
+through the document. Search uses embedded text and scans up to one million
+characters per request. Scanned images need an embedded text layer to match.
+
+The preview accepts PDFs up to 24 MiB and 200 pages. It renders one page at a
+time, with up to four million canvas pixels. Embedded images above 16 million
+pixels may be omitted. Loading, rendering and search each have a 15-second limit. Use
+**Download original** to open a file that exceeds these limits in a PDF reader.
+
+PDF passwords are used in the current browser preview. Embedded scripts, forms
+and links are inactive in the preview. Office documents can be downloaded.
 
 ## Audio playback and queues
 

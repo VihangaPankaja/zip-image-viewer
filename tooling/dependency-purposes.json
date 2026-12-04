@@ -13,6 +13,7 @@
   "lucide-react": "Interface icons",
   "mime-types": "HTTP media MIME lookup",
   "parse5": "Bounded HTML5 inspection of unexpected HTTP login and error responses",
+  "pdfjs-dist": "Render and search PDF pages in the browser preview",
   "react": "Interface components and state",
   "react-dom": "Browser rendering for React",
   "react-resizable-panels": "Resizable workspace panels",

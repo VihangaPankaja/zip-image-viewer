@@ -26,6 +26,8 @@ catalog:
   vite-plus: 1.9.0
   "@vitest/coverage-v8": 5.1.2
 overrides:
+  # The PDF preview uses browser canvas. Leave PDF.js's optional Node renderer uninstalled.
+  "pdfjs-dist>@napi-rs/canvas": "-"
   # Match the runner pinned for https://github.com/microsoft/playwright/issues/43967.
   "@axe-core/playwright>playwright-core": 1.64.1
   vite@*: "catalog:"

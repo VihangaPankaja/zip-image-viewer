@@ -47,6 +47,7 @@ export function classifyExtension(extension: string | undefined | null): Preview
   if (VIDEO_EXTENSIONS.has(ext)) return "video";
   if (AUDIO_EXTENSIONS.has(ext)) return "audio";
   if (TEXT_EXTENSIONS.has(ext)) return "text";
+  if (ext === "pdf") return "pdf";
   return "binary";
 }
 
