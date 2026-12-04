@@ -6,7 +6,7 @@ import { zipBytes } from "../fixtures/zipBytes";
 import { setCssViewport } from "./helpers/viewport";
 import { tapVisibleTarget } from "./touch";
 
-test.use({ hasTouch: true });
+test.use({ hasTouch: true, reducedMotion: "reduce" });
 
 async function pickFile(page: Page, name: string) {
   const files = page.locator('label[for="workspace-pane-files"]');
@@ -14,6 +14,22 @@ async function pickFile(page: Page, name: string) {
   await tapVisibleTarget(page.getByRole("treeitem", { name: new RegExp(name) }));
   const preview = page.locator('label[for="workspace-pane-preview"]');
   if (await preview.isVisible()) await tapVisibleTarget(preview);
+}
+
+async function openPdfArchive(page: Page, origin: string, archive: Buffer) {
+  await page.goto(origin);
+  await page.getByLabel("Choose local files", { exact: true }).setInputFiles({
+    name: "documents.zip",
+    mimeType: "application/zip",
+    buffer: archive,
+  });
+  await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+  await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
+  await page
+    .locator(".download-row")
+    .filter({ hasText: "documents.zip" })
+    .getByRole("button", { name: "Open", exact: true })
+    .click();
 }
 
 async function expectRenderedPdfPage(page: Page, number: number) {
@@ -65,19 +81,7 @@ test("PDF preview renders and searches archive files, with bounded and locked st
 
     await page.emulateMedia({ colorScheme: "dark" });
     await setCssViewport(page, 1440, 900);
-    await page.goto(app.origin);
-    await page.getByLabel("Choose local files", { exact: true }).setInputFiles({
-      name: "documents.zip",
-      mimeType: "application/zip",
-      buffer: archive,
-    });
-    await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
-    await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
-    await page
-      .locator(".download-row")
-      .filter({ hasText: "documents.zip" })
-      .getByRole("button", { name: "Open", exact: true })
-      .click();
+    await openPdfArchive(page, app.origin, archive);
     await pickFile(page, "field-notes.pdf");
 
     const pdf = page.getByRole("region", { name: "PDF preview", exact: true });
@@ -105,7 +109,9 @@ test("PDF preview renders and searches archive files, with bounded and locked st
     const axe = new AxeBuilder({ page }).include(".pdf-preview").setLegacyMode();
     expect((await axe.analyze()).violations).toEqual([]);
     await page.emulateMedia({ colorScheme: "light" });
+    await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expectRenderedPdfPage(page, 1);
     expect((await axe.analyze()).violations).toEqual([]);
     await page.emulateMedia({ colorScheme: "dark" });
 
@@ -148,6 +154,42 @@ test("PDF preview renders and searches archive files, with bounded and locked st
     await original.click();
     expect(await readFile(await (await download).path())).toEqual(office.data);
     expect(pageErrors).toEqual([]);
+  } finally {
+    await page.goto("about:blank").catch(() => undefined);
+    await app.close();
+  }
+});
+
+test("PDF preview loads packaged maps to render and search Japanese text", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  if (!baseURL) throw new Error("Missing frontend URL");
+  const app = await startLocalImportApp(baseURL);
+  try {
+    const name = "cjk-notes.pdf";
+    const bytes = await readFile(new URL("../fixtures/documents/cjk-notes.pdf", import.meta.url));
+    const maps: string[] = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (response.ok() && url.origin === app.origin && url.pathname.endsWith(".bcmap")) {
+        maps.push(url.pathname);
+      }
+    });
+    await setCssViewport(page, 1440, 900);
+    await openPdfArchive(page, app.origin, zipBytes([{ name, data: bytes }]));
+    await pickFile(page, name);
+    const pdf = page.getByRole("region", { name: "PDF preview", exact: true });
+    await expect(pdf.getByRole("img", { name: "PDF page 1 of 1" })).toBeVisible({
+      timeout: 20_000,
+    });
+    const search = pdf.getByRole("searchbox", { name: "Find text in PDF" });
+    await search.fill("日本語");
+    await search.press("Enter");
+    await expect(pdf.getByText("Match on page 1.")).toBeVisible();
+    expect(maps.some((map) => map.includes("90ms-RKSJ-H"))).toBe(true);
+    expect(maps.some((map) => map.includes("Adobe-Japan1-UCS2"))).toBe(true);
   } finally {
     await page.goto("about:blank").catch(() => undefined);
     await app.close();

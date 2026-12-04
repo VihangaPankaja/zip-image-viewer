@@ -11,46 +11,6 @@ const PDF_ZOOM = [
   { value: 200, label: "200% of fit" },
 ];
 
-async function findPage(
-  document: PDFDocumentProxy,
-  start: number,
-  query: string,
-  signal: AbortSignal,
-) {
-  let remaining = 1_000_000;
-  for (let index = 0; index < document.numPages; index++) {
-    signal.throwIfAborted();
-    const number = ((start - 1 + index) % document.numPages) + 1;
-    const page = await document.getPage(number);
-    let tail = "";
-    type TextContent = Awaited<ReturnType<PDFPageProxy["getTextContent"]>>;
-    signal.throwIfAborted();
-    const reader = (page.streamTextContent() as ReadableStream<TextContent>).getReader();
-    let matched = false;
-    try {
-      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-        signal.throwIfAborted();
-        for (const item of chunk.value.items) {
-          if (matched || remaining < 0) break;
-          if (!("str" in item)) continue;
-          const text = item.str.toLowerCase() + (item.hasEOL ? " " : "");
-          remaining -= text.length;
-          if (remaining < 0) break;
-          const combined = tail + text;
-          matched = combined.includes(query);
-          tail = combined.slice(-query.length);
-        }
-      }
-    } finally {
-      // Let PDF.js finish the page stream to avoid racing its worker's close message.
-      reader.releaseLock();
-    }
-    if (matched) return number;
-    if (remaining < 0) throw new Error("PDF search reached its text limit.");
-  }
-  return null;
-}
-
 function PdfPage({
   document,
   pageNumber,
@@ -98,6 +58,7 @@ function PdfPage({
   }, [document, pageNumber, onTimeout]);
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The focusable PDF viewport handles keyboard panning.
     <div
       className="pdf-page-scroll"
       role="region"
@@ -105,6 +66,13 @@ function PdfPage({
       data-preview-scroll
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The zoomed page must support keyboard scrolling.
       tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        const viewport = event.currentTarget;
+        if (viewport.scrollWidth <= viewport.clientWidth) return;
+        event.preventDefault();
+        viewport.scrollLeft += event.key === "ArrowLeft" ? -48 : 48;
+      }}
     >
       {status === "rendering" ? <p role="status">Rendering page…</p> : null}
       {status === "failed" ? <p role="alert">This page could not be rendered.</p> : null}
@@ -221,8 +189,9 @@ export function PdfReader({
     controller.signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
     setSearch({ busy: true, query, result: "Searching PDF…" });
     try {
+      const { findPdfPage } = await import("../../features/workspace/pdfDocument");
       const start = query === search.query ? (page % document.numPages) + 1 : page;
-      const match = await findPage(document, start, query, controller.signal);
+      const match = await findPdfPage(document, start, query, controller.signal);
       if (controller.signal.aborted) return;
       if (match !== null) goTo(match);
       setSearch({

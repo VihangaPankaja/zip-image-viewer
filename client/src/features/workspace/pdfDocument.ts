@@ -3,6 +3,7 @@ import {
   getDocument,
   PasswordResponses,
   PDFWorker,
+  type PDFDocumentProxy,
   type PDFPageProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
@@ -12,6 +13,50 @@ const MAX_PAGES = 200;
 const MAX_PIXELS = 4_000_000;
 const MAX_IMAGE_PIXELS = 16_000_000;
 const MAX_SIDE = 4096;
+const CHARACTER_MAPS = import.meta.glob<string>(
+  "../../../../node_modules/pdfjs-dist/cmaps/*.bcmap",
+  { eager: true, import: "default", query: "?url&no-inline" },
+);
+
+export async function findPdfPage(
+  document: PDFDocumentProxy,
+  start: number,
+  query: string,
+  signal: AbortSignal,
+) {
+  let remaining = 1_000_000;
+  for (let index = 0; index < document.numPages; index++) {
+    signal.throwIfAborted();
+    const number = ((start - 1 + index) % document.numPages) + 1;
+    const page = await document.getPage(number);
+    let tail = "";
+    type TextContent = Awaited<ReturnType<PDFPageProxy["getTextContent"]>>;
+    signal.throwIfAborted();
+    const reader = (page.streamTextContent() as ReadableStream<TextContent>).getReader();
+    let matched = false;
+    try {
+      for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+        signal.throwIfAborted();
+        for (const item of chunk.value.items) {
+          if (matched || remaining < 0) break;
+          if (!("str" in item)) continue;
+          const text = item.str.toLowerCase() + (item.hasEOL ? " " : "");
+          remaining -= text.length;
+          if (remaining < 0) break;
+          const combined = tail + text;
+          matched = combined.includes(query);
+          tail = combined.slice(-query.length);
+        }
+      }
+    } finally {
+      // Let PDF.js finish the page stream to avoid racing its worker's close message.
+      reader.releaseLock();
+    }
+    if (matched) return number;
+    if (remaining < 0) throw new Error("PDF search reached its text limit.");
+  }
+  return null;
+}
 
 async function readPdf(url: string, signal: AbortSignal) {
   const response = await fetch(url, { signal, redirect: "error", mode: "same-origin" });
@@ -54,6 +99,16 @@ export async function openPdfDocument(
     canvasMaxAreaInBytes: MAX_PIXELS * 4,
     disableWorkerRendering: true,
     stopAtErrors: true,
+    useWorkerFetch: false,
+    BinaryDataFactory: class {
+      async fetch({ kind, filename }: { kind: string; filename: string }) {
+        const url = CHARACTER_MAPS[`../../../../node_modules/pdfjs-dist/cmaps/${filename}`];
+        if (kind !== "cMapUrl" || !url) throw new Error("PDF font resource is unavailable.");
+        const response = await fetch(url, { signal, redirect: "error", mode: "same-origin" });
+        if (!response.ok) throw new Error("Could not load the PDF character map.");
+        return new Uint8Array(await response.arrayBuffer());
+      }
+    },
   });
   const dispose = () => {
     // A parser occupied by a malformed document may never acknowledge destruction.
