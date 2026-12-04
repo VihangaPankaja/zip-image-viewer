@@ -13,8 +13,11 @@ const MAX_PAGES = 200;
 const MAX_PIXELS = 4_000_000;
 const MAX_IMAGE_PIXELS = 16_000_000;
 const MAX_SIDE = 4096;
-const CHARACTER_MAPS = import.meta.glob<string>(
-  "../../../../node_modules/pdfjs-dist/cmaps/*.bcmap",
+const PDF_RESOURCES = import.meta.glob<string>(
+  [
+    "../../../../node_modules/pdfjs-dist/cmaps/*.bcmap",
+    "../../../../node_modules/pdfjs-dist/wasm/{openjpeg,jbig2}.wasm",
+  ],
   { eager: true, import: "default", query: "?url&no-inline" },
 );
 
@@ -102,10 +105,13 @@ export async function openPdfDocument(
     useWorkerFetch: false,
     BinaryDataFactory: class {
       async fetch({ kind, filename }: { kind: string; filename: string }) {
-        const url = CHARACTER_MAPS[`../../../../node_modules/pdfjs-dist/cmaps/${filename}`];
-        if (kind !== "cMapUrl" || !url) throw new Error("PDF font resource is unavailable.");
-        const response = await fetch(url, { signal, redirect: "error", mode: "same-origin" });
-        if (!response.ok) throw new Error("Could not load the PDF character map.");
+        const directory = kind === "cMapUrl" ? "cmaps" : kind === "wasmUrl" ? "wasm" : null;
+        const asset =
+          directory &&
+          PDF_RESOURCES[`../../../../node_modules/pdfjs-dist/${directory}/${filename}`];
+        if (!asset) throw new Error("PDF resource is unavailable.");
+        const response = await fetch(asset, { signal, redirect: "error", mode: "same-origin" });
+        if (!response.ok) throw new Error("Could not load the PDF resource.");
         return new Uint8Array(await response.arrayBuffer());
       }
     },

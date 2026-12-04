@@ -195,3 +195,44 @@ test("PDF preview loads packaged maps to render and search Japanese text", async
     await app.close();
   }
 });
+
+test("PDF preview renders a JPEG 2000 scan with the packaged decoder", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  if (!baseURL) throw new Error("Missing frontend URL");
+  const app = await startLocalImportApp(baseURL);
+  try {
+    const name = "scanned-notes.pdf";
+    const bytes = await readFile(new URL(`../fixtures/documents/${name}`, import.meta.url));
+    await setCssViewport(page, 1440, 900);
+    await openPdfArchive(page, app.origin, zipBytes([{ name, data: bytes }]));
+    let decoderLoaded = false;
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (
+        response.ok() &&
+        url.origin === app.origin &&
+        /\/openjpeg(?:-[\w-]+)?\.wasm$/.test(url.pathname)
+      ) {
+        decoderLoaded = true;
+      }
+    });
+    await pickFile(page, name);
+    const canvas = page.getByRole("img", { name: "PDF page 1 of 1", exact: true });
+    await expect(canvas).toBeVisible({ timeout: 20_000 });
+    await expect
+      .poll(() =>
+        canvas.evaluate((element) => {
+          const ctx = (element as HTMLCanvasElement).getContext("2d");
+          return ctx ? [...ctx.getImageData(72, 72, 1, 1).data] : [];
+        }),
+      )
+      .toEqual([20, 108, 93, 255]);
+    expect(decoderLoaded).toBe(true);
+  } finally {
+    await page.goto("about:blank").catch(() => undefined);
+    await app.close();
+  }
+});
