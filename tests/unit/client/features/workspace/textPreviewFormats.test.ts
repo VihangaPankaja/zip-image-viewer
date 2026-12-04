@@ -19,9 +19,9 @@ describe("bounded text formats", () => {
     expect(wide.every((row) => row.text.length <= 8)).toBe(true);
   });
   it("formats nested JSON without changing large numbers or string escapes", () => {
-    const result = formatPreviewJson('{"id":9007199254740993,"nested":[{},"a\\\"b",true]}');
+    const result = formatPreviewJson('{"id":9007199254740993,"nested":[{},"a\\"b",true]}');
     expect(result.text).toBe(
-      '{\n  "id": 9007199254740993,\n  "nested": [\n    {},\n    "a\\\"b",\n    true\n  ]\n}',
+      '{\n  "id": 9007199254740993,\n  "nested": [\n    {},\n    "a\\"b",\n    true\n  ]\n}',
     );
   });
   it("keeps malformed, too large and too deeply nested JSON in raw form", () => {
