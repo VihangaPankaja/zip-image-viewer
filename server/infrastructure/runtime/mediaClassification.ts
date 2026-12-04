@@ -72,7 +72,9 @@ export function classifyMimeType(contentType: string): "image" | "text" | "binar
 }
 
 export function shouldPreserveOriginalPreview(contentType: string): boolean {
-  return contentType === "image/svg+xml" || contentType === "image/gif";
+  return (
+    contentType === "image/svg+xml" || contentType === "image/gif" || contentType === "image/apng"
+  );
 }
 
 export function parseSeekSeconds(value: unknown): number {

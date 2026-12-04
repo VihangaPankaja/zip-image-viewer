@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { readStoredSetting, writeStoredSetting } from "./settingsStorage";
-import { SORT_OPTIONS, PREVIEW_QUALITY_OPTIONS } from "../../lib/appConstants";
+import {
+  SORT_OPTIONS,
+  PREVIEW_QUALITY_OPTIONS,
+  SLIDESHOW_FIT_OPTIONS,
+} from "../../lib/appConstants";
 import type { WorkspaceView } from "./components/WorkspaceAppBar";
 import type { JobPayload, OversizePrompt, SessionPayload } from "./sessionSchemas";
 import { readWorkspaceLocation } from "./workspaceLocation";
@@ -62,7 +66,13 @@ export function useWorkspacePageState() {
   const [, setOversizePrompt] = useState<OversizePrompt | null>(null);
   const [slideshowOpen, setSlideshowOpen] = useState(false);
   const [explorerModalOpen, setExplorerModalOpen] = useState(false);
-  const [slideshowFitMode, setSlideshowFitMode] = useState("best-fit");
+  const [slideshowFitMode, setSlideshowFitMode] = useState(() => {
+    const value = readStoredSetting("zip-reading-fit");
+    return SLIDESHOW_FIT_OPTIONS.find((option) => option.value === value)?.value ?? "best-fit";
+  });
+  const [readingRtl, setReadingRtl] = useState(
+    () => readStoredSetting("zip-reading-rtl") === "true",
+  );
   const [slideshowChromeHidden, setSlideshowChromeHidden] = useState(false);
   const [activeJob, setActiveJob] = useState<JobPayload | null>(null);
 
@@ -72,6 +82,10 @@ export function useWorkspacePageState() {
   useEffect(() => {
     writeStoredSetting("zip-preview-quality", previewQuality);
   }, [previewQuality]);
+  useEffect(() => {
+    writeStoredSetting("zip-reading-fit", slideshowFitMode);
+    writeStoredSetting("zip-reading-rtl", String(readingRtl));
+  }, [slideshowFitMode, readingRtl]);
 
   return {
     ...navigation,
@@ -85,6 +99,8 @@ export function useWorkspacePageState() {
     explorerModalOpen,
     isLoading,
     previewQuality,
+    readingRtl,
+    setReadingRtl,
     session,
     settingsOpen,
     setActiveJob,

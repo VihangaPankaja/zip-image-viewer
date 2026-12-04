@@ -2,6 +2,7 @@ import { mkdir, open, stat } from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import sharp from "sharp";
+import { fileTypeFromFile } from "file-type";
 import { MAX_THUMBNAIL_SIZE, TEXT_PREVIEW_LIMIT } from "../../config/runtimeConstants.js";
 import type { Session } from "../../domain/models.js";
 
@@ -88,6 +89,7 @@ export async function ensureImagePreview(
     .digest("hex");
   const previewDir = path.join(session.workspaceDir, "previews");
   const previewPath = path.join(previewDir, `${hash}.jpg`);
+  if (await hasImageAnimation(targetPath)) return targetPath;
   await mkdir(previewDir, { recursive: true });
   if (!(await stat(previewPath).catch(() => null))) {
     await sharp(targetPath)
@@ -113,4 +115,24 @@ export async function ensureImagePreview(
     });
   }
   return previewPath;
+}
+
+async function hasImageAnimation(filename: string): Promise<boolean> {
+  const extension = path.extname(filename).toLowerCase();
+  if (extension === ".png") return (await fileTypeFromFile(filename))?.ext === "apng";
+  if (extension !== ".webp" && extension !== ".avif") return false;
+  const handle = await open(filename, "r");
+  try {
+    const header = Buffer.alloc(21);
+    await handle.read(header, 0, header.length, 0);
+    if (extension === ".avif") return header.toString("ascii", 4, 12) === "ftypavis";
+    // Extended WebP stores its animation flag in bit 1 of the VP8X feature byte.
+    return (
+      header.toString("ascii", 0, 4) === "RIFF" &&
+      header.toString("ascii", 8, 16) === "WEBPVP8X" &&
+      (header[20] & 0x02) !== 0
+    );
+  } finally {
+    await handle.close();
+  }
 }

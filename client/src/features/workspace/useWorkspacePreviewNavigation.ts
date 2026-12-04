@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { workspaceRpc } from "../../services/orpcClient";
 import { flattenTree } from "../../lib/treeUtils";
+import { classifyNodeKind } from "../../lib/mimeTypeSystem";
+import { readReadingPosition } from "./imageNavigation";
 import type { SessionSummary, WorkspaceLocation } from "../../../../shared/contracts";
-import { sessionPayloadSchema, type SessionTree } from "./sessionSchemas";
+import { sessionPayloadSchema } from "./sessionSchemas";
 import type { WorkspacePageState } from "./useWorkspacePageState";
 import type { SessionRailItem } from "../../components/Workspace/SessionRail";
 import type { LivePreview } from "./workspaceRail";
@@ -19,6 +21,19 @@ async function fetchSession(sessionId: string, signal: AbortSignal) {
     throw new Error("This session returned invalid data. Check Downloads or try again.");
   signal.throwIfAborted();
   return { ...parsed.data, tree: parsed.data.tree };
+}
+
+function initialSessionPath(
+  sessionId: string,
+  files: ReturnType<typeof flattenTree>,
+  first: string,
+) {
+  const saved = readReadingPosition(sessionId);
+  if (saved && classifyNodeKind(files.nodesByPath.get(saved)) === "image") return saved;
+  const node = files.nodesByPath.get(first);
+  return classifyNodeKind(node) === "image"
+    ? (files.folderImages.get(node?.parentPath || "")?.[0] ?? first)
+    : first;
 }
 
 function useSessionOpener(
@@ -46,19 +61,21 @@ function useSessionOpener(
         await queryClient.cancelQueries({ queryKey });
         if (controller.signal.aborted) return;
         const tree = session.tree;
+        const files = flattenTree(tree, { naturalImageOrder: true });
+        const first = session.firstFilePath || tree.path;
         if (!options?.nested && !options?.location?.parents.length)
           queryClient.setQueryData<{ items: SessionSummary[] }>(queryKey, (current) => ({
             items: withOpenedSession(
               current?.items ?? [],
               sessionId,
               session.firstFilePath ?? "",
-              tree,
+              files,
             ),
           }));
         state.setActiveJob(null);
         state.setSession(session);
         state.setSelectedPath(
-          options?.location?.path || session.firstFilePath || session.tree.path,
+          options?.location?.path || initialSessionPath(sessionId, files, first),
         );
         if (!options?.nested && !options?.location) {
           state.setParents([]);
@@ -121,7 +138,7 @@ function withOpenedSession(
   items: SessionSummary[],
   sessionId: string,
   firstFilePath: string,
-  tree: SessionTree,
+  files: ReturnType<typeof flattenTree>,
 ): SessionSummary[] {
   const existing = items.find(({ id }) => id === sessionId);
   return [
@@ -130,8 +147,7 @@ function withOpenedSession(
       ...existing,
       id: sessionId,
       firstFilePath: existing?.firstFilePath ?? firstFilePath,
-      fileCount: [...flattenTree(tree).nodesByPath.values()].filter((node) => node.type === "file")
-        .length,
+      fileCount: [...files.nodesByPath.values()].filter((node) => node.type === "file").length,
       lastAccessedAt: Date.now(),
     },
   ];

@@ -7,6 +7,7 @@ type ImagePreviewNode = {
 };
 
 type ImagePreviewCacheEntry = {
+  controller: AbortController;
   objectUrl?: string;
   promise?: Promise<string>;
 };
@@ -21,6 +22,7 @@ type UseImagePreviewCacheParams = {
 
 function clearPreviewCache(cache: Map<string, ImagePreviewCacheEntry>): void {
   cache.forEach((entry) => {
+    entry.controller.abort();
     if (entry.objectUrl) {
       URL.revokeObjectURL(entry.objectUrl);
     }
@@ -35,7 +37,7 @@ async function requestImagePreview(
   entry: ImagePreviewCacheEntry,
 ): Promise<string> {
   try {
-    const response = await fetch(requestUrl);
+    const response = await fetch(requestUrl, { signal: entry.controller.signal });
     if (!response.ok) {
       throw new Error("Could not load image preview.");
     }
@@ -68,10 +70,21 @@ function useImageCache(sessionId: string) {
       const cache = imagePreviewCacheRef.current;
       const existing = cache.get(cacheKey);
       const cached = existing?.objectUrl ?? existing?.promise;
-      if (cached) {
+      if (existing && cached) {
+        cache.delete(cacheKey);
+        cache.set(cacheKey, existing);
         return cached;
       }
-      const entry: ImagePreviewCacheEntry = {};
+      if (cache.size >= 12) {
+        const oldest = cache.entries().next().value;
+        if (oldest) {
+          const [key, evicted] = oldest;
+          cache.delete(key);
+          evicted.controller.abort();
+          if (evicted.objectUrl) URL.revokeObjectURL(evicted.objectUrl);
+        }
+      }
+      const entry: ImagePreviewCacheEntry = { controller: new AbortController() };
       cache.set(cacheKey, entry);
       entry.promise = requestImagePreview(
         cache,
@@ -95,13 +108,13 @@ export function useImagePreviewCache({
   previewQuality,
   selectedImagePreviewUrl,
 }: UseImagePreviewCacheParams) {
-  const [selectedImageSrc, setSelectedImageSrc] = useState("");
+  const [preview, setPreview] = useState<{ source: string; url: string } | null>(null);
   const { clearImagePreviewCache, loadImagePreview } = useImageCache(sessionId);
-  const resetSelectedImageSrc = useCallback(() => setSelectedImageSrc(""), []);
+  const resetSelectedImageSrc = useCallback(() => setPreview(null), []);
 
   useEffect(() => {
     if (!selectedNode || !sessionId || selectedKind !== "image") {
-      setSelectedImageSrc("");
+      resetSelectedImageSrc();
       return;
     }
 
@@ -110,12 +123,12 @@ export function useImagePreviewCache({
     loadImagePreview(selectedNode.path, previewQuality)
       .then((objectUrl) => {
         if (!cancelled) {
-          setSelectedImageSrc(objectUrl);
+          setPreview({ source: selectedImagePreviewUrl, url: objectUrl });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setSelectedImageSrc(selectedImagePreviewUrl);
+          setPreview({ source: selectedImagePreviewUrl, url: selectedImagePreviewUrl });
         }
       });
 
@@ -124,6 +137,7 @@ export function useImagePreviewCache({
     };
   }, [
     loadImagePreview,
+    resetSelectedImageSrc,
     previewQuality,
     selectedImagePreviewUrl,
     selectedKind,
@@ -132,7 +146,7 @@ export function useImagePreviewCache({
   ]);
 
   return {
-    selectedImageSrc,
+    selectedImageSrc: preview?.source === selectedImagePreviewUrl ? preview.url : "",
     resetSelectedImageSrc,
     clearImagePreviewCache,
     loadImagePreview,

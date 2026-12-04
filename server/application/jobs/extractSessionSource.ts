@@ -1,6 +1,7 @@
 import { copyFile, mkdir, rename, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileTypeFromFile } from "file-type";
+import { isZipArchiveName } from "../../../shared/archiveVolumes.js";
 import type { ExtractionProgress } from "../../../shared/contracts.js";
 import { createExtractionProgress, startArchiveInspection } from "./extractionProgress.js";
 import { extractZip } from "../../infrastructure/archive/extractZip.js";
@@ -74,6 +75,7 @@ async function extractSource(
   job.abortController?.signal.throwIfAborted();
   archivePath = (await resolveArchiveVolumes(archivePath)).filename;
   const detected = await fileTypeFromFile(archivePath).catch(() => undefined);
+  const isZip = detected?.ext === "zip" || isZipArchiveName(archivePath);
   job.abortController?.signal.throwIfAborted();
   const kind = classifyDetectedType(archivePath, detected);
   if (kind !== "archive")
@@ -98,7 +100,7 @@ async function extractSource(
   const progress = createExtractionProgress(job, deps.emitJob);
   if (encrypted) {
     let filePaths: string[] | undefined;
-    if (detected?.ext === "zip" || /\.zip$/i.test(archivePath)) {
+    if (isZip) {
       const manifest = await inspectZip(archivePath, job.abortController?.signal);
       if (manifest.fingerprint !== job.zipSelection?.fingerprint)
         throw new Error("Archive changed. Review its contents again.");
@@ -114,7 +116,7 @@ async function extractSource(
     });
     return deps.listExtractedEntries(extractDir);
   }
-  if (detected?.ext !== "zip" && !/\.zip$/i.test(archivePath)) {
+  if (!isZip) {
     await deps.extractWith7zip(archivePath, extractDir, job.abortController?.signal, progress);
     job.abortController?.signal.throwIfAborted();
     return deps.listExtractedEntries(extractDir);

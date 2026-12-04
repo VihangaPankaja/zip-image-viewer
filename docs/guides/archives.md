@@ -39,19 +39,20 @@ checks listing and extraction through the application's built readers. The
 matrix describes those tested capabilities, within the app's 10 GiB expanded
 size and 10,000 entry limits.
 
-| Format | Read contents | Extract        | Tested compression and source forms                                                       |
-| ------ | ------------- | -------------- | ----------------------------------------------------------------------------------------- |
-| ZIP    | Yes           | Selected files | Store and Deflate; UTF-8 names; password-protected ZIP through 7zip                       |
-| ZIP64  | Yes           | Selected files | 64-bit sizes, offsets and central directory records, including a small real ZIP64 fixture |
-| 7z     | Yes           | Yes            | LZMA, LZMA2, encrypted headers, and numbered `.7z.001` volumes                            |
-| RAR    | Yes           | Yes            | RAR4 stored multipart sources and RAR5 compressed sources; read/extract only              |
-| TAR    | Yes           | Yes            | Uncompressed regular files and folders with Unicode names and modification times          |
+| Format   | Read contents | Extract        | Tested compression and source forms                                                       |
+| -------- | ------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| ZIP, CBZ | Yes           | Selected files | Store and Deflate; UTF-8 names; password-protected ZIP through 7zip                       |
+| ZIP64    | Yes           | Selected files | 64-bit sizes, offsets and central directory records, including a small real ZIP64 fixture |
+| 7z       | Yes           | Yes            | LZMA, LZMA2, encrypted headers, and numbered `.7z.001` volumes                            |
+| RAR, CBR | Yes           | Yes            | RAR4 stored multipart sources and RAR5 compressed sources; read/extract only              |
+| TAR      | Yes           | Yes            | Uncompressed regular files and folders with Unicode names and modification times          |
 
-Root ZIP downloads offer contents selection before extraction. Other root
+Root ZIP and CBZ downloads offer contents selection before extraction. Other root
 formats extract the archive's files. Nested archives offer file selection;
 solid archives may need to decompress preceding data to reach a selected file.
 The production fixtures verify output bytes, not just filename extensions or
 the binary's advertised format list. See [testing](../development/testing.md).
+Open the extracted pages in the [image reader](playback.md#image-albums-and-comics).
 
 The bundled development `7za` is a reduced binary and can lack RAR support.
 Use the production image for the matrix above. The upstream

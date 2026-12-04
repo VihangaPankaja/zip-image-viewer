@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile, readFile, symlink, open } from "node:fs/promise
 import { tmpdir } from "node:os";
 import path from "node:path";
 import request from "supertest";
+import sharp from "sharp";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { Session } from "../../../../server/domain/models.js";
 import {
@@ -15,7 +16,11 @@ import {
   shouldPreserveOriginalPreview,
 } from "../../../../server/infrastructure/runtime/mediaClassification.js";
 import { textPreviewSchema } from "../../../../shared/contracts.js";
-import { registerFileRoutes } from "../../../../server/handlers/fileRoutes.js";
+import {
+  registerFileRoutes,
+  type FileRouteDependencies,
+} from "../../../../server/handlers/fileRoutes.js";
+import { ensureImagePreview } from "../../../../server/infrastructure/media/imagePreviews.js";
 
 const workspaces: string[] = [];
 afterEach(async () => {
@@ -40,7 +45,9 @@ async function setup() {
     shouldPreserveOriginalPreview,
     readPreviewChunk: vi.fn((targetPath: string) => readFile(targetPath)),
     ensureThumbnail: vi.fn(() => Promise.resolve(path.join(dir, "preview.jpg"))),
-    ensureImagePreview: vi.fn(() => Promise.resolve(path.join(dir, "preview.jpg"))),
+    ensureImagePreview: vi.fn<FileRouteDependencies["ensureImagePreview"]>(() =>
+      Promise.resolve(path.join(dir, "preview.jpg")),
+    ),
   };
   const app = express();
   registerFileRoutes(app, deps);
@@ -148,6 +155,42 @@ it("preserves animated originals during image preview", async () => {
     .expect(200);
   expect(response.body).toEqual(Buffer.from("animated image"));
   expect(deps.ensureImagePreview).not.toHaveBeenCalled();
+});
+
+it("serves every frame of animated WebP and still converts static WebP", async () => {
+  const { app, deps, dir, endpoint } = await setup();
+  const frame = (background: string) =>
+    sharp({ create: { width: 12, height: 8, channels: 3, background } })
+      .png()
+      .toBuffer();
+  const frames = await Promise.all([frame("red"), frame("blue")]);
+  const animated = await sharp(frames, { join: { animated: true } })
+    .webp({ delay: [100, 100] })
+    .toBuffer();
+  await writeFile(path.join(dir, "animated.webp"), animated);
+  await sharp(frames[0]).webp().toFile(path.join(dir, "still.webp"));
+  deps.ensureImagePreview.mockImplementation(
+    (session: Session, member: string, source: string, quality: string) =>
+      ensureImagePreview({ ...session, workspaceDir: dir }, member, source, quality, deps.logEvent),
+  );
+  const response = await request(app)
+    .get(endpoint)
+    .query({ path: "animated.webp", imagePreview: "1" })
+    .expect(200)
+    .expect("Content-Type", "image/webp");
+  expect(response.body).toEqual(animated);
+  // libvips can keep the converted input file open on Windows until the file cache is cleared.
+  const maxFiles = sharp.cache().files.max;
+  sharp.cache({ files: 0 });
+  try {
+    await request(app)
+      .get(endpoint)
+      .query({ path: "still.webp", imagePreview: "1" })
+      .expect(200)
+      .expect("Content-Type", "image/jpeg");
+  } finally {
+    sharp.cache({ files: maxFiles });
+  }
 });
 
 it("opens a real 200 MB log with a bounded text chunk and navigates to its end", async () => {

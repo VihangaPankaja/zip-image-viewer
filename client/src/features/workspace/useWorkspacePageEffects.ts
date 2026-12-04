@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { getFirstFilePath } from "../../lib/treeUtils";
 import type { WorkspacePageState } from "./useWorkspacePageState";
+import { saveReadingPosition } from "./imageNavigation";
 
 type SelectionModel = {
   currentFolderImages: string[];
@@ -21,6 +22,11 @@ export function useWorkspacePageEffects(
   useEffect(() => {
     if (!slideshowOpen) setSlideshowChromeHidden(false);
   }, [setSlideshowChromeHidden, slideshowOpen]);
+  const sessionId = state.session?.id;
+  const path = selection.currentFolderImages[selection.currentImageIndex];
+  useEffect(() => {
+    if (slideshowOpen && sessionId && path) saveReadingPosition(sessionId, path);
+  }, [slideshowOpen, sessionId, path]);
 }
 
 function useSelectionFallback(state: WorkspacePageState, selection: SelectionModel): void {

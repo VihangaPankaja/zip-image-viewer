@@ -45,6 +45,7 @@ describe("media classification", () => {
     expect(classifyMimeType("application/json")).toBe("text");
     expect(classifyMimeType("application/octet-stream")).toBe("binary");
     expect(shouldPreserveOriginalPreview("image/svg+xml")).toBe(true);
+    expect(shouldPreserveOriginalPreview("image/apng")).toBe(true);
     expect(shouldPreserveOriginalPreview("image/jpeg")).toBe(false);
   });
 

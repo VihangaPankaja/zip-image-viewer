@@ -45,6 +45,11 @@ export function groupArchiveVolumes<T>(
 
 export function isArchiveName(filename: string): boolean {
   return (
-    /\.(zip|rar|7z|tar|gz|tgz|bz2|xz)$/i.test(filename) || archiveVolume(filename) !== undefined
+    /\.(zip|cbz|rar|cbr|7z|tar|gz|tgz|bz2|xz)$/i.test(filename) ||
+    archiveVolume(filename) !== undefined
   );
+}
+
+export function isZipArchiveName(filename: string): boolean {
+  return /\.(zip|cbz)$/i.test(filename);
 }

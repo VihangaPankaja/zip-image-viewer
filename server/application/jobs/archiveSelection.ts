@@ -1,6 +1,7 @@
 import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { fileTypeFromFile } from "file-type";
+import { isZipArchiveName } from "../../../shared/archiveVolumes.js";
 import type { ArchiveManifest, ZipSelection } from "../../../shared/contracts.js";
 import { ApplicationError, type SessionJob } from "../../domain/models.js";
 import { inspectZip } from "../../infrastructure/archive/zipManifest.js";
@@ -76,7 +77,7 @@ export async function prepareZipArchive(
   signal?.throwIfAborted();
   const detected = await fileTypeFromFile(source).catch(() => undefined);
   signal?.throwIfAborted();
-  if (detected?.ext !== "zip" && !/\.zip$/i.test(source)) return true;
+  if (detected?.ext !== "zip" && !isZipArchiveName(source)) return true;
   const indexingStarted = Date.now();
   if (job.status !== "ready") startArchiveInspection(job, emitJob, "indexing");
   const manifest = await inspectZip(source, signal);
