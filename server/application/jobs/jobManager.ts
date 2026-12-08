@@ -139,6 +139,7 @@ class JobManager {
       torrentFiles: job.torrentFiles,
       archive: job.archive,
       extraction: job.extraction,
+      archiveFailure: job.status === "error" ? job.archiveFailure : undefined,
       phase: job.phase,
       downloadedBytes: job.downloadedBytes,
       reportedSize: job.reportedSize,

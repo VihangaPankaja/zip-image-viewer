@@ -44,9 +44,11 @@ test("unsupported ZIP compression gives a repack action before any output", asyn
     await writeFile(archive, bytes);
     const output = path.join(root, "output");
     await mkdir(output);
-    await expect(extractZip(archive, output, undefined, () => undefined)).rejects.toThrow(
-      /Unsupported ZIP compression.*Repack/,
+    const error: unknown = await extractZip(archive, output, undefined, () => undefined).catch(
+      (failure: unknown) => failure,
     );
+    expect(error).toMatchObject({ code: "INVALID_INPUT", reason: "unsupported_compression" });
+    expect(error instanceof Error && error.message).toMatch(/Unsupported ZIP compression.*Repack/);
     expect(await readdir(output)).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });

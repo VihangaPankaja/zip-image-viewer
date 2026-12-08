@@ -5,6 +5,7 @@ import { crc32 } from "node:zlib";
 import { open, stat, realpath } from "node:fs/promises";
 import unzipper from "unzipper";
 import type { ArchiveManifest } from "../../../shared/contracts.js";
+import { ArchiveVerificationError } from "./archiveVerificationError.js";
 import { validateArchiveEntries } from "./archiveLimits.js";
 import { summarizeArchive } from "./archiveSummary.js";
 import { zipTimestamp } from "./zipTimestamp.js";
@@ -15,12 +16,20 @@ import {
 } from "../runtime/resourceLimits.js";
 import { sanitizeEntryPath } from "../runtime/runtimePrimitives.js";
 
+function incompleteDirectory() {
+  return new ArchiveVerificationError(
+    "incomplete_archive",
+    "The ZIP directory is missing or incomplete. Get a fresh copy and add it again.",
+  );
+}
+
 async function checkDirectorySize(filename: string) {
   const file = await open(filename, "r");
   try {
     const { size } = await file.stat();
     const tail = Buffer.alloc(Math.min(size, 65_557));
-    await file.read(tail, 0, tail.length, size - tail.length);
+    if ((await file.read(tail, 0, tail.length, size - tail.length)).bytesRead !== tail.length)
+      throw incompleteDirectory();
     for (let offset = tail.length - 22; offset >= 0; offset--) {
       if (
         tail.readUInt32LE(offset) !== 0x06054b50 ||
@@ -53,7 +62,7 @@ async function checkDirectorySize(filename: string) {
         throw resourceLimitError("Invalid ZIP directory bounds.");
       const central = Buffer.alloc(bytes);
       if ((await file.read(central, 0, bytes, start)).bytesRead !== bytes)
-        throw resourceLimitError("Truncated ZIP directory.");
+        throw incompleteDirectory();
       let position = 0;
       const timestamps: Date[] = [];
       for (let index = 0; index < count; index++) {
@@ -70,7 +79,7 @@ async function checkDirectorySize(filename: string) {
       }
       return { tailSize: 22 + tail.readUInt16LE(offset + 20), timestamps };
     }
-    throw resourceLimitError("Invalid ZIP directory.");
+    throw incompleteDirectory();
   } finally {
     await file.close();
   }
@@ -102,7 +111,8 @@ export async function openZip(filename: string, signal?: AbortSignal, allowEncry
   let compressedBytes = 0;
   for (const entry of directory.files) {
     if (![0, 8, 99].includes(entry.compressionMethod))
-      throw resourceLimitError(
+      throw new ArchiveVerificationError(
+        "unsupported_compression",
         `Unsupported ZIP compression method ${entry.compressionMethod}. Repack this archive using Store or Deflate.`,
       );
     assertResourceSize(entry.compressedSize);

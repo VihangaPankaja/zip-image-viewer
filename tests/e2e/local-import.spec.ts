@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { zipBytes } from "../fixtures/zipBytes.js";
 import { startLocalImportApp } from "../fixtures/localImportApp";
 import { setCssViewport } from "./helpers/viewport";
 import { tapVisibleTarget } from "./touch";
@@ -210,6 +211,57 @@ test("interrupted browser upload retries one job and cancellation cleans the act
     expect((await app.client.sessions.list()).items).toHaveLength(1);
   } finally {
     await page.close();
+    await app.close();
+  }
+});
+
+test("archive recovery distinguishes an incomplete ZIP from a checksum mismatch", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  if (!baseURL) throw new Error("Missing frontend URL");
+  const app = await startLocalImportApp(baseURL);
+  const entry = "note.txt";
+  const original = zipBytes([{ name: entry, data: Buffer.from("Archive integrity fixture") }]);
+  const damaged = Buffer.from(original);
+  damaged[30 + Buffer.byteLength(entry)] ^= 1;
+  try {
+    await setCssViewport(page, 360, 800);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(app.origin);
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByLabel("Choose local files", { exact: true }).click();
+    await (
+      await chooser
+    ).setFiles([
+      { name: "incomplete.zip", mimeType: "application/zip", buffer: original.subarray(0, -12) },
+      { name: "checksum-mismatch.zip", mimeType: "application/zip", buffer: damaged },
+    ]);
+    const row = (name: string) =>
+      page.locator(".download-row").filter({ has: page.getByText(name, { exact: true }) });
+    const incomplete = row("incomplete.zip");
+    const checksum = row("checksum-mismatch.zip");
+    await expect(incomplete).toContainText(/directory is missing or incomplete.*fresh copy/i);
+    await checksum.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Choose ZIP contents" })
+      .getByRole("button", { name: "Extract selected files", exact: true })
+      .click();
+    await expect(checksum).toContainText(/checksum mismatch.*fresh copy/i);
+    await expect(checksum.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+    const jobs = (await app.client.jobs.list()).items;
+    expect(jobs).toHaveLength(2);
+    expect(jobs.find((job) => job.localFile?.name === "incomplete.zip")?.archiveFailure).toBe(
+      "incomplete_archive",
+    );
+    expect(
+      jobs.find((job) => job.localFile?.name === "checksum-mismatch.zip")?.archiveFailure,
+    ).toBe("checksum_mismatch");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  } finally {
     await app.close();
   }
 });

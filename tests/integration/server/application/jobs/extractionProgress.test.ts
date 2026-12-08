@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { path7za } from "7zip-bin";
 import { jobSchema } from "../../../../../shared/contracts.js";
+import { emitFailure } from "../../../../../server/application/jobs/jobFailure.js";
 import { createJobManager } from "../../../../../server/application/jobs/jobManager.js";
 import { extractSessionSource } from "../../../../../server/application/jobs/extractSessionSource.js";
 import { stageExtraction } from "../../../../../server/infrastructure/archive/stagedExtraction.js";
@@ -130,15 +131,24 @@ it("keeps zero-byte files below completion until their entries have been checked
 });
 
 it("does not count or publish an entry whose bytes fail their CRC", async () => {
-  const { root, output, archive, job, updates, deps } = await fixture();
+  const { root, output, archive, manager, job, updates, deps } = await fixture();
   const original = await readFile(archive);
   const damaged = Buffer.from(original);
   damaged[30 + Buffer.byteLength("album/first.txt")] ^= 1;
   await writeFile(archive, damaged);
   await writeFile(path.join(output, "previous.txt"), "published");
-  await expect(
-    stageExtraction(output, (staging) => extractSessionSource(job, archive, staging, deps)),
-  ).rejects.toThrow(/integrity/);
+  const error: unknown = await stageExtraction(output, (staging) =>
+    extractSessionSource(job, archive, staging, deps),
+  ).catch((failure: unknown) => failure);
+  expect(error).toMatchObject({ code: "INVALID_INPUT", reason: "checksum_mismatch" });
+  if (!(error instanceof Error)) throw new Error("Expected a failed extraction.");
+  emitFailure(job, error, { emitJob: manager.emitJob, closeJob: vi.fn() });
+  const snapshot = jobSchema.parse(manager.sanitizeJob(job));
+  expect(snapshot).toMatchObject({ status: "error", archiveFailure: "checksum_mismatch" });
+  expect(snapshot.message).toMatch(/checksum mismatch.*fresh copy/i);
+  expect(
+    jobSchema.parse(manager.sanitizeJob({ ...job, status: "queued" })).archiveFailure,
+  ).toBeUndefined();
   expect(updates.every((update) => !update.extraction?.completedEntries)).toBe(true);
   expect(await readdir(output)).toEqual(["previous.txt"]);
   expect(await readdir(root)).not.toContain("extracted.staging");
@@ -222,3 +232,19 @@ it.each(["7z", "tar", "gzip"])(
     expect(await readFile(path.join(output, "source.txt"), "utf8")).toBe("real archive bytes");
   },
 );
+
+it("explains an incomplete ZIP without publishing files or discarding its source", async () => {
+  const { output, archive, manager, job } = await fixture();
+  const incomplete = (await readFile(archive)).subarray(0, -12);
+  await writeFile(archive, incomplete);
+
+  const error: unknown = await inspectZip(archive).catch((failure: unknown) => failure);
+  expect(error).toMatchObject({ code: "INVALID_INPUT", reason: "incomplete_archive" });
+  if (!(error instanceof Error)) throw new Error("Expected ZIP inspection to fail.");
+  emitFailure(job, error, { emitJob: manager.emitJob, closeJob: vi.fn() });
+  const snapshot = jobSchema.parse(manager.sanitizeJob(job));
+  expect(snapshot).toMatchObject({ status: "error", archiveFailure: "incomplete_archive" });
+  expect(snapshot.error).toMatch(/directory is missing or incomplete.*fresh copy/i);
+  expect(await readdir(output)).toEqual([]);
+  expect(await readFile(archive)).toEqual(incomplete);
+});

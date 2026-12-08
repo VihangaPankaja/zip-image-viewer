@@ -115,6 +115,7 @@ export type SessionJob = {
   torrentArchivePath?: string;
   archive?: Job["archive"];
   extraction?: Job["extraction"];
+  archiveFailure?: Job["archiveFailure"];
   zipSelection?: ZipSelection;
   httpDownload?: HttpDownloadState;
   oversizeConfirmed?: boolean;

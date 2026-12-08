@@ -1,3 +1,4 @@
+import { ArchiveVerificationError } from "../../infrastructure/archive/archiveVerificationError.js";
 import type { SessionJob } from "../../domain/models.js";
 import { ArchiveVolumesRequired } from "../../infrastructure/archive/archiveVolumes.js";
 
@@ -59,6 +60,7 @@ export function emitFailure(job: SessionJob, error: Error, deps: FailureDependen
     {
       status: "error",
       phase: "error",
+      archiveFailure: error instanceof ArchiveVerificationError ? error.reason : undefined,
       error: error.message || "Could not process this file.",
       message: error.message || "Could not process this file.",
     },
