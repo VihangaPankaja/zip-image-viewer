@@ -130,6 +130,7 @@ so a library cannot silently merge or overwrite files when moved to Windows.
 
 Missing parts name the required volumes. Unsupported methods ask you to repack
 as ZIP Store/Deflate or 7z LZMA/LZMA2. Path collisions ask you to rename the
-conflicting source entries. Corruption and encrypted-password failures retain
-their separate recovery messages. Failed extraction removes staging output;
+conflicting source entries. If the ZIP directory is missing or incomplete, or
+a file fails its checksum check, get a fresh copy and add it again. A wrong
+password still opens the password recovery flow. Failed extraction removes staging output;
 previously published files remain available under the session's retention rules.

@@ -300,6 +300,9 @@ export const jobSchema = z.object({
   torrentFiles: z.array(torrentFileSchema).default([]),
   archive: archiveSummarySchema.optional(),
   extraction: extractionProgressSchema.optional(),
+  archiveFailure: z
+    .enum(["incomplete_archive", "checksum_mismatch", "unsupported_compression"])
+    .optional(),
   phase: jobPhaseSchema,
   percent: z.number().min(0).max(100).nullable(),
   downloadedBytes: z.number().nonnegative().default(0),

@@ -7,6 +7,7 @@ import { crc32 } from "node:zlib";
 import type { ExtractionProgress, ZipSelection } from "../../../shared/contracts.js";
 import type { ExtractedEntry } from "../../domain/explorerTree.js";
 import { sanitizeEntryPath } from "../runtime/runtimePrimitives.js";
+import { ArchiveVerificationError } from "./archiveVerificationError.js";
 import { inspectZip, openZip, zipEntryId } from "./zipManifest.js";
 import { reserveStorage, resourceLimitError } from "../runtime/resourceLimits.js";
 
@@ -50,8 +51,16 @@ async function writeEntry(
     signal,
   });
   signal?.throwIfAborted();
-  if (written !== entry.uncompressedSize || checksum !== entry.crc32)
-    throw new Error(`Archive entry failed integrity verification: ${entry.path}`);
+  if (written !== entry.uncompressedSize)
+    throw new ArchiveVerificationError(
+      "incomplete_archive",
+      "A ZIP entry ended before its expected size. Get a fresh copy and add it again.",
+    );
+  if (checksum !== entry.crc32)
+    throw new ArchiveVerificationError(
+      "checksum_mismatch",
+      "A ZIP entry failed its integrity check (checksum mismatch). Get a fresh copy and add it again.",
+    );
 }
 
 export async function extractZip(
