@@ -185,6 +185,10 @@
   gap: var(--space-2);
 }
 
+.workspace-storage-button svg {
+  display: none;
+}
+
 .workspace-brand h1,
 .workspace-metadata-panel h2 {
   margin: 0;
@@ -1501,5 +1505,46 @@
   }
   .torrent-file-sheet > header {
     padding-block: 12px;
+  }
+}
+
+@media (width <= 430px) {
+  .workspace-appbar {
+    gap: var(--space-2);
+  }
+
+  .workspace-appbar-actions {
+    gap: var(--space-1);
+  }
+
+  .workspace-brand {
+    gap: var(--space-2);
+  }
+
+  .workspace-brand .panel-label,
+  .workspace-storage-button span {
+    display: none;
+  }
+
+  .workspace-brand h1 {
+    font-size: 0.9375rem;
+  }
+
+  .workspace-appbar-actions > .workspace-storage-button {
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  .workspace-storage-button svg {
+    display: block;
+  }
+}
+
+@media (width <= 359px) {
+  .workspace-brand h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 }
