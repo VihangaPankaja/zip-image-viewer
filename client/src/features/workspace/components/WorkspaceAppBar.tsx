@@ -1,4 +1,4 @@
-import { Download, FolderTree, Plus, Settings, CircleHelp } from "lucide-react";
+import { Archive, CircleHelp, Download, FolderTree, HardDrive, Plus, Settings } from "lucide-react";
 
 export type WorkspaceView = "downloads" | "explore";
 type WorkspaceAppBarProps = {
@@ -22,7 +22,7 @@ export function WorkspaceAppBar({
     <div className="workspace-appbar">
       <div className="workspace-brand" aria-label="ZIP Image Viewer">
         <span className="workspace-brand-mark" aria-hidden="true">
-          ZV
+          <Archive size={17} strokeWidth={1.8} />
         </span>
         <div>
           <p className="panel-label">ZIP Image Viewer</p>
@@ -87,14 +87,16 @@ function WorkspaceActions({
       ) : null}
       {onOpenStorage ? (
         <button
-          className="ghost-button compact-button"
+          className="ghost-button compact-button workspace-storage-button"
+          aria-label="Storage"
           type="button"
           onClick={(event) => {
             event.currentTarget.focus();
             onOpenStorage();
           }}
         >
-          Storage
+          <HardDrive size={16} aria-hidden="true" />
+          <span>Storage</span>
         </button>
       ) : null}
       <button
