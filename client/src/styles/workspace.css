@@ -1060,6 +1060,8 @@
     .workspace-panel-group
     > [data-panel]:has(.unified-workspace-preview) {
     display: flex !important;
+    /* The sole visible pane must fill the group, not keep its desktop share. */
+    flex: 1 1 0% !important;
   }
   /* stylelint-enable selector-max-id */
 
