@@ -33,9 +33,11 @@ RUN apt-get update \
 FROM debian:trixie-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production FFMPEG_BIN=/usr/bin/ffmpeg USE_SYSTEM_7ZA=true
-# Refresh the inherited shadow and zstd packages from trixie-security.
+# Refresh FFmpeg and inherited OpenSSL, shadow and zstd packages from trixie-security.
 RUN apt-get update \
-  && apt-get install --yes --no-install-recommends tini ca-certificates libstdc++6 libatomic1 ffmpeg zlib1g login.defs passwd libzstd1 \
+  && apt-get install --yes --no-install-recommends \
+    tini ca-certificates libstdc++6 libatomic1 ffmpeg zlib1g login.defs passwd libzstd1 \
+    openssl libssl3t64 openssl-provider-legacy \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --system app \
   && useradd --system --gid app --home-dir /app app
