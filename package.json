@@ -68,7 +68,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.0-alpha-2026-12-06",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
@@ -84,7 +84,8 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "catalog:",
     "concurrently": "^10.1.0",
-    "fallow": "^3.40.0",
+    "fallow": "3.53.0",
+    "fallow-type-aware": "3.53.0",
     "jsdom": "^31.0.1",
     "postcss-html": "2.0.1",
     "stylelint": "17.16.0",

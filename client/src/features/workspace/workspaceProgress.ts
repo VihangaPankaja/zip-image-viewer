@@ -1,7 +1,7 @@
 import type { JobPayload } from "./sessionSchemas";
 import { formatTransferBytes } from "../../lib/formatterUtils";
 
-export type WorkspaceProgress = {
+type WorkspaceProgress = {
   transfer: string;
   visualPercent: string;
 };

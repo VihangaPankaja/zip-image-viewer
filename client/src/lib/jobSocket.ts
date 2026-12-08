@@ -1,10 +1,10 @@
-export type JobSocketPacket = {
+type JobSocketPacket = {
   type?: string;
   job?: unknown;
   error?: string;
 };
 
-export type JobSocketHandlers = {
+type JobSocketHandlers = {
   onJob: (_payload: unknown) => void;
   onMalformedPayload: () => void;
   onSocketError: () => void;

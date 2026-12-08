@@ -14,15 +14,15 @@ export type PreviewNode = {
 
 export type PreviewFileNode = PreviewNode & { type: "file" };
 
-export type PreviewOption = { id: string; label: string };
-export type SelectOption = { label: string; value: string };
+type PreviewOption = { id: string; label: string };
+type SelectOption = { label: string; value: string };
 export type ThumbnailItem = {
   name: string;
   path: string;
   thumbnailUrl: string;
 };
-export type KeyboardSettings = { jumpSeconds: number; rateStep: number };
-export type VideoJob = {
+type KeyboardSettings = { jumpSeconds: number; rateStep: number };
+type VideoJob = {
   phase?: string;
   peerCount?: number;
   sourceKind?: string;
@@ -32,7 +32,7 @@ export type VideoJob = {
   transcodedEntries?: number;
   videoQuality?: string;
 };
-export type VideoHlsStatus = {
+type VideoHlsStatus = {
   status: string;
   renditions: {
     quality: string;

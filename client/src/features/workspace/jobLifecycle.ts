@@ -1,6 +1,6 @@
 import type { JobPayload, OversizePrompt } from "./sessionSchemas";
 
-export type JobSnapshotAction =
+type JobSnapshotAction =
   | { kind: "progress" }
   | { kind: "awaiting_confirmation"; prompt: OversizePrompt }
   | { kind: "ready" }

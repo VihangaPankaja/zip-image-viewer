@@ -1,11 +1,11 @@
 import type { VideoMediaTrack } from "../../shared/contracts.js";
 
-export type VideoDimensions = {
+type VideoDimensions = {
   width: number;
   height: number;
 };
 
-export type HlsRendition = VideoDimensions & {
+type HlsRendition = VideoDimensions & {
   id: string;
   bandwidth: number;
   codecs?: string;

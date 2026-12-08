@@ -28,8 +28,8 @@ catalog:
 overrides:
   # The PDF preview uses browser canvas. Leave PDF.js's optional Node renderer uninstalled.
   "pdfjs-dist>@napi-rs/canvas": "-"
-  # Match the runner pinned for https://github.com/microsoft/playwright/issues/43967.
-  "@axe-core/playwright>playwright-core": 1.64.1
+  # Keep Axe on the runner core: https://github.com/microsoft/playwright/issues/43967.
+  "@axe-core/playwright>playwright-core": 1.66.0-alpha-2026-12-06
   vite@*: "catalog:"
   vitest@*: "catalog:"
 peerDependencyRules:

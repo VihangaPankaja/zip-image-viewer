@@ -10,7 +10,7 @@ import type { Response } from "express";
 import type { WebSocket } from "ws";
 import type { ChildProcess } from "node:child_process";
 
-export type JobStatus =
+type JobStatus =
   | "uploading"
   | "queued"
   | "downloading"
@@ -24,7 +24,7 @@ export type JobStatus =
   | "cancelled"
   | "error";
 
-export type JobPhase =
+type JobPhase =
   | "uploading"
   | "queued"
   | "resolving"
@@ -51,7 +51,7 @@ export type ExplorerNode = {
   children?: ExplorerNode[];
 };
 
-export type ArchiveOperation = { controller: AbortController; done: Promise<unknown> };
+type ArchiveOperation = { controller: AbortController; done: Promise<unknown> };
 
 export type Session = {
   archiveRefreshing?: boolean;
@@ -201,7 +201,7 @@ export type VideoTranscodeEntry = {
   renditions: Map<string, VideoRendition>;
 };
 
-export type TypedErrorCode =
+type TypedErrorCode =
   | "PASSWORD_REQUIRED"
   | "INVALID_INPUT"
   | "INVALID_JSON"

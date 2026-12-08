@@ -1,6 +1,6 @@
 import path from "node:path";
 
-export type LogLevel = "info" | "warn" | "error";
+type LogLevel = "info" | "warn" | "error";
 export type LogEntry = {
   timestamp: number;
   level: LogLevel;
