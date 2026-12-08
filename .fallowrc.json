@@ -41,6 +41,7 @@
   "typeAware": {
     "enabled": true,
     "projects": ["tsconfig.app.json", "tsconfig.server.json", "tsconfig.tests.json"],
+    "apiEntryPoints": ["client/src/App.tsx", "server/runtimeComposition.ts", "shared/contracts.ts"],
     "require": "complete"
   },
   "duplicates": {

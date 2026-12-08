@@ -40,6 +40,7 @@
   "@vitest/coverage-v8": "Coverage collection for the full test suite",
   "concurrently": "Run client and server development watchers together",
   "fallow": "Dead code, duplication, dependency and architecture checks",
+  "fallow-type-aware": "TypeScript semantic analysis companion for Fallow quality checks",
   "jsdom": "Browser DOM environment for component tests",
   "postcss-html": "Parse embedded roadmap CSS for Stylelint",
   "stylelint": "CSS validity and theme-token checks",
