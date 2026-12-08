@@ -97,9 +97,19 @@ test("keyboard adds a torrent, reviews files, starts selection, seeks and closes
     .toMatchObject({ duration: "8" });
   const seek = page.getByRole("slider", { name: "Seek video" });
   await expect(seek).toHaveAttribute("max", "8");
+  await expect(seek).not.toHaveValue("8");
   await seek.focus();
   await page.keyboard.press("End");
-  await expect(page.locator("video")).toHaveJSProperty("currentTime", 8);
+  await expect(seek).toHaveValue("8");
+  await expect
+    .poll(() =>
+      page.locator("video").evaluate((video: HTMLVideoElement) => ({
+        seeking: video.seeking,
+        // WebKit can report a timestamp just past the clip's playable end.
+        position: Math.min(video.currentTime, video.duration),
+      })),
+    )
+    .toEqual({ seeking: false, position: 8 });
   await keyboardActivate(page, page.getByRole("button", { name: "Open explorer", exact: true }));
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

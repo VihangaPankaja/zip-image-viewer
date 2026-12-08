@@ -12,7 +12,7 @@ type ExplorerNode = {
   type: "file" | "directory";
 };
 
-export type ExplorerTablePanelProps = {
+type ExplorerTablePanelProps = {
   sortedTree: ExplorerNode | null;
   session: { id?: string } | null;
   explorerRows: readonly ExplorerNode[];

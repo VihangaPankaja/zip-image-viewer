@@ -9,7 +9,7 @@ export type VideoMetadata = {
   audioTracks?: VideoMediaTrack[];
   subtitleTracks?: VideoMediaTrack[];
 };
-export type VideoPlaybackMode = "direct" | "remux" | "transcode";
+type VideoPlaybackMode = "direct" | "remux" | "transcode";
 
 const TEXT_SUBTITLE_CODECS = new Set(["subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text"]);
 const languageNames = new Intl.DisplayNames(["en"], { type: "language" });

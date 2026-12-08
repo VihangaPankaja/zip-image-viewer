@@ -9,7 +9,7 @@ import { registerWebhookRoutes } from "../handlers/webhooks.js";
 import { registerRpc } from "../rpc/registerRpc.js";
 import type { ServerRpcDependencies } from "../rpc/serverRouter.js";
 
-export type CreateAppDependencies = {
+type CreateAppDependencies = {
   getSessionCount: () => number;
   getJobCount: () => number;
   distDir?: string;

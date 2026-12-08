@@ -2,7 +2,7 @@ import path from "node:path";
 import { existsSync, realpathSync } from "node:fs";
 import { resourceLimitError } from "../../infrastructure/runtime/resourceLimits.js";
 
-export type SourceKind = "http" | "torrent";
+type SourceKind = "http" | "torrent";
 export type SourcePreference = "auto" | SourceKind;
 export const MAX_TORRENT_METADATA_BYTES = 10 * 1024 * 1024;
 

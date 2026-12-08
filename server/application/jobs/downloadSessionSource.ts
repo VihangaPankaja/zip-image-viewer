@@ -21,7 +21,7 @@ import {
 } from "../../infrastructure/downloads/httpRetry.js";
 
 const STALL_THRESHOLD_MS = 4_000;
-export type DownloadState = {
+type DownloadState = {
   downloadedBytes: number;
   reportedSize: number;
   statusText: string;
