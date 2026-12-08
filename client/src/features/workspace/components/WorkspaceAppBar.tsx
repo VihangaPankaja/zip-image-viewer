@@ -1,4 +1,4 @@
-import { Download, FolderTree, Plus, Settings, CircleHelp } from "lucide-react";
+import { Archive, CircleHelp, Download, FolderTree, Plus, Settings } from "lucide-react";
 
 export type WorkspaceView = "downloads" | "explore";
 type WorkspaceAppBarProps = {
@@ -22,7 +22,7 @@ export function WorkspaceAppBar({
     <div className="workspace-appbar">
       <div className="workspace-brand" aria-label="ZIP Image Viewer">
         <span className="workspace-brand-mark" aria-hidden="true">
-          ZV
+          <Archive size={17} strokeWidth={1.8} />
         </span>
         <div>
           <p className="panel-label">ZIP Image Viewer</p>
