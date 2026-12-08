@@ -31,6 +31,17 @@ for (const width of [320, 375, 768, 1440]) {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await expect(page.getByLabel("Concurrent downloads")).toHaveCount(0);
+    if (width <= 375) {
+      const add = await page
+        .getByRole("button", { name: "Add downloads", exact: true })
+        .boundingBox();
+      expect(add?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(add?.width ?? 0).toBeGreaterThanOrEqual(44);
+    } else if (width === 1440) {
+      expect(
+        (await page.locator(".workspace-appbar").boundingBox())?.height ?? Infinity,
+      ).toBeLessThanOrEqual(62);
+    }
 
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });

@@ -40,6 +40,9 @@
   --text: #f2f2f3;
   --text-dim: #b0b0b5;
   --text-muted: #c9c9ce;
+  --workspace-divider: color-mix(in srgb, var(--border) 42%, var(--bg-panel));
+  --workspace-raised: color-mix(in srgb, var(--bg-panel-strong) 58%, var(--bg-panel));
+  --workspace-rim: color-mix(in srgb, var(--accent) 34%, var(--border));
   --transition-fast: 140ms ease;
 }
 
