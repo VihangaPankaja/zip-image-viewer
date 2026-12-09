@@ -13,6 +13,14 @@ large download when prompted. Failed downloads offer **Retry**.
 Settings controls simultaneous downloads and HTTP threading. Torrent bandwidth
 limits apply across active torrents; HTTP thread settings do not affect peers.
 
+To reuse a URL list, choose **Import URL list**, then **Review imported URLs**.
+The file stays in your browser. Use plain UTF-8 text with one public download
+or magnet link per line. Existing drafts are kept and duplicate URLs are not
+added again. Nothing starts until you choose **Add to queue**. From page
+discovery, choose **Export URL list** to save selected links in this format.
+Exported URLs keep their query strings; keep the file private if it contains
+links that grant access.
+
 ## Find downloads on a page
 
 In **Add downloads**, choose **From a page**, paste a public page URL and choose

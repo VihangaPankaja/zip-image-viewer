@@ -3,6 +3,9 @@ import type { DownloadOptions } from "../../../types/download";
 import { useModalDialog } from "../../../hooks/useModalDialog";
 import { PageDiscoveryForm } from "./PageDiscoveryForm";
 import { DownloadDialogFooter } from "./DownloadDialogFooter";
+import { DownloadUrlListImport } from "./DownloadUrlListControls";
+import { validDownloadUrl } from "../downloadUrlList";
+import { MAX_BATCH_URLS } from "../workspaceUrls";
 
 type DownloadItem = {
   url: string;
@@ -22,7 +25,7 @@ function parseDrafts(value: string, options: DownloadOptions, startId: number) {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(0, 50)
+    .slice(0, MAX_BATCH_URLS)
     .map((url, index): DownloadDraft => ({
       id: `download-${String(startId + index)}`,
       url,
@@ -31,24 +34,9 @@ function parseDrafts(value: string, options: DownloadOptions, startId: number) {
     }));
 }
 
-function validHttpUrl(value: string): boolean {
-  if (value.startsWith("magnet:")) {
-    if (!URL.canParse(value)) return false;
-    return new URL(value).searchParams
-      .getAll("xt")
-      .some((item) => /^urn:btih:(?:[a-f\d]{40}|[a-z2-7]{32})$/i.test(item));
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 function validDraft(draft: DownloadDraft): boolean {
   return (
-    validHttpUrl(draft.url) &&
+    validDownloadUrl(draft.url) &&
     !(draft.url.startsWith("magnet:") && draft.sourcePreference === "http")
   );
 }
@@ -239,33 +227,41 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
   if (!open) return null;
   const pendingDrafts = parseDrafts(source, defaultOptions, 0).slice(
     0,
-    Math.max(0, 50 - drafts.length),
+    Math.max(0, MAX_BATCH_URLS - drafts.length),
   );
   const submissionDrafts = [...drafts, ...pendingDrafts];
   const urlCounts = new Map<string, number>();
   submissionDrafts.forEach(({ url }) => urlCounts.set(url, (urlCounts.get(url) ?? 0) + 1));
   const invalidCount = submissionDrafts.filter((draft) => !validDraft(draft)).length;
   const duplicateCount = submissionDrafts.filter(({ url }) => (urlCounts.get(url) ?? 0) > 1).length;
-  const addDrafts = () => {
+  const allocate = (next: DownloadDraft[]) => {
     const startId = nextDraftId.current;
-    const added = pendingDrafts.map((draft, index) => ({
+    nextDraftId.current += next.length;
+    return next.map((draft, index) => ({
       ...draft,
       id: `download-${String(startId + index)}`,
     }));
-    nextDraftId.current += added.length;
+  };
+  const addDrafts = () => {
+    const added = allocate(pendingDrafts);
     setDrafts((current) => [...current, ...added]);
     setSource("");
+  };
+  const reviewImportedUrls = (urls: string[]) => {
+    const fresh = urls.filter((url) => !urlCounts.has(url));
+    if (!fresh.length) return "These URLs are already in the batch.";
+    if (submissionDrafts.length + fresh.length > MAX_BATCH_URLS) {
+      return `The imported list would exceed ${MAX_BATCH_URLS} URLs. Remove some drafts first.`;
+    }
+    const imported = parseDrafts(fresh.join("\n"), defaultOptions, 0);
+    setDrafts([...drafts, ...allocate([...pendingDrafts, ...imported])]);
+    setSource("");
+    return "";
   };
   const submit = async () => {
     let submittedDrafts = submissionDrafts;
     if (pendingDrafts.length) {
-      const startId = nextDraftId.current;
-      const added = pendingDrafts.map((draft, index) => ({
-        ...draft,
-        id: `download-${String(startId + index)}`,
-      }));
-      nextDraftId.current += added.length;
-      submittedDrafts = [...drafts, ...added];
+      submittedDrafts = [...drafts, ...allocate(pendingDrafts)];
       setDrafts(submittedDrafts);
       setSource("");
     }
@@ -320,6 +316,9 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           </header>
           <div className="download-dialog-body">
             <DownloadCompose source={source} setSource={setSource} addDrafts={addDrafts} />
+            <div className="download-url-list-import">
+              <DownloadUrlListImport disabled={isSubmitting} onReview={reviewImportedUrls} />
+            </div>
             <DraftList drafts={drafts} urlCounts={urlCounts} setDrafts={setDrafts} />
           </div>
           {submitError ? (

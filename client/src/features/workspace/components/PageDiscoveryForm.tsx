@@ -1,3 +1,4 @@
+import { DownloadUrlListExport } from "./DownloadUrlListControls";
 import { useEffect, useRef, useState } from "react";
 import type { PageDiscovery } from "../../../../../shared/contracts";
 import type { DownloadOptions } from "../../../types/download";
@@ -309,7 +310,11 @@ export function PageDiscoveryForm({ defaultOptions, onSubmit, onBack, onClose }:
         </p>
       ) : null}
       <footer>
-        <span>{discovery.selected.size} of 50 selected</span>
+        <DownloadUrlListExport
+          selected={discovery.selected}
+          disabled={busy}
+          limit={DISCOVERY_SELECTION_LIMIT}
+        />
         <button
           className="primary-button"
           type="button"
