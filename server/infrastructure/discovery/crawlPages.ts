@@ -28,6 +28,7 @@ function createCrawlQueue(root: URL, maxDepth: number, allows: (_target: URL) =>
   function addLinkedPage(target: URL, depth: number) {
     if (
       target.origin !== root.origin ||
+      files.has(target.href) ||
       queued.has(target.href) ||
       queried.has(target.href) ||
       !allows(target)
@@ -64,23 +65,28 @@ export async function crawlPages(
   const robots = await fetcher.fetch(new URL("/robots.txt", root), new Set(), () => true, true);
   const policy = crawlRobotsPolicy(new TextDecoder("utf-8", { fatal: true }).decode(robots.body));
   fetcher.pacing.interval = Math.max(fetcher.pacing.interval, policy.delay);
-  const inspect = async (target: URL, visited: Set<string>) => {
-    const page = await fetcher.fetch(target, visited, policy.allows);
+  const queue = createCrawlQueue(root, maxDepth, policy.allows);
+  const inspect = async (target: URL) => {
+    const page = await fetcher.fetch(
+      target,
+      queue.queried,
+      (destination) => !queue.files.has(destination.href) && policy.allows(destination),
+    );
     return parsePage(decodePage(page.body, page.contentType), page.url, signal);
   };
-  const queue = createCrawlQueue(root, maxDepth, policy.allows);
   let sourcePage = root.href;
   let pagesInspected = 0;
   let truncated = false;
   let stopReason: "complete" | "budget" | "rate-limited" = "complete";
   for (const entry of queue.pending) {
-    if (queue.queried.has(entry.url.href)) continue;
+    // A preceding page can reclassify a pending link as a file before its turn.
+    if (queue.queried.has(entry.url.href) || queue.files.has(entry.url.href)) continue;
     if (pagesInspected >= MAX_PAGES || queue.files.size >= MAX_RESULTS) {
       stopReason = "budget";
       break;
     }
     try {
-      const page = await inspect(entry.url, queue.queried);
+      const page = await inspect(entry.url);
       if (!pagesInspected) sourcePage = page.sourcePage;
       pagesInspected++;
       queue.collect(page, entry.depth);
