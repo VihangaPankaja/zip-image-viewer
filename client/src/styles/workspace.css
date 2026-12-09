@@ -805,6 +805,10 @@
   overflow-wrap: anywhere;
 }
 
+.discovery-source-group {
+  padding-block-start: var(--space-4);
+}
+
 .discovery-pagination {
   display: flex;
   flex-wrap: wrap;

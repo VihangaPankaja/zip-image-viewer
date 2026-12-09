@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  DiscoveryCrawlGroups,
+  DiscoveryCrawlOption,
+  DiscoveryCrawlSummary,
+  groupDiscoveryCandidates,
+  isCrawlResult,
+} from "./DiscoveryCrawlControls";
 import type { PageDiscovery } from "../../../../../shared/contracts";
 import type { DownloadOptions } from "../../../types/download";
 import { usePageDiscovery } from "../usePageDiscovery";
@@ -49,10 +56,17 @@ function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolea
   const data = discovery.inspection.data;
   if (!data) return null;
   const start = discovery.page * 20;
+  const crawl = isCrawlResult(data);
+  const candidates = crawl ? [...groupDiscoveryCandidates(data.items).values()].flat() : data.items;
+  const visible = candidates.slice(start, start + 20);
+  const row = (item: PageDiscovery["items"][number]) => (
+    <CandidateRow key={item.url} item={item} discovery={discovery} busy={busy} />
+  );
   return (
     <section className="discovery-results" aria-label="Discovered links">
       <p className="discovery-meta">
-        Source page <span className="discovery-url">{data.sourcePage}</span>
+        {crawl ? "Starting page" : "Source page"}{" "}
+        <span className="discovery-url">{data.sourcePage}</span>
       </p>
       <p role="status">
         {data.items.length} links found.{" "}
@@ -60,12 +74,11 @@ function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolea
           ? "Select up to 50 file candidates. Files are not fetched until you add them."
           : "No public download links found. Try a different page or use direct links."}
       </p>
-      {data.truncated ? (
+      {crawl ? <DiscoveryCrawlSummary data={data} /> : null}
+      {!crawl && data.truncated ? (
         <p>Showing the first 500 links. Inspect a more specific page to find others.</p>
       ) : null}
-      {data.items.slice(start, start + 20).map((item) => (
-        <CandidateRow key={item.url} item={item} discovery={discovery} busy={busy} />
-      ))}
+      {crawl ? <DiscoveryCrawlGroups items={visible} renderItem={row} /> : visible.map(row)}
       {data.items.length > 20 ? (
         <nav className="discovery-pagination" aria-label="Link pages">
           <button
@@ -144,8 +157,15 @@ function PageSearch({ discovery, busy }: { discovery: Discovery; busy: boolean }
           onChange={(event) => discovery.setUrl(event.currentTarget.value)}
         />
       </label>
+      <DiscoveryCrawlOption
+        depth={discovery.crawlDepth}
+        setDepth={discovery.setCrawlDepth}
+        busy={busy}
+      />
       <p className="discovery-meta">
-        Inspects one public HTML page. File types are hints; sizes stay unknown until download.
+        {discovery.crawlDepth
+          ? "Only inspects public HTML pages on this site. Files are not downloaded during inspection."
+          : "Inspects one public HTML page. File types are hints; sizes stay unknown until download."}
       </p>
       {discovery.inspection.isPending ? (
         <button type="button" className="ghost-button" onClick={discovery.cancel}>
@@ -153,10 +173,14 @@ function PageSearch({ discovery, busy }: { discovery: Discovery; busy: boolean }
         </button>
       ) : (
         <button className="ghost-button" type="submit" disabled={busy || !discovery.url.trim()}>
-          Inspect page
+          {discovery.crawlDepth ? "Inspect linked pages" : "Inspect page"}
         </button>
       )}
-      {discovery.inspection.isPending ? <p role="status">Inspecting page…</p> : null}
+      {discovery.inspection.isPending ? (
+        <p role="status">
+          {discovery.crawlDepth ? "Inspecting linked pages…" : "Inspecting page…"}
+        </p>
+      ) : null}
     </div>
   );
 }
