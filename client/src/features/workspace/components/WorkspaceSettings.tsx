@@ -56,6 +56,7 @@ export function WorkspaceSettings({ controller }: ViewProps) {
           }),
         )
       }
+      sortMode={state.defaultSortMode}
       sortOptions={SORT_OPTIONS}
       videoTranscodeQuality={downloadSettings.videoQuality}
       videoTranscodeQualityOptions={VIDEO_TRANSCODE_QUALITY_OPTIONS}
