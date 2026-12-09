@@ -138,6 +138,11 @@ describe("createRuntimeApp", () => {
     await withRuntime({ retryJob }, async (rpc, manager) => {
       const job = manager.createJob("https://example.com/failed.zip");
       const target = { id: job.id, expectedFailureAt: 25 };
+      await expect(
+        rpc.jobs.retry({ ...target, id: "47b16d16-e9df-40f6-9397-bc40aaa8bf29" }),
+      ).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
       Object.assign(job, {
         status: "error",
         phase: "error",
@@ -151,7 +156,11 @@ describe("createRuntimeApp", () => {
       await expect(rpc.jobs.retry(target)).rejects.toMatchObject({ code: "CONFLICT" });
       expect(retryJob).not.toHaveBeenCalled();
 
-      job.status = "error";
+      Object.assign(job, { status: "error", storageRoot: undefined });
+      await expect(rpc.jobs.retry(target)).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(retryJob).not.toHaveBeenCalled();
+
+      job.storageRoot = "/mock-retained";
       await expect(rpc.jobs.retry(target)).resolves.toMatchObject({ id: job.id, status: "queued" });
       await expect(rpc.jobs.retry(target)).rejects.toMatchObject({ code: "CONFLICT" });
       expect(retryJob).toHaveBeenCalledExactlyOnceWith(job);
