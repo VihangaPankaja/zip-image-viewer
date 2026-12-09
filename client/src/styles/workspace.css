@@ -740,7 +740,8 @@
 
 .download-compose label,
 .download-draft label,
-.draft-settings label {
+.draft-settings label,
+.discovery-filter-fields label {
   display: grid;
   gap: 5px;
   color: var(--text-muted);
@@ -772,6 +773,32 @@
 .discovery-results {
   padding: 0 var(--space-6) var(--space-6);
   overflow-wrap: anywhere;
+}
+
+.discovery-filters,
+.discovery-filter-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.discovery-filters {
+  padding-block-end: var(--space-3);
+}
+
+.discovery-filter-fields {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+.discovery-filter-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+}
+
+.discovery-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .discovery-candidate {
