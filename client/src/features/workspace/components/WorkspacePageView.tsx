@@ -103,6 +103,9 @@ function WorkspaceDownloads({ controller }: ViewProps) {
       <LocalImportPanel imports={controller.localImports} />
       <DownloadManager
         jobs={queue.jobs}
+        listStatus={queue.jobsStatus}
+        listRefreshing={queue.jobsRefreshing}
+        onRefresh={() => void queue.refreshJobs()}
         onCancel={(id) => {
           if (!controller.localImports.cancel(id)) void queue.cancel(id);
         }}

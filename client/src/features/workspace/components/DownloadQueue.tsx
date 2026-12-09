@@ -1,3 +1,4 @@
+import { DownloadListStatus } from "./DownloadListStatus";
 import { TorrentReviewAction } from "./TorrentFileDialog";
 import { ArchiveReviewAction } from "./ArchiveFileDialog";
 import { ArchivePasswordAction } from "./ArchivePasswordAction";
@@ -9,6 +10,9 @@ import { formatEta, formatSpeed, formatTransferBytes } from "../../../lib/format
 
 type DownloadManagerProps = {
   jobs: readonly Job[];
+  listStatus: "pending" | "error" | "success";
+  listRefreshing: boolean;
+  onRefresh: () => void;
   onCancel: (id: string) => void;
   onConfirm: (id: string) => Promise<void>;
   onOpenSession: (id: string) => void;
@@ -300,7 +304,13 @@ export function DownloadManager(props: DownloadManagerProps) {
           {jobs.length ? <p>Drag downloads or use the arrows to change their priority.</p> : null}
         </div>
       </header>
-      {jobs.length === 0 ? (
+      <DownloadListStatus
+        status={props.listStatus}
+        refreshing={props.listRefreshing}
+        hasCachedJobs={jobs.length > 0}
+        onRefresh={props.onRefresh}
+      />
+      {jobs.length === 0 && props.listStatus === "success" ? (
         <div className="download-empty">
           <span className="empty-state-icon">
             <Download size={28} aria-hidden="true" />
@@ -308,7 +318,8 @@ export function DownloadManager(props: DownloadManagerProps) {
           <strong>No transfers yet</strong>
           <p>Add direct download links or magnet URLs to start a transfer.</p>
         </div>
-      ) : (
+      ) : null}
+      {jobs.length ? (
         <ol className="download-list">
           {jobs.map((job, index) => (
             <DownloadRow
@@ -323,7 +334,7 @@ export function DownloadManager(props: DownloadManagerProps) {
             />
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }

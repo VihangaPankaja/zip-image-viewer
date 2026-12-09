@@ -30,6 +30,9 @@ describe("DownloadManager", () => {
       const user = userEvent.setup();
       render(
         <DownloadManager
+          listStatus="success"
+          listRefreshing={false}
+          onRefresh={vi.fn()}
           jobs={[
             job({
               status: "extracting",
@@ -78,6 +81,9 @@ describe("DownloadManager", () => {
     try {
       render(
         <DownloadManager
+          listStatus="success"
+          listRefreshing={false}
+          onRefresh={vi.fn()}
           jobs={[job({ status: "ready", phase: "ready", canPause: false, retained: true })]}
           onCancel={vi.fn()}
           onSelectFiles={vi.fn()}
@@ -106,6 +112,9 @@ describe("DownloadManager", () => {
     const user = userEvent.setup();
     render(
       <DownloadManager
+        listStatus="success"
+        listRefreshing={false}
+        onRefresh={vi.fn()}
         jobs={[job(), job({ id: "f86946a1-bcf7-4137-87c6-51502024367a", queuePosition: 1 })]}
         onCancel={vi.fn()}
         onSelectFiles={vi.fn()}
@@ -142,6 +151,9 @@ describe("DownloadManager", () => {
     const user = userEvent.setup();
     render(
       <DownloadManager
+        listStatus="success"
+        listRefreshing={false}
+        onRefresh={vi.fn()}
         jobs={[
           job({
             url: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Large%20archive.zip",
@@ -181,6 +193,9 @@ describe("DownloadManager", () => {
     const user = userEvent.setup();
     render(
       <DownloadManager
+        listStatus="success"
+        listRefreshing={false}
+        onRefresh={vi.fn()}
         jobs={[
           job({
             status: "awaiting_confirmation",
@@ -211,6 +226,9 @@ describe("DownloadManager", () => {
   it("uses the pathname for HTTP torrent files", () => {
     render(
       <DownloadManager
+        listStatus="success"
+        listRefreshing={false}
+        onRefresh={vi.fn()}
         jobs={[
           job({
             url: "https://example.com/releases/archive-file.torrent?token=abc",
