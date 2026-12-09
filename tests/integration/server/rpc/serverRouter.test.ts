@@ -28,6 +28,7 @@ function dependencies(): ServerRpcDependencies {
   return {
     submitArchivePassword: vi.fn(),
     supplyVolumes: vi.fn(),
+    discoverLinkedPages: vi.fn(),
     discoverPage: vi.fn(() =>
       Promise.resolve({ sourcePage: "https://example.com/", items: [], truncated: false }),
     ),

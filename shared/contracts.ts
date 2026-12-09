@@ -563,9 +563,20 @@ export const pageDiscoverySchema = z.object({
 });
 export type PageDiscovery = z.infer<typeof pageDiscoverySchema>;
 
+const pageCrawlSchema = pageDiscoverySchema.extend({
+  pagesInspected: z.number().int().min(1).max(6),
+  stopReason: z.enum(["complete", "budget", "rate-limited"]),
+});
+export type PageCrawl = z.infer<typeof pageCrawlSchema>;
+
 export const serverContract = {
   discovery: {
     inspect: oc.input(z.object({ url: publicHttpUrlSchema })).output(pageDiscoverySchema),
+    crawl: oc
+      .input(
+        z.object({ url: publicHttpUrlSchema, maxDepth: z.union([z.literal(1), z.literal(2)]) }),
+      )
+      .output(pageCrawlSchema),
   },
   nestedArchives: {
     inspect: oc
