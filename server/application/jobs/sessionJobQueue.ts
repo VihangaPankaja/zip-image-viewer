@@ -132,7 +132,11 @@ function reorderSessionJobs(state: QueueState, jobIds: readonly string[]): void 
     new Set(jobIds).size !== jobIds.length ||
     jobIds.some((id) => !state.jobs.has(id))
   ) {
-    throw new Error("Job order must contain every job exactly once.");
+    throw new ApplicationError(
+      "CONFLICT",
+      "The download queue changed. Try moving the download again.",
+      409,
+    );
   }
   state.jobOrder.splice(0, state.jobOrder.length, ...jobIds);
   refreshPositions(state);

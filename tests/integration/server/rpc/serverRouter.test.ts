@@ -141,6 +141,19 @@ describe("createServerRpcRouter", () => {
       });
     }
   });
+  it("reports a stale download order as a recoverable RPC conflict", async () => {
+    const deps = dependencies();
+    const message = "The download queue changed. Try moving the download again.";
+    vi.mocked(deps.reorderJobs).mockRejectedValue(new ApplicationError("CONFLICT", message, 409));
+    const app = express();
+    app.use(express.json());
+    registerRpc(app, deps);
+    const response = await request(app)
+      .post("/rpc/jobs/reorder")
+      .send({ json: { jobIds: [job().id] } })
+      .expect(409);
+    expect(response.body).toMatchObject({ json: { code: "CONFLICT", message } });
+  });
   it("validates storage controls and returns recoverable media conflicts", async () => {
     const deps = dependencies();
     const pin = vi.spyOn(deps.storage, "pin");

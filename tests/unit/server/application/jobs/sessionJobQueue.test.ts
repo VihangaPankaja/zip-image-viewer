@@ -461,10 +461,10 @@ describe("createSessionJobQueue", () => {
     queue.enqueueSessionJob(createJob("two"), false);
 
     expect(() => queue.reorderSessionJobs(["one"])).toThrow(
-      "Job order must contain every job exactly once.",
+      expect.objectContaining({ code: "CONFLICT", status: 409 }),
     );
     expect(() => queue.reorderSessionJobs(["one", "two", "unknown"])).toThrow(
-      "Job order must contain every job exactly once.",
+      "The download queue changed. Try moving the download again.",
     );
   });
 

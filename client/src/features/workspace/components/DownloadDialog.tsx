@@ -1,57 +1,24 @@
+import {
+  type DownloadItem,
+  type DownloadDraft,
+  retryLimit,
+  validRetries,
+  parseDrafts,
+  validDraft,
+} from "../downloadDrafts";
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DownloadOptions } from "../../../types/download";
 import { useModalDialog } from "../../../hooks/useModalDialog";
 import { PageDiscoveryForm } from "./PageDiscoveryForm";
+import { MAX_BATCH_URLS } from "../workspaceUrls";
 import { DownloadDialogFooter } from "./DownloadDialogFooter";
 
-type DownloadItem = {
-  url: string;
-  downloadOptions: DownloadOptions;
-  sourcePreference: "auto" | "http" | "torrent";
-};
-type DownloadDraft = DownloadItem & { id: string };
 type DownloadDialogProps = {
   defaultOptions: DownloadOptions;
   open: boolean;
   onClose: () => void;
   onSubmit: (items: DownloadItem[]) => Promise<void>;
 };
-
-function parseDrafts(value: string, options: DownloadOptions, startId: number) {
-  return value
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, 50)
-    .map((url, index): DownloadDraft => ({
-      id: `download-${String(startId + index)}`,
-      url,
-      downloadOptions: structuredClone(options),
-      sourcePreference: "auto",
-    }));
-}
-
-function validHttpUrl(value: string): boolean {
-  if (value.startsWith("magnet:")) {
-    if (!URL.canParse(value)) return false;
-    return new URL(value).searchParams
-      .getAll("xt")
-      .some((item) => /^urn:btih:(?:[a-f\d]{40}|[a-z2-7]{32})$/i.test(item));
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-function validDraft(draft: DownloadDraft): boolean {
-  return (
-    validHttpUrl(draft.url) &&
-    !(draft.url.startsWith("magnet:") && draft.sourcePreference === "http")
-  );
-}
 
 function DraftSettings({
   draft,
@@ -111,18 +78,39 @@ function DraftSettings({
             onChange={(event) => updateTransport(Number(event.currentTarget.value))}
           />
         </label>
-        <label>
-          <span>Retries</span>
-          <input
-            type="number"
-            min="0"
-            max="8"
-            value={draft.downloadOptions.retry.maxRetries}
-            onChange={(event) => updateRetries(Number(event.currentTarget.value))}
-          />
-        </label>
+        <RetryQuota draft={draft} onChange={updateRetries} />
       </div>
     </details>
+  );
+}
+
+function RetryQuota({
+  draft,
+  onChange,
+}: {
+  draft: DownloadDraft;
+  onChange: (retries: number) => void;
+}) {
+  const retriesInvalid = !validRetries(draft);
+  const retriesErrorId = `${draft.id}-retries-error`;
+  return (
+    <label>
+      <span>Retries</span>
+      <input
+        type="number"
+        min="0"
+        max={retryLimit(draft)}
+        aria-invalid={retriesInvalid}
+        aria-describedby={retriesInvalid ? retriesErrorId : undefined}
+        value={draft.downloadOptions.retry.maxRetries}
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+      />
+      {retriesInvalid ? (
+        <span id={retriesErrorId} className="draft-error">
+          Enter 0–{retryLimit(draft)} retries.
+        </span>
+      ) : null}
+    </label>
   );
 }
 
@@ -237,16 +225,20 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
   const nextDraftId = useRef(0);
   const dialogRef = useModalDialog(open);
   if (!open) return null;
-  const pendingDrafts = parseDrafts(source, defaultOptions, 0).slice(
-    0,
-    Math.max(0, 50 - drafts.length),
+  const { lines, overflow, pendingDrafts } = parseDrafts(
+    source,
+    defaultOptions,
+    MAX_BATCH_URLS - drafts.length,
   );
   const submissionDrafts = [...drafts, ...pendingDrafts];
   const urlCounts = new Map<string, number>();
   submissionDrafts.forEach(({ url }) => urlCounts.set(url, (urlCounts.get(url) ?? 0) + 1));
-  const invalidCount = submissionDrafts.filter((draft) => !validDraft(draft)).length;
+  const invalidCount = submissionDrafts.filter(
+    (draft) => !validDraft(draft) || !validRetries(draft),
+  ).length;
   const duplicateCount = submissionDrafts.filter(({ url }) => (urlCounts.get(url) ?? 0) > 1).length;
   const addDrafts = () => {
+    if (overflow) return;
     const startId = nextDraftId.current;
     const added = pendingDrafts.map((draft, index) => ({
       ...draft,
@@ -302,7 +294,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           className="download-dialog-sheet"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!invalidCount && !duplicateCount && submissionDrafts.length) {
+            if (!overflow && !invalidCount && !duplicateCount && submissionDrafts.length) {
               void submit();
             }
           }}
@@ -322,7 +314,13 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
             <DownloadCompose source={source} setSource={setSource} addDrafts={addDrafts} />
             <DraftList drafts={drafts} urlCounts={urlCounts} setDrafts={setDrafts} />
           </div>
-          {submitError ? (
+          {overflow ? (
+            <p className="download-submit-error" role="alert">
+              {drafts.length + lines} links in this batch. Keep at most {MAX_BATCH_URLS}; all pasted
+              links are still in the text box.
+            </p>
+          ) : null}
+          {submitError && !overflow ? (
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Long errors scroll independently and need keyboard access.
             <p className="download-submit-error" role="alert" tabIndex={0}>
               {submitError}
@@ -331,6 +329,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           <DownloadDialogFooter
             readyCount={submissionDrafts.length}
             invalidCount={invalidCount}
+            blocked={overflow}
             duplicateCount={duplicateCount}
             isSubmitting={isSubmitting}
           />

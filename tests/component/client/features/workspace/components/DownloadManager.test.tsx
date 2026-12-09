@@ -131,6 +131,37 @@ describe("DownloadManager", () => {
     ]);
   });
 
+  it("announces a stale reorder and clears the feedback after another attempt", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("The download queue changed. Try moving the download again."),
+      )
+      .mockResolvedValue(undefined);
+    render(
+      <DownloadManager
+        jobs={[job(), job({ id: "f86946a1-bcf7-4137-87c6-51502024367a", queuePosition: 1 })]}
+        onCancel={vi.fn()}
+        onSelectFiles={vi.fn()}
+        onFilePriority={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenSession={vi.fn()}
+        onPause={vi.fn()}
+        onRemove={vi.fn()}
+        onReorder={onReorder}
+        onResume={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+    const first = screen.getAllByRole("button", { name: "Move later" })[0];
+    await user.click(first);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The download queue changed.");
+    await user.click(first);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onReorder).toHaveBeenCalledTimes(2);
+  });
+
   it("offers an explicit confirmation action and explains the blocked state", async () => {
     let confirm: (() => void) | undefined;
     const onConfirm = vi.fn(
