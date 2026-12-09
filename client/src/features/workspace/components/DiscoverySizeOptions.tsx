@@ -30,7 +30,7 @@ export function DiscoverySizeOptions({
           type="button"
           className="ghost-button"
           disabled={busy || size.pending || !unchecked}
-          onClick={() => void size.check(urls)}
+          onClick={() => size.check(urls)}
         >
           {size.pending ? "Checking sizes…" : "Check up to 20 sizes"}
         </button>
