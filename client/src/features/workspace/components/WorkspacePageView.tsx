@@ -119,7 +119,7 @@ function WorkspaceDownloads({ controller }: ViewProps) {
         onRemove={(id) => void queue.remove(id)}
         onReorder={(ids) => void queue.reorder(ids)}
         onResume={(id) => void queue.resume(id)}
-        onRetry={(id) => void queue.retry(id)}
+        retry={queue.retry}
       />
     </>
   );

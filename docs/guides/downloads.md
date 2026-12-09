@@ -10,6 +10,12 @@ A batch accepts up to 50 entries. The queue shows progress, speed, retries and
 available actions. Use the arrows or drag a row to change priority. Confirm a
 large download when prompted. Failed downloads offer **Retry**.
 
+Use **Retry failed HTTP downloads** to requeue the failed HTTP items shown in
+Downloads. The button shows how many are eligible. It uses the current queue,
+not just the most recent batch, and leaves cancelled downloads, torrents, and
+local imports alone. If a retry request is rejected, the queue names that file;
+the other eligible retries still go ahead.
+
 Settings controls simultaneous downloads and HTTP threading. Torrent bandwidth
 limits apply across active torrents; HTTP thread settings do not affect peers.
 

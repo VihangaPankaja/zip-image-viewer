@@ -71,6 +71,28 @@ function getSessionSummary(sessions: Map<string, Session>, id: string) {
   return session ? summarizeSession(session) : undefined;
 }
 
+function retryRuntimeJob(deps: Dependencies, id: string, expectedFailureAt?: number) {
+  const previous = deps.jobs.get(id);
+  if (!previous) throw new ApplicationError("NOT_FOUND", "Job not found.", 404);
+  if (
+    expectedFailureAt !== undefined &&
+    (previous.status !== "error" ||
+      previous.sourceKind !== "http" ||
+      !previous.storageRoot ||
+      previous.updatedAt !== expectedFailureAt)
+  ) {
+    throw new ApplicationError(
+      "CONFLICT",
+      "The failed HTTP download changed. Review the current queue before retrying.",
+      409,
+    );
+  }
+  if (previous.status !== "error" && previous.status !== "cancelled") {
+    throw new ApplicationError("CONFLICT", "Only failed or cancelled jobs can be retried.", 409);
+  }
+  return deps.sanitizeJob(deps.retryJob(previous));
+}
+
 export function createRuntimeApp(deps: Dependencies) {
   const listJobs = () => deps.listOrderedJobs().map(deps.sanitizeJob);
   const listSessions = () =>
@@ -117,18 +139,7 @@ export function createRuntimeApp(deps: Dependencies) {
       selectFiles: (id, fileIds) => deps.sanitizeJob(deps.selectTorrentFiles(id, fileIds)),
       setFilePriority: (id, fileId, priority) =>
         deps.sanitizeJob(deps.setTorrentFilePriority(id, fileId, priority)),
-      retryJob: (id) => {
-        const previous = deps.jobs.get(id);
-        if (!previous) throw new ApplicationError("NOT_FOUND", "Job not found.", 404);
-        if (previous.status !== "error" && previous.status !== "cancelled") {
-          throw new ApplicationError(
-            "CONFLICT",
-            "Only failed or cancelled jobs can be retried.",
-            409,
-          );
-        }
-        return deps.sanitizeJob(deps.retryJob(previous));
-      },
+      retryJob: (id, expectedFailureAt) => retryRuntimeJob(deps, id, expectedFailureAt),
       pauseJob: async (id) => deps.sanitizeJob(await deps.pauseJob(id)),
       resumeJob: (id) => deps.sanitizeJob(deps.resumeJob(id)),
       removeJob: deps.removeJob,

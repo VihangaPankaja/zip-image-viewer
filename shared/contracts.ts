@@ -475,7 +475,9 @@ const confirmJobContract = oc
   .output(jobSchema);
 const retryJobContract = oc
   .route({ method: "POST", path: "/session-jobs/{id}/retry" })
-  .input(jobControlInputSchema)
+  .input(
+    jobControlInputSchema.extend({ expectedFailureAt: z.number().int().nonnegative().optional() }),
+  )
   .output(jobSchema);
 const pauseJobContract = oc
   .route({ method: "POST", path: "/session-jobs/{id}/pause" })

@@ -51,7 +51,7 @@ export type ServerRpcDependencies = {
   confirmJob: (_id: string) => Job | Promise<Job>;
   selectFiles: (_id: string, _fileIds: string[]) => Job | Promise<Job>;
   setFilePriority: (_id: string, _fileId: string, _priority: TorrentPriority) => Job | Promise<Job>;
-  retryJob: (_id: string) => Job | Promise<Job>;
+  retryJob: (_id: string, _expectedFailureAt?: number) => Job | Promise<Job>;
   pauseJob: (_id: string) => Job | Promise<Job>;
   resumeJob: (_id: string) => Job | Promise<Job>;
   removeJob: (_id: string) => void | Promise<void>;
@@ -121,7 +121,9 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
       setFilePriority: contract.jobs.setFilePriority.handler(({ input }) =>
         deps.setFilePriority(input.id, input.fileId, input.priority),
       ),
-      retry: contract.jobs.retry.handler(({ input }) => deps.retryJob(input.id)),
+      retry: contract.jobs.retry.handler(({ input }) =>
+        applicationResult(() => deps.retryJob(input.id, input.expectedFailureAt)),
+      ),
       pause: contract.jobs.pause.handler(({ input }) => deps.pauseJob(input.id)),
       resume: contract.jobs.resume.handler(({ input }) => deps.resumeJob(input.id)),
       remove: contract.jobs.remove.handler(({ input }) =>
