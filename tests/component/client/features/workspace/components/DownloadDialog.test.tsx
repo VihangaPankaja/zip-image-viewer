@@ -119,3 +119,52 @@ it("blocks an HTTP retry count over the actual server cap", async () => {
   await user.click(submit);
   expect(onSubmit.mock.calls[0]?.[0][0]?.downloadOptions.retry.maxRetries).toBe(7);
 });
+
+it("keeps inherited unlimited retries for torrent sources but bounds HTTP", async () => {
+  const user = userEvent.setup();
+  const onSubmit = vi
+    .fn<(_items: { url: string; downloadOptions: DownloadOptions }[]) => Promise<void>>()
+    .mockResolvedValue(undefined);
+  render(
+    <DownloadDialog
+      open
+      defaultOptions={{
+        ...DEFAULT_DOWNLOAD_OPTIONS,
+        retry: { ...DEFAULT_DOWNLOAD_OPTIONS.retry, maxRetries: -1 },
+      }}
+      onClose={vi.fn()}
+      onSubmit={onSubmit}
+    />,
+  );
+  await user.click(screen.getByRole("textbox", { name: "Paste download URLs" }));
+  await user.paste(
+    [
+      "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
+      "https://example.com/bundle.TORRENT?download=1",
+      "https://example.com/direct.zip",
+      "https://example.com/torrent-metadata",
+    ].join("\n"),
+  );
+  await user.tab();
+  for (const details of screen.getAllByText("Per-download settings")) await user.click(details);
+  const [magnet, torrent, http, forcedTorrent] = screen.getAllByRole("spinbutton", {
+    name: "Retries",
+  });
+  expect(magnet).toHaveValue(-1);
+  expect(torrent).toHaveValue(-1);
+  expect(http).toHaveValue(7);
+  expect(forcedTorrent).toHaveValue(7);
+  const [, torrentSource, , forcedSource] = screen.getAllByRole("combobox", {
+    name: "Source type",
+  });
+  await user.selectOptions(torrentSource, "http");
+  expect(torrent).toHaveValue(7);
+  await user.selectOptions(torrentSource, "auto");
+  expect(torrent).toHaveValue(-1);
+  await user.selectOptions(forcedSource, "torrent");
+  expect(forcedTorrent).toHaveValue(-1);
+  await user.click(screen.getByRole("button", { name: "Add to queue" }));
+  expect(onSubmit.mock.calls[0]?.[0].map((item) => item.downloadOptions.retry.maxRetries)).toEqual([
+    -1, -1, 7, -1,
+  ]);
+});

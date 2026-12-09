@@ -2,6 +2,9 @@ import {
   type DownloadItem,
   type DownloadDraft,
   retryLimit,
+  draftRetries,
+  isTorrentDraft,
+  toDownloadItem,
   validRetries,
   parseDrafts,
   validDraft,
@@ -38,10 +41,7 @@ function DraftSettings({
   const updateRetries = (maxRetries: number) =>
     onChange({
       ...draft,
-      downloadOptions: {
-        ...draft.downloadOptions,
-        retry: { ...draft.downloadOptions.retry, maxRetries },
-      },
+      retryOverride: maxRetries,
     });
   return (
     <details>
@@ -69,11 +69,7 @@ function DraftSettings({
             type="number"
             min="1"
             max="8"
-            disabled={
-              draft.sourcePreference === "torrent" ||
-              (draft.sourcePreference === "auto" &&
-                (draft.url.startsWith("magnet:") || /\.torrent(?:[?#]|$)/i.test(draft.url)))
-            }
+            disabled={isTorrentDraft(draft)}
             value={draft.downloadOptions.transport.threads}
             onChange={(event) => updateTransport(Number(event.currentTarget.value))}
           />
@@ -93,22 +89,29 @@ function RetryQuota({
 }) {
   const retriesInvalid = !validRetries(draft);
   const retriesErrorId = `${draft.id}-retries-error`;
+  const torrent = isTorrentDraft(draft);
+  const retriesHintId = `${draft.id}-retries-hint`;
   return (
     <label>
       <span>Retries</span>
       <input
         type="number"
-        min="0"
+        min={torrent ? -1 : 0}
+        aria-label="Retries"
         max={retryLimit(draft)}
         aria-invalid={retriesInvalid}
-        aria-describedby={retriesInvalid ? retriesErrorId : undefined}
-        value={draft.downloadOptions.retry.maxRetries}
+        aria-describedby={retriesInvalid ? retriesErrorId : torrent ? retriesHintId : undefined}
+        value={draftRetries(draft)}
         onChange={(event) => onChange(Number(event.currentTarget.value))}
       />
       {retriesInvalid ? (
         <span id={retriesErrorId} className="draft-error">
-          Enter 0–{retryLimit(draft)} retries.
+          {torrent
+            ? "Enter -1 (unlimited) or 0–8 retries."
+            : `Enter 0–${retryLimit(draft)} retries.`}
         </span>
+      ) : torrent ? (
+        <small id={retriesHintId}>-1 means unlimited retries.</small>
       ) : null}
     </label>
   );
@@ -264,7 +267,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
     setIsSubmitting(true);
     setSubmitError("");
     try {
-      await onSubmit(submittedDrafts.map(({ id: _, ...item }) => item));
+      await onSubmit(submittedDrafts.map(toDownloadItem));
       setSource("");
       setDrafts([]);
     } catch (error) {

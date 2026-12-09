@@ -6,25 +6,47 @@ export type DownloadItem = {
   downloadOptions: DownloadOptions;
   sourcePreference: "auto" | "http" | "torrent";
 };
-export type DownloadDraft = DownloadItem & { id: string };
+export type DownloadDraft = DownloadItem & { id: string; retryOverride?: number };
 
-function isTorrentSource(url: string, preference: DownloadDraft["sourcePreference"]) {
+export function isTorrentDraft({ url, sourcePreference }: DownloadDraft) {
   return (
-    url.startsWith("magnet:") ||
-    preference === "torrent" ||
-    (preference === "auto" &&
-      URL.canParse(url) &&
-      new URL(url).pathname.toLowerCase().endsWith(".torrent"))
+    sourcePreference === "torrent" ||
+    (sourcePreference === "auto" &&
+      (url.startsWith("magnet:") ||
+        (URL.canParse(url) && new URL(url).pathname.toLowerCase().endsWith(".torrent"))))
   );
 }
 
 export function retryLimit(draft: DownloadDraft) {
-  return isTorrentSource(draft.url, draft.sourcePreference) ? 8 : MAX_HTTP_RETRIES;
+  return isTorrentDraft(draft) ? 8 : MAX_HTTP_RETRIES;
+}
+
+export function draftRetries(draft: DownloadDraft) {
+  if (draft.retryOverride !== undefined) return draft.retryOverride;
+  const configured = draft.downloadOptions.retry.maxRetries;
+  if (configured === -1 && isTorrentDraft(draft)) return -1;
+  const limit = retryLimit(draft);
+  return configured < 0 ? limit : Math.min(configured, limit);
 }
 
 export function validRetries(draft: DownloadDraft) {
-  const retries = draft.downloadOptions.retry.maxRetries;
-  return Number.isInteger(retries) && retries >= 0 && retries <= retryLimit(draft);
+  const retries = draftRetries(draft);
+  return (
+    Number.isInteger(retries) &&
+    retries >= (isTorrentDraft(draft) ? -1 : 0) &&
+    retries <= retryLimit(draft)
+  );
+}
+
+export function toDownloadItem(draft: DownloadDraft): DownloadItem {
+  return {
+    url: draft.url,
+    sourcePreference: draft.sourcePreference,
+    downloadOptions: {
+      ...draft.downloadOptions,
+      retry: { ...draft.downloadOptions.retry, maxRetries: draftRetries(draft) },
+    },
+  };
 }
 
 export function parseDrafts(value: string, defaults: DownloadOptions, capacity: number) {
@@ -38,18 +60,12 @@ export function parseDrafts(value: string, defaults: DownloadOptions, capacity: 
     overflow,
     pendingDrafts: overflow
       ? []
-      : lines.map((url, index): DownloadDraft => {
-          const downloadOptions = structuredClone(defaults);
-          const limit = isTorrentSource(url, "auto") ? 8 : MAX_HTTP_RETRIES;
-          const maxRetries = downloadOptions.retry.maxRetries;
-          downloadOptions.retry.maxRetries = maxRetries < 0 ? limit : Math.min(maxRetries, limit);
-          return {
-            id: `download-${String(index)}`,
-            url,
-            downloadOptions,
-            sourcePreference: "auto",
-          };
-        }),
+      : lines.map((url, index): DownloadDraft => ({
+          id: `download-${String(index)}`,
+          url,
+          downloadOptions: structuredClone(defaults),
+          sourcePreference: "auto",
+        })),
   };
 }
 
