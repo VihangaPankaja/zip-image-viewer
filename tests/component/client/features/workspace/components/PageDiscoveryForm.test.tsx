@@ -116,3 +116,40 @@ it("preserves existing selections while adding matching files without submitting
   expect(screen.getByRole("checkbox", { name: "Manual.pdf" })).not.toBeChecked();
   inspect.mockRestore();
 });
+
+it("combines include and exclude patterns without changing what is queued until confirmation", async () => {
+  const sourcePage = result.sourcePage;
+  const inspect = vi.mocked(workspaceRpc.discovery.inspect.call).mockResolvedValue({
+    ...result,
+    items: [
+      ...result.items,
+      ...["Map-01.PDF", "Map-02.PDF", "Map-003.PDF", "Notes.txt"].map((name) => ({
+        url: `https://example.com/${name}`,
+        name,
+        type: name.endsWith(".PDF") ? "PDF" : "TXT",
+        kind: "file" as const,
+        confidence: "high" as const,
+        sizeBytes: null,
+        sourcePage,
+      })),
+    ],
+  });
+  const { user, submit } = await inspectPage();
+  await user.click(await screen.findByRole("checkbox", { name: "Photos.zip" }));
+  await user.click(screen.getByText("Filename patterns", { exact: true }));
+  await user.type(screen.getByRole("searchbox", { name: "Include pattern" }), "map-??.pdf{Enter}");
+  await user.type(screen.getByRole("searchbox", { name: "Exclude pattern" }), "*02*");
+  expect(inspect).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("checkbox", { name: "Map-01.PDF" })).toBeVisible();
+  expect(screen.queryByRole("checkbox", { name: "Map-02.PDF" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: "Map-003.PDF" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Select all matching" }));
+  expect(screen.getByText("1 selected outside these filters.")).toBeVisible();
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Add selected" }));
+  expect(submit).toHaveBeenCalledExactlyOnceWith([
+    expect.objectContaining({ url: result.items[0].url }),
+    expect.objectContaining({ url: "https://example.com/Map-01.PDF" }),
+  ]);
+  inspect.mockRestore();
+});

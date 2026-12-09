@@ -795,6 +795,13 @@
   min-height: var(--control-height);
 }
 
+.discovery-patterns summary {
+  align-content: center;
+  min-height: var(--control-height);
+  color: var(--text);
+  cursor: pointer;
+}
+
 .discovery-filter-actions {
   display: flex;
   flex-wrap: wrap;
@@ -830,6 +837,10 @@
   font-size: 0.75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.discovery-patterns .discovery-meta {
+  margin-block: var(--space-2);
 }
 
 .discovery-pagination {

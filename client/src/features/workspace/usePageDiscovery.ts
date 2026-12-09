@@ -5,7 +5,7 @@ import { workspaceRpc } from "../../services/orpcClient";
 
 export const DISCOVERY_SELECTION_LIMIT = 50;
 
-const emptyFilters = { name: "", type: "" };
+const emptyFilters = { name: "", type: "", include: "", exclude: "" };
 
 export function usePageDiscovery() {
   const [url, setUrl] = useState("");
