@@ -33,22 +33,25 @@ export function takeAdmittedSessionJob(
 }
 
 export function pickPreemptionCandidate(
-  pending: QueueItem,
+  pendingItems: readonly QueueItem[],
   activeItems: ReadonlyMap<string, QueueItem>,
   maxConcurrent: number,
-  jobOrder: readonly string[],
   pausing: ReadonlySet<string>,
 ): QueueItem | undefined {
-  if (activeItems.size < maxConcurrent && hasSourceHostSlot(activeItems, pending)) return undefined;
-  const pendingPosition = jobOrder.indexOf(pending.job.id);
-  return [...activeItems.values()]
-    .filter(
+  const candidates = [...activeItems.values()]
+    .filter(({ job }) => job.canResume && !pausing.has(job.id))
+    .sort((left, right) => right.job.queuePosition - left.job.queuePosition);
+
+  // A saturated origin may prevent the first queued job from starting, even
+  // after pausing another origin's worker. Look for the first feasible move.
+  for (const pending of pendingItems) {
+    if (activeItems.size < maxConcurrent && hasSourceHostSlot(activeItems, pending)) continue;
+    const candidate = candidates.find(
       ({ job }) =>
-        job.canResume &&
-        !pausing.has(job.id) &&
-        jobOrder.indexOf(job.id) > pendingPosition &&
+        job.queuePosition > pending.job.queuePosition &&
         hasSourceHostSlot(activeItems, pending, job.id),
-    )
-    .sort((left, right) => jobOrder.indexOf(right.job.id) - jobOrder.indexOf(left.job.id))
-    .at(0);
+    );
+    if (candidate) return candidate;
+  }
+  return undefined;
 }

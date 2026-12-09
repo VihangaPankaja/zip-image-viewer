@@ -142,14 +142,12 @@ function reorderSessionJobs(state: QueueState, jobIds: readonly string[]): void 
   state.jobOrder.splice(0, state.jobOrder.length, ...jobIds);
   refreshPositions(state);
   sortPending(state);
-  const firstPending = state.pendingSessionJobs.at(0);
   const pauseJob = state.pauseJob;
-  if (!firstPending || !pauseJob) return;
+  if (!pauseJob || !state.pendingSessionJobs.length) return;
   const candidate = pickPreemptionCandidate(
-    firstPending,
+    state.pendingSessionJobs,
     state.activeItems,
     state.maxConcurrent,
-    state.jobOrder,
     state.pausing,
   );
   if (!candidate) return;

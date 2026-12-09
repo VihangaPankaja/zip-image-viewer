@@ -14,13 +14,13 @@ const content = Buffer.from("Known HTTP fixture payload.\n".repeat(8192));
 const burst = 64 * 1024;
 const waitOptions = { timeout: 5_000 };
 
-async function heldOrigin(host: string) {
+async function heldOrigin(host: string, resumable = true) {
   const held = new Map<string, ServerResponse>();
   const starts = new Map<string, number[]>();
   const server = createServer((request, response) => {
     const name = request.url ?? "/";
     const headers = {
-      "accept-ranges": "bytes",
+      "accept-ranges": resumable ? "bytes" : "none",
       "content-length": content.length,
       etag: '"source-host-fixture"',
       "content-type": "text/plain",
@@ -64,7 +64,7 @@ async function heldOrigin(host: string) {
   };
 }
 
-function realQueue() {
+function realQueue(maxActiveSessionJobs = 4) {
   const jobs = new Map<string, SessionJob>();
   const sessionStore = new Map<string, Session>();
   const logEvent = vi.fn();
@@ -90,7 +90,7 @@ function realQueue() {
     decrementActiveSessionJobCount: () => {
       activeCount--;
     },
-    maxActiveSessionJobs: 4,
+    maxActiveSessionJobs,
     processSessionJob,
     pauseJob: (job) => {
       job.abortController?.abort();
@@ -109,14 +109,14 @@ function realQueue() {
   return { queue, jobs, sessionStore, enqueue };
 }
 
-async function expectPartial(job: SessionJob) {
+async function expectPartial(job: SessionJob, canPause = true) {
   await vi.waitFor(async () => {
     expect({
       url: job.url,
       status: job.status,
       message: job.message,
       canPause: job.canPause,
-    }).toMatchObject({ canPause: true });
+    }).toMatchObject({ canPause });
     expect((await stat(job.zipPath)).size).toBe(burst);
   }, waitOptions);
 }
@@ -158,14 +158,56 @@ it("admits two real HTTP downloads per source host, bypasses a busy host, and pr
       expect(await readFile(path.join(session.extractDir, session.firstFilePath))).toEqual(content);
     }
   } finally {
-    await queue.stopSessionJobs();
-    await Promise.all([a.close(), b.close()]);
-    const owned = new Set([
-      ...Array.from(jobs.values(), (job) => job.workspaceDir).filter(Boolean),
-      ...Array.from(sessionStore.values(), (session) => session.workspaceDir),
-    ]);
-    await Promise.all(
-      [...owned].map((directory) => rm(directory, { recursive: true, force: true })),
-    );
+    await closeFixture({ queue, jobs, sessionStore }, [a, b]);
+  }
+}, 20_000);
+
+async function closeFixture(
+  {
+    queue,
+    jobs,
+    sessionStore,
+  }: Pick<ReturnType<typeof realQueue>, "queue" | "jobs" | "sessionStore">,
+  origins: Awaited<ReturnType<typeof heldOrigin>>[],
+) {
+  await queue.stopSessionJobs();
+  await Promise.all(origins.map((origin) => origin.close()));
+  const owned = new Set([
+    ...Array.from(jobs.values(), (job) => job.workspaceDir).filter(Boolean),
+    ...Array.from(sessionStore.values(), (session) => session.workspaceDir),
+  ]);
+  await Promise.all([...owned].map((directory) => rm(directory, { recursive: true, force: true })));
+}
+
+it("preempts for a later eligible job past a saturated non-resumable host", async () => {
+  const a = await heldOrigin("127.0.0.1", false);
+  const b = await heldOrigin("localhost");
+  const fixture = realQueue(3);
+  const { queue, enqueue } = fixture;
+  try {
+    const a1 = enqueue(a.url("/one.txt"));
+    const a2 = enqueue(a.url("/two.txt"));
+    const b1 = enqueue(b.url("/one.txt"));
+    const a3 = enqueue(a.url("/three.txt"));
+    const b2 = enqueue(b.url("/two.txt"));
+    await Promise.all([expectPartial(a1, false), expectPartial(a2, false), expectPartial(b1)]);
+    expect(queue.getSchedulerState().activeCount).toBe(3);
+    expect(a3.status).toBe("queued");
+    expect(b2.status).toBe("queued");
+
+    queue.reorderSessionJobs([a1.id, a2.id, a3.id, b2.id, b1.id]);
+    await expectPartial(b2);
+    expect(queue.getOrderedJobs().map(({ id }) => id)).toEqual([a1.id, a2.id, a3.id, b2.id, b1.id]);
+    expect(b1.status).toBe("paused");
+    expect(a1.status).toBe("downloading");
+    expect(a2.status).toBe("downloading");
+    expect(a3.status).toBe("queued");
+    expect(a.starts.has("/three.txt")).toBe(false);
+
+    b.release("/two.txt");
+    await vi.waitFor(() => expect(b1.status).toBe("ready"), waitOptions);
+    expect(b.starts.get("/one.txt")).toEqual([0, burst]);
+  } finally {
+    await closeFixture(fixture, [a, b]);
   }
 }, 20_000);
