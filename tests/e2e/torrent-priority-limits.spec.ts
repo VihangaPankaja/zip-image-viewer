@@ -63,3 +63,24 @@ test("changes selected torrent file priorities and saves global bandwidth limits
     .poll(() => state.torrentLimits)
     .toEqual({ downloadBytesPerSec: 0, uploadBytesPerSec: 0 });
 });
+
+test("keeps focus and announces success after saving bandwidth limits with Enter", async ({
+  page,
+}) => {
+  await installReviewFixtures(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).press("Enter");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  const download = settings.getByRole("spinbutton", { name: "Torrent download limit (KiB/s)" });
+  await download.fill("256");
+  await download.press("Tab");
+  await page.keyboard.press("Tab");
+  const save = settings.getByRole("button", { name: "Save torrent limits" });
+  await expect(save).toBeFocused();
+  await save.press("Enter");
+  await expect(save).toBeFocused();
+  await expect(settings.getByRole("status")).toHaveText("Torrent limits saved.");
+  await expect(save).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(settings.getByRole("combobox", { name: "Default sort" })).toBeFocused();
+});

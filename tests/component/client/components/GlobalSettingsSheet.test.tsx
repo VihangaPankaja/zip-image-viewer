@@ -1,7 +1,39 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { TorrentBandwidthSettings } from "../../../../client/src/components/TorrentBandwidthSettings";
 import { GlobalSettingsSheet } from "../../../../client/src/components/GlobalSettingsSheet";
 
 describe("GlobalSettingsSheet", () => {
+  it("keeps the bandwidth save control focused and retryable if the server rejects it", async () => {
+    let rejectSave: (reason: Error) => void = () => {};
+    const saveLimits = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectSave = reject;
+        }),
+    );
+    render(
+      <TorrentBandwidthSettings
+        torrentLimits={{ downloadBytesPerSec: 0, uploadBytesPerSec: 0 }}
+        onSetTorrentLimits={saveLimits}
+      />,
+    );
+    const save = screen.getByRole("button", { name: "Save torrent limits" });
+    save.focus();
+    fireEvent.click(save);
+    expect(save).toHaveFocus();
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Saving torrent limits");
+    fireEvent.click(save);
+    expect(saveLimits).toHaveBeenCalledTimes(1);
+    rejectSave(new Error("Offline"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not update torrent limits");
+    expect(save).toHaveFocus();
+    expect(save).toHaveAttribute("aria-disabled", "false");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    fireEvent.click(save);
+    expect(saveLimits).toHaveBeenCalledTimes(2);
+  });
+
   it("groups controls in a native dialog and saves theme and concurrency", async () => {
     const setTheme = vi.fn();
     const setAccent = vi.fn();

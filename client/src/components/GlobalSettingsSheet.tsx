@@ -334,10 +334,7 @@ export function GlobalSettingsSheet(props: GlobalSettingsSheetProps) {
             <legend>Server transfers</legend>
             <ConcurrencyConfiguration {...props} />
           </fieldset>
-          <TorrentBandwidthSettings
-            key={`${props.torrentLimits.downloadBytesPerSec}-${props.torrentLimits.uploadBytesPerSec}`}
-            {...props}
-          />
+          <TorrentBandwidthSettings {...props} />
           <PreviewConfiguration {...props} />
           <KeyboardConfiguration {...props} />
           <ToggleConfiguration {...props} />

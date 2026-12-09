@@ -1,19 +1,37 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { TorrentLimits } from "../../../shared/contracts";
 
-export function TorrentBandwidthSettings({
-  torrentLimits,
-  onSetTorrentLimits,
-}: {
+type Props = {
   torrentLimits: TorrentLimits;
   onSetTorrentLimits: (limits: TorrentLimits) => Promise<void>;
-}) {
+};
+
+function useTorrentLimitsForm({ torrentLimits, onSetTorrentLimits }: Props) {
   const { downloadBytesPerSec, uploadBytesPerSec } = torrentLimits;
   const [download, setDownload] = useState(String(downloadBytesPerSec / 1024));
   const [upload, setUpload] = useState(String(uploadBytesPerSec / 1024));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const pending = useRef(false);
+  const [baseline, setBaseline] = useState(torrentLimits);
+  // Refresh inputs from new server values without remounting the focused controls.
+  if (
+    baseline.downloadBytesPerSec !== downloadBytesPerSec ||
+    baseline.uploadBytesPerSec !== uploadBytesPerSec
+  ) {
+    setBaseline(torrentLimits);
+    setDownload(String(downloadBytesPerSec / 1024));
+    setUpload(String(uploadBytesPerSec / 1024));
+  }
+  const editLimit = (setValue: (value: string) => void, value: string) => {
+    setValue(value);
+    setSaved(false);
+    setError("");
+  };
   const save = async () => {
+    if (pending.current) return;
+    setSaved(false);
     const down = Number(download);
     const up = Number(upload);
     if (
@@ -24,6 +42,7 @@ export function TorrentBandwidthSettings({
       setError("Enter whole KiB/s values from 0 to 1048576.");
       return;
     }
+    pending.current = true;
     setSaving(true);
     setError("");
     try {
@@ -31,12 +50,29 @@ export function TorrentBandwidthSettings({
         downloadBytesPerSec: down * 1024,
         uploadBytesPerSec: up * 1024,
       });
+      setSaved(true);
     } catch {
       setError("Could not update torrent limits. Try again.");
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   };
+  return {
+    download,
+    upload,
+    saving,
+    saved,
+    error,
+    save,
+    editDownload: (value: string) => editLimit(setDownload, value),
+    editUpload: (value: string) => editLimit(setUpload, value),
+  };
+}
+
+export function TorrentBandwidthSettings(props: Props) {
+  const { download, upload, saving, saved, error, save, editDownload, editUpload } =
+    useTorrentLimitsForm(props);
   return (
     <fieldset className="settings-group">
       <legend>Torrent bandwidth</legend>
@@ -52,7 +88,7 @@ export function TorrentBandwidthSettings({
           max="1048576"
           step="1"
           value={download}
-          onChange={(event) => setDownload(event.currentTarget.value)}
+          onChange={(event) => editDownload(event.currentTarget.value)}
         />
       </label>
       <label className="input-shell">
@@ -63,17 +99,20 @@ export function TorrentBandwidthSettings({
           max="1048576"
           step="1"
           value={upload}
-          onChange={(event) => setUpload(event.currentTarget.value)}
+          onChange={(event) => editUpload(event.currentTarget.value)}
         />
       </label>
       <button
         className="primary-button"
         type="button"
-        disabled={saving}
+        aria-disabled={saving}
         onClick={() => void save()}
       >
-        {saving ? "Saving…" : "Save torrent limits"}
+        Save torrent limits
       </button>
+      <p role="status" className="settings-hint">
+        {saving ? "Saving torrent limits…" : saved ? "Torrent limits saved." : null}
+      </p>
       {error ? <p role="alert">{error}</p> : null}
     </fieldset>
   );
