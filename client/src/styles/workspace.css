@@ -37,9 +37,16 @@
   min-width: 0;
 }
 
-.workspace-explore-content {
+.workspace-explore-content,
+.workspace-downloads-content {
   min-width: 0;
   min-height: 0;
+}
+
+.workspace-downloads-content:not([hidden]) {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
 }
 
 .workspace-explore-content[hidden] {
