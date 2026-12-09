@@ -74,7 +74,7 @@ function queueDependencies(maxActiveSessionJobs: number) {
       active -= 1;
     },
     maxActiveSessionJobs,
-    processSessionJob: vi.fn(() => Promise.resolve()),
+    processSessionJob: vi.fn((_job: SessionJob) => Promise.resolve()),
     logEvent: vi.fn(),
   };
 }
@@ -673,9 +673,85 @@ describe("createSessionJobQueue", () => {
 
   it("stops safely if a pending queue becomes inconsistent", () => {
     const dependencies = queueDependencies(1);
-    dependencies.pendingSessionJobs.shift = () => undefined;
+    dependencies.pendingSessionJobs.splice = () => [];
     const queue = createSessionJobQueue(dependencies);
     queue.enqueueSessionJob(createJob("ignored"), false);
     expect(dependencies.processSessionJob).not.toHaveBeenCalled();
   });
+});
+
+function heldQueue(maxActiveSessionJobs: number) {
+  const deps = queueDependencies(maxActiveSessionJobs);
+  const releases = new Map<string, () => void>();
+  const pauseJob = vi.fn((job: SessionJob) => {
+    job.status = "paused";
+    releases.get(job.id)?.();
+    return Promise.resolve();
+  });
+  deps.processSessionJob.mockImplementation(
+    (job: SessionJob) =>
+      new Promise<void>((resolve) => {
+        job.status = "downloading";
+        releases.set(job.id, resolve);
+      }),
+  );
+  return { deps, releases, pauseJob, queue: createSessionJobQueue({ ...deps, pauseJob }) };
+}
+
+describe("HTTP source-host admission", () => {
+  it("keeps same-host FIFO while mixed sources can pass a saturated host", async () => {
+    const { deps, releases, queue } = heldQueue(4);
+    const first = createJob("one");
+    const second = createJob("two");
+    const third = createJob("three");
+    const fourth = createJob("four");
+    first.url = "https://EXAMPLE.com.:8443/one";
+    const other = { ...createJob("other"), url: "https://another.example.com/other" };
+    const torrent = { ...createJob("torrent"), sourceKind: "torrent" as const };
+    [first, second, third, fourth, other, torrent].forEach((job) =>
+      queue.enqueueSessionJob(job, false),
+    );
+    expect([...releases.keys()]).toEqual(["one", "two", "other", "torrent"]);
+    expect(queue.getOrderedJobs().map(({ id }) => id)).toEqual([
+      "one",
+      "two",
+      "three",
+      "four",
+      "other",
+      "torrent",
+    ]);
+
+    releases.get("other")?.();
+    await vi.waitFor(() => expect(queue.getSchedulerState().activeCount).toBe(3));
+    expect(deps.processSessionJob).toHaveBeenCalledTimes(4);
+    releases.get("one")?.();
+    await vi.waitFor(() => expect(deps.processSessionJob).toHaveBeenLastCalledWith(third, false));
+    queue.cancelSessionJob(fourth.id);
+    releases.forEach((resolve) => resolve());
+    await queue.stopSessionJobs();
+    expect(deps.processSessionJob).toHaveBeenCalledTimes(5);
+  });
+
+  it.each([3, 4])(
+    "preempts only a same-host worker for a blocked job (global limit %s)",
+    async (limit) => {
+      const { deps, releases, pauseJob, queue } = heldQueue(limit);
+      const one = createJob("one");
+      const two = createJob("two");
+      const another = { ...createJob("another"), url: "https://another.example.com/another" };
+      const urgent = createJob("urgent");
+      for (const job of [one, two, another, urgent]) queue.enqueueSessionJob(job, false);
+
+      queue.reorderSessionJobs([urgent.id, one.id, two.id, another.id]);
+      expect(pauseJob).toHaveBeenCalledExactlyOnceWith(two);
+      await vi.waitFor(() =>
+        expect(deps.processSessionJob).toHaveBeenLastCalledWith(urgent, false),
+      );
+      expect(another.status).toBe("downloading");
+
+      const stopped = queue.stopSessionJobs();
+      releases.forEach((resolve) => resolve());
+      await stopped;
+    },
+  );
 });
