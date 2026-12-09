@@ -134,6 +134,7 @@ function handleVideoShortcut(event: KeyboardEvent, context: UseKeyboardShortcuts
 }
 
 function handleImageShortcut(event: KeyboardEvent, context: UseKeyboardShortcutsParams): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const { currentFolderImages, currentImageIndex, slideshowOpen } = context;
   if (currentImageIndex === -1) {
     if (event.key === "Escape") {
