@@ -124,6 +124,27 @@ it("removes a queued track without restoring it on ordinary rerenders", () => {
   expect(screen.getByRole("button", { name: "Next track" })).toBeDisabled();
 });
 
+it("restores manual queue order without resurrecting tracks removed during shuffle", () => {
+  const { audio, view, rerender } = setup([
+    ...files,
+    { type: "file", name: "Third.wav", path: "Album/Third.wav", extension: "wav" },
+    { type: "file", name: "Fourth.wav", path: "Album/Fourth.wav", extension: "wav" },
+  ]);
+  const queueOrder = () =>
+    screen.getAllByRole("button", { name: /^Queue / }).map((button) => button.textContent);
+  const shuffle = screen.getByRole("button", { name: "Shuffle" });
+  fireEvent.click(screen.getByRole("button", { name: "Move Third.wav up" }));
+  expect(queueOrder()).toEqual(["First.wav", "Third.wav", "Second.wav", "Fourth.wav"]);
+  fireEvent.click(shuffle);
+  fireEvent.click(screen.getByRole("button", { name: "Remove Fourth.wav from queue" }));
+  fireEvent.click(shuffle);
+  expect(queueOrder()).toEqual(["First.wav", "Third.wav", "Second.wav"]);
+  fireEvent.click(screen.getByRole("button", { name: "Next track" }));
+  expect(audio.src).toContain("Third.wav");
+  rerender(view(files[0].path, true, "another-session"));
+  expect(queueOrder()).toEqual(["First.wav", "Second.wav", "Third.wav", "Fourth.wav"]);
+});
+
 it("replaces the custom timeline with native controls and keeps recovery available", async () => {
   const { audio, play } = setup();
   play.mockRejectedValueOnce(new DOMException("Blocked", "NotAllowedError"));
