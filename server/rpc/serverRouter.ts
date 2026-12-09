@@ -13,6 +13,7 @@ import {
   type SessionStorage,
   type ArchiveManifest,
   type PageDiscovery,
+  type DiscoveredFileSizes,
 } from "../../shared/contracts.js";
 
 import { ApplicationError } from "../domain/models.js";
@@ -21,6 +22,7 @@ export type ServerRpcDependencies = {
   supplyVolumes: (_id: string, _urls: string[]) => Job;
   submitArchivePassword: (_id: string, _password: string) => Job;
   discoverPage: (_url: string, _signal?: AbortSignal) => Promise<PageDiscovery>;
+  discoverSizes: (_urls: readonly string[], _signal?: AbortSignal) => Promise<DiscoveredFileSizes>;
   nestedArchives?: {
     inspect: (_id: string, _path: string, _password?: string) => Promise<ArchiveManifest>;
     open: (
@@ -66,7 +68,7 @@ export type ServerRpcDependencies = {
 export function createServerRpcRouter(deps: ServerRpcDependencies) {
   const contract = implement(serverContract);
   return contract.router({
-    discovery: createDiscoveryRouter(deps.discoverPage),
+    discovery: createDiscoveryRouter(deps),
     nestedArchives: createNestedRouter(deps),
     archives: {
       get: contract.archives.get.handler(({ input }) =>
@@ -142,11 +144,16 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
   });
 }
 
-function createDiscoveryRouter(discover: ServerRpcDependencies["discoverPage"]) {
+function createDiscoveryRouter(
+  deps: Pick<ServerRpcDependencies, "discoverPage" | "discoverSizes">,
+) {
   const contract = implement(serverContract.discovery);
   return contract.router({
     inspect: contract.inspect.handler(({ input, signal }) =>
-      applicationResult(() => discover(input.url, signal)),
+      applicationResult(() => deps.discoverPage(input.url, signal)),
+    ),
+    sizes: contract.sizes.handler(({ input, signal }) =>
+      applicationResult(() => deps.discoverSizes(input.urls, signal)),
     ),
   });
 }

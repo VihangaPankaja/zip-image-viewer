@@ -26,6 +26,12 @@ pages, as long as the selection stays within 50. Unconfirmed page links are neve
 selected. Files you selected before changing the filters remain selected; the
 results show how many are hidden. **Clear selection** clears the entire batch.
 
+Under **File size options**, choose **Check up to 20 sizes** to ask the server
+for size estimates for more matches. A check sends HEAD requests only; it
+doesn't download files or follow redirects. Sizes remain unknown if a host
+doesn't provide a usable size. Set a minimum or maximum in MiB and use
+**Include unknown sizes** if you want those results to remain eligible.
+
 Inspection reads one HTML page, follows up to five public redirects, and resolves
 relative links using the page's first base URL. Duplicate links share one row;
 different query strings stay distinct. Download attributes and MIME hints can

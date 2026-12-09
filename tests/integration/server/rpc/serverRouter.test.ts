@@ -28,6 +28,7 @@ function dependencies(): ServerRpcDependencies {
   return {
     submitArchivePassword: vi.fn(),
     supplyVolumes: vi.fn(),
+    discoverSizes: vi.fn(() => Promise.resolve({ items: [], incomplete: false })),
     discoverPage: vi.fn(() =>
       Promise.resolve({ sourcePage: "https://example.com/", items: [], truncated: false }),
     ),
@@ -94,6 +95,22 @@ function dependencies(): ServerRpcDependencies {
 }
 
 describe("createServerRpcRouter", () => {
+  it("accepts bounded file size checks only in POST bodies", async () => {
+    const deps = dependencies();
+    const app = express();
+    app.use(express.json());
+    registerRpc(app, deps);
+    await request(app).get("/rpc/discovery/sizes").expect(405);
+    await request(app)
+      .post("/rpc/discovery/sizes")
+      .send({ json: { urls: Array(21).fill("https://example.com/archive.zip") } })
+      .expect(400);
+    expect(deps.discoverSizes).not.toHaveBeenCalled();
+    const urls = ["https://example.com/archive.zip?signature=fixture"];
+    await request(app).post("/rpc/discovery/sizes").send({ json: { urls } }).expect(200);
+    expect(deps.discoverSizes).toHaveBeenCalledWith(urls, expect.any(AbortSignal));
+  });
+
   it("accepts passwords only in POST bodies and rejects line breaks without calling the job action", async () => {
     const deps = dependencies();
     const app = express();

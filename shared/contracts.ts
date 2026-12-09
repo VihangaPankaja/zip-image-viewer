@@ -562,10 +562,30 @@ export const pageDiscoverySchema = z.object({
     .max(500),
 });
 export type PageDiscovery = z.infer<typeof pageDiscoverySchema>;
+export const DISCOVERY_SIZE_BATCH_LIMIT = 20;
+export const discoveredFileSizesSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        url: publicHttpUrlSchema,
+        sizeBytes: z.number().int().nonnegative().nullable(),
+      }),
+    )
+    .max(DISCOVERY_SIZE_BATCH_LIMIT),
+  incomplete: z.boolean(),
+});
+export type DiscoveredFileSizes = z.infer<typeof discoveredFileSizesSchema>;
 
 export const serverContract = {
   discovery: {
     inspect: oc.input(z.object({ url: publicHttpUrlSchema })).output(pageDiscoverySchema),
+    sizes: oc
+      .input(
+        z.object({
+          urls: z.array(publicHttpUrlSchema).min(1).max(DISCOVERY_SIZE_BATCH_LIMIT),
+        }),
+      )
+      .output(discoveredFileSizesSchema),
   },
   nestedArchives: {
     inspect: oc
