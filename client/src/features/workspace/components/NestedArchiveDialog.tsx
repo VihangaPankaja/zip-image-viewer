@@ -1,6 +1,6 @@
 import { ArchiveInspectionFeedback } from "./ArchiveInspectionFeedback";
 import { NestedChoices } from "./NestedArchiveChoices";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { Activity, useEffect, useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { workspaceRpc, workspaceRpcClient } from "../../../services/orpcClient";
 import { useModalDialog } from "../../../hooks/useModalDialog";
@@ -114,6 +114,7 @@ export function NestedArchiveDialog(props: Props) {
   const work = useNestedWork(props);
   const { manifest, extract, opening, openError, close, canceling, cancelError } = work;
   const [selection, setSelection] = useState<string[]>();
+  const [returnToSearch, setReturnToSearch] = useState(false);
   const needsPassword =
     manifest.error && "code" in manifest.error && manifest.error.code === "PASSWORD_REQUIRED";
   return (
@@ -151,24 +152,31 @@ export function NestedArchiveDialog(props: Props) {
             label="archive"
           />
         ) : null}
+        {manifest.data && !needsPassword ? (
+          <Activity mode={selection ? "hidden" : "visible"}>
+            <NestedChoices
+              key={manifest.data.fingerprint}
+              manifest={manifest.data}
+              busy={opening || canceling}
+              error={cancelError || openError}
+              returnToSearch={returnToSearch}
+              onExtract={(fileIds) => {
+                if (manifest.data?.passwordProtected) setSelection(fileIds);
+                else void extract(fileIds);
+              }}
+            />
+          </Activity>
+        ) : null}
         {needsPassword || selection ? (
           <NestedPasswordEntry
             work={work}
             selection={selection}
-            onBack={() => setSelection(undefined)}
-          />
-        ) : manifest.data ? (
-          <NestedChoices
-            key={manifest.data.fingerprint}
-            manifest={manifest.data}
-            busy={opening || canceling}
-            error={cancelError || openError}
-            onExtract={(fileIds) => {
-              if (manifest.data?.passwordProtected) setSelection(fileIds);
-              else void extract(fileIds);
+            onBack={() => {
+              setReturnToSearch(true);
+              setSelection(undefined);
             }}
           />
-        ) : cancelError ? (
+        ) : !manifest.data && cancelError ? (
           <p role="alert">{cancelError}</p>
         ) : null}
       </div>
