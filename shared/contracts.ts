@@ -83,6 +83,8 @@ const magnetUrlSchema = z
   }, "A valid BitTorrent magnet link is required.");
 
 const downloadSourceSchema = z.union([publicHttpUrlSchema, magnetUrlSchema]);
+export const LOCAL_IMPORT_LIMIT_GIB = 10;
+export const MAX_LOCAL_IMPORT_BYTES = LOCAL_IMPORT_LIMIT_GIB * 1024 ** 3;
 export const localImportInputSchema = z.object({
   id: z.uuid(),
   name: z
@@ -94,11 +96,7 @@ export const localImportInputSchema = z.object({
       (name) => !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name),
       "Use a portable filename.",
     ),
-  size: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(10 * 1024 ** 3),
+  size: z.number().int().nonnegative().max(MAX_LOCAL_IMPORT_BYTES),
 });
 export type LocalImportInput = z.infer<typeof localImportInputSchema>;
 export const localSourceSchema = localImportInputSchema.omit({ id: true }).extend({
