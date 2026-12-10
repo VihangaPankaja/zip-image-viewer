@@ -1,9 +1,18 @@
 import { ApplicationError } from "../../domain/models.js";
 import { inspectPage } from "../../infrastructure/discovery/inspectPage.js";
 
+import { crawlPages } from "../../infrastructure/discovery/crawlPages.js";
+
 let activeInspections = 0;
+let crawling = false;
 
 export async function discoverPage(url: string, signal?: AbortSignal) {
+  if (crawling)
+    throw new ApplicationError(
+      "CONFLICT",
+      "Page discovery is already active. Try again shortly.",
+      409,
+    );
   if (activeInspections >= 2)
     throw new ApplicationError(
       "CONFLICT",
@@ -22,5 +31,27 @@ export async function discoverPage(url: string, signal?: AbortSignal) {
     );
   } finally {
     activeInspections--;
+  }
+}
+
+export async function discoverLinkedPages(url: string, maxDepth: number, signal?: AbortSignal) {
+  if (crawling || activeInspections > 0)
+    throw new ApplicationError(
+      "CONFLICT",
+      "Page discovery is already active. Try again shortly.",
+      409,
+    );
+  crawling = true;
+  try {
+    return await crawlPages(url, maxDepth, { signal });
+  } catch {
+    // Do not expose request errors that may contain URL query parameters.
+    throw new ApplicationError(
+      "INVALID_INPUT",
+      "Could not start a crawl of this public HTML page. Check the URL, access and robots.txt rules.",
+      400,
+    );
+  } finally {
+    crawling = false;
   }
 }
