@@ -9,7 +9,7 @@ Run commands from the repository root.
 | --------------- | ------------------------------------------------------ |
 | `vpr dev`       | Start the API and client with reload.                  |
 | `vpr check`     | Check formatting, typed lint and types.                |
-| `vpr lint:css`  | Check app CSS validity and theme-token usage.         |
+| `vpr lint:css`  | Check app CSS validity and theme-token usage.          |
 | `vpr format`    | Format the repository.                                 |
 | `vpr typecheck` | Check the client, server and test TypeScript projects. |
 | `vpr test`      | Run unit, component and integration tests.             |
