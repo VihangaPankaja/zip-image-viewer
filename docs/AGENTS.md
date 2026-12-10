@@ -12,5 +12,3 @@
   Describe benchmark commands and how to interpret their output.
 - Keep agent files limited to local rules. Keep skill steps with the skill.
 - Update links when moving pages. Check relative links and documented commands.
-  The roadmap is a TODO document; preserve task IDs and saved progress without
-  adding CI checks for its contents or completion percentages.

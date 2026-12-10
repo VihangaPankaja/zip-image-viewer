@@ -11,7 +11,7 @@ describe("readDownloadUrlList", () => {
     const magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789";
     await expect(
       readDownloadUrlList(list(`\ufeff ${signed}\r\n\r\n${magnet}\r\n${signed}\n`)),
-    ).resolves.toEqual([signed, magnet]);
+    ).resolves.toEqual({ urls: [signed, magnet], duplicateCount: 1 });
   });
 
   it("refuses invalid rows, missing URLs, too many entries and binary input", async () => {

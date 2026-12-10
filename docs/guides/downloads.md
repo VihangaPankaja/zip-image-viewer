@@ -10,16 +10,25 @@ A batch accepts up to 50 entries. The queue shows progress, speed, retries and
 available actions. Use the arrows or drag a row to change priority. Confirm a
 large download when prompted. Failed downloads offer **Retry**.
 
-Settings controls simultaneous downloads and HTTP threading. Torrent bandwidth
-limits apply across active torrents; HTTP thread settings do not affect peers.
+Use **Retry failed HTTP downloads** to requeue eligible HTTP failures across the
+current Downloads queue. The button shows the eligible count. Cancelled
+downloads, torrents and local imports are excluded. If a retry request is
+rejected, Downloads names that file and continues with the other eligible items.
+
+Settings controls simultaneous downloads and HTTP threading. At most two HTTP
+jobs with the same original source hostname can run at once. If more jobs are
+waiting for that hostname, jobs from other sources can take available slots.
+This limits jobs, not individual HTTP connections or redirect destinations.
+Torrent bandwidth limits apply across active torrents; HTTP thread settings do
+not affect peers.
 
 To reuse a URL list, choose **Import URL list**, then **Review imported URLs**.
 The file stays in your browser. Use plain UTF-8 text with one public download
-or magnet link per line. Existing drafts are kept and duplicate URLs are not
-added again. Nothing starts until you choose **Add to queue**. From page
+or magnet link per line. Review keeps existing drafts and reports skipped
+duplicate URLs. Nothing starts until you choose **Add to queue**. From page
 discovery, choose **Export URL list** to save selected links in this format.
-Exported URLs keep their query strings; keep the file private if it contains
-links that grant access.
+The exported list preserves complete URLs, including query strings. Signed links
+may contain private access tokens. Keep this unredacted local file private.
 
 ## Find downloads on a page
 

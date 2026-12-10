@@ -1,45 +1,28 @@
+import {
+  type DownloadItem,
+  type DownloadDraft,
+  retryLimit,
+  draftRetries,
+  isTorrentDraft,
+  toDownloadItem,
+  validRetries,
+  parseDrafts,
+  validDraft,
+} from "../downloadDrafts";
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DownloadOptions } from "../../../types/download";
 import { useModalDialog } from "../../../hooks/useModalDialog";
 import { PageDiscoveryForm } from "./PageDiscoveryForm";
+import { MAX_BATCH_URLS } from "../workspaceUrls";
 import { DownloadDialogFooter } from "./DownloadDialogFooter";
 import { DownloadUrlListImport } from "./DownloadUrlListControls";
-import { validDownloadUrl } from "../downloadUrlList";
-import { MAX_BATCH_URLS } from "../workspaceUrls";
 
-type DownloadItem = {
-  url: string;
-  downloadOptions: DownloadOptions;
-  sourcePreference: "auto" | "http" | "torrent";
-};
-type DownloadDraft = DownloadItem & { id: string };
 type DownloadDialogProps = {
   defaultOptions: DownloadOptions;
   open: boolean;
   onClose: () => void;
   onSubmit: (items: DownloadItem[]) => Promise<void>;
 };
-
-function parseDrafts(value: string, options: DownloadOptions, startId: number) {
-  return value
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, MAX_BATCH_URLS)
-    .map((url, index): DownloadDraft => ({
-      id: `download-${String(startId + index)}`,
-      url,
-      downloadOptions: structuredClone(options),
-      sourcePreference: "auto",
-    }));
-}
-
-function validDraft(draft: DownloadDraft): boolean {
-  return (
-    validDownloadUrl(draft.url) &&
-    !(draft.url.startsWith("magnet:") && draft.sourcePreference === "http")
-  );
-}
 
 function DraftSettings({
   draft,
@@ -59,10 +42,7 @@ function DraftSettings({
   const updateRetries = (maxRetries: number) =>
     onChange({
       ...draft,
-      downloadOptions: {
-        ...draft.downloadOptions,
-        retry: { ...draft.downloadOptions.retry, maxRetries },
-      },
+      retryOverride: maxRetries,
     });
   return (
     <details>
@@ -90,27 +70,51 @@ function DraftSettings({
             type="number"
             min="1"
             max="8"
-            disabled={
-              draft.sourcePreference === "torrent" ||
-              (draft.sourcePreference === "auto" &&
-                (draft.url.startsWith("magnet:") || /\.torrent(?:[?#]|$)/i.test(draft.url)))
-            }
+            disabled={isTorrentDraft(draft)}
             value={draft.downloadOptions.transport.threads}
             onChange={(event) => updateTransport(Number(event.currentTarget.value))}
           />
         </label>
-        <label>
-          <span>Retries</span>
-          <input
-            type="number"
-            min="0"
-            max="8"
-            value={draft.downloadOptions.retry.maxRetries}
-            onChange={(event) => updateRetries(Number(event.currentTarget.value))}
-          />
-        </label>
+        <RetryQuota draft={draft} onChange={updateRetries} />
       </div>
     </details>
+  );
+}
+
+function RetryQuota({
+  draft,
+  onChange,
+}: {
+  draft: DownloadDraft;
+  onChange: (retries: number) => void;
+}) {
+  const retriesInvalid = !validRetries(draft);
+  const retriesErrorId = `${draft.id}-retries-error`;
+  const torrent = isTorrentDraft(draft);
+  const retriesHintId = `${draft.id}-retries-hint`;
+  return (
+    <label>
+      <span>Retries</span>
+      <input
+        type="number"
+        min={torrent ? -1 : 0}
+        aria-label="Retries"
+        max={retryLimit(draft)}
+        aria-invalid={retriesInvalid}
+        aria-describedby={retriesInvalid ? retriesErrorId : torrent ? retriesHintId : undefined}
+        value={draftRetries(draft)}
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+      />
+      {retriesInvalid ? (
+        <span id={retriesErrorId} className="draft-error">
+          {torrent
+            ? "Enter -1 (unlimited) or 0–8 retries."
+            : `Enter 0–${retryLimit(draft)} retries.`}
+        </span>
+      ) : torrent ? (
+        <small id={retriesHintId}>-1 means unlimited retries.</small>
+      ) : null}
+    </label>
   );
 }
 
@@ -225,14 +229,17 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
   const nextDraftId = useRef(0);
   const dialogRef = useModalDialog(open);
   if (!open) return null;
-  const pendingDrafts = parseDrafts(source, defaultOptions, 0).slice(
-    0,
-    Math.max(0, MAX_BATCH_URLS - drafts.length),
+  const { lines, overflow, pendingDrafts } = parseDrafts(
+    source,
+    defaultOptions,
+    MAX_BATCH_URLS - drafts.length,
   );
   const submissionDrafts = [...drafts, ...pendingDrafts];
   const urlCounts = new Map<string, number>();
   submissionDrafts.forEach(({ url }) => urlCounts.set(url, (urlCounts.get(url) ?? 0) + 1));
-  const invalidCount = submissionDrafts.filter((draft) => !validDraft(draft)).length;
+  const invalidCount = submissionDrafts.filter(
+    (draft) => !validDraft(draft) || !validRetries(draft),
+  ).length;
   const duplicateCount = submissionDrafts.filter(({ url }) => (urlCounts.get(url) ?? 0) > 1).length;
   const allocate = (next: DownloadDraft[]) => {
     const startId = nextDraftId.current;
@@ -243,20 +250,25 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
     }));
   };
   const addDrafts = () => {
+    if (overflow) return;
     const added = allocate(pendingDrafts);
     setDrafts((current) => [...current, ...added]);
     setSource("");
   };
   const reviewImportedUrls = (urls: string[]) => {
     const fresh = urls.filter((url) => !urlCounts.has(url));
-    if (!fresh.length) return "These URLs are already in the batch.";
-    if (submissionDrafts.length + fresh.length > MAX_BATCH_URLS) {
-      return `The imported list would exceed ${MAX_BATCH_URLS} URLs. Remove some drafts first.`;
+    if (!fresh.length) return { error: "These URLs are already in the batch." };
+    const { overflow: importOverflow, pendingDrafts: imported } = parseDrafts(
+      fresh.join("\n"),
+      defaultOptions,
+      MAX_BATCH_URLS - submissionDrafts.length,
+    );
+    if (importOverflow) {
+      return { error: `Import would exceed ${MAX_BATCH_URLS} URLs. Remove some drafts first.` };
     }
-    const imported = parseDrafts(fresh.join("\n"), defaultOptions, 0);
     setDrafts([...drafts, ...allocate([...pendingDrafts, ...imported])]);
     setSource("");
-    return "";
+    return { skippedDuplicates: urls.length - fresh.length };
   };
   const submit = async () => {
     let submittedDrafts = submissionDrafts;
@@ -268,7 +280,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
     setIsSubmitting(true);
     setSubmitError("");
     try {
-      await onSubmit(submittedDrafts.map(({ id: _, ...item }) => item));
+      await onSubmit(submittedDrafts.map(toDownloadItem));
       setSource("");
       setDrafts([]);
     } catch (error) {
@@ -298,7 +310,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           className="download-dialog-sheet"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!invalidCount && !duplicateCount && submissionDrafts.length) {
+            if (!overflow && !invalidCount && !duplicateCount && submissionDrafts.length) {
               void submit();
             }
           }}
@@ -316,12 +328,19 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           </header>
           <div className="download-dialog-body">
             <DownloadCompose source={source} setSource={setSource} addDrafts={addDrafts} />
-            <div className="download-url-list-import">
-              <DownloadUrlListImport disabled={isSubmitting} onReview={reviewImportedUrls} />
-            </div>
+            <DownloadUrlListImport
+              disabled={isSubmitting || overflow}
+              onReview={reviewImportedUrls}
+            />
             <DraftList drafts={drafts} urlCounts={urlCounts} setDrafts={setDrafts} />
           </div>
-          {submitError ? (
+          {overflow ? (
+            <p className="download-submit-error" role="alert">
+              {drafts.length + lines} links in this batch. Keep at most {MAX_BATCH_URLS}; all pasted
+              links are still in the text box.
+            </p>
+          ) : null}
+          {submitError && !overflow ? (
             // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Long errors scroll independently and need keyboard access.
             <p className="download-submit-error" role="alert" tabIndex={0}>
               {submitError}
@@ -330,6 +349,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           <DownloadDialogFooter
             readyCount={submissionDrafts.length}
             invalidCount={invalidCount}
+            blocked={overflow}
             duplicateCount={duplicateCount}
             isSubmitting={isSubmitting}
           />

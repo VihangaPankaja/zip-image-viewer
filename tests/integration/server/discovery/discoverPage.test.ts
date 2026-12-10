@@ -50,3 +50,25 @@ it("validates RPC input and forwards caller cancellation without enqueueing", as
   ).resolves.toMatchObject({ items: [] });
   expect(discover).toHaveBeenCalledWith("https://example.com/", signal);
 });
+
+it("requires an explicit safe crawl depth and forwards caller cancellation", async () => {
+  const discoverLinkedPages = vi.fn(() =>
+    Promise.resolve({
+      sourcePage: "https://example.com/",
+      items: [],
+      truncated: false,
+      pagesInspected: 1,
+      stopReason: "complete" as const,
+    }),
+  );
+  const router = createServerRpcRouter({ discoverLinkedPages } as unknown as ServerRpcDependencies);
+  await expect(
+    call(router.discovery.crawl, { url: "https://example.com/", maxDepth: 3 as 2 }),
+  ).rejects.toThrow();
+  expect(discoverLinkedPages).not.toHaveBeenCalled();
+  const signal = new AbortController().signal;
+  await expect(
+    call(router.discovery.crawl, { url: "https://example.com/", maxDepth: 2 }, { signal }),
+  ).resolves.toMatchObject({ pagesInspected: 1 });
+  expect(discoverLinkedPages).toHaveBeenCalledWith("https://example.com/", 2, signal);
+});

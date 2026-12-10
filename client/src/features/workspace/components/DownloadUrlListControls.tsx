@@ -6,20 +6,20 @@ export function DownloadUrlListImport({
   onReview,
 }: {
   disabled: boolean;
-  onReview: (urls: string[]) => string;
+  onReview: (urls: string[]) => { skippedDuplicates: number } | { error: string };
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
-  const [urls, setUrls] = useState<string[]>([]);
+  const [list, setList] = useState<Awaited<ReturnType<typeof readDownloadUrlList>> | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const load = async (file: File) => {
     setReading(true);
-    setUrls([]);
+    setList(null);
     setError("");
     setStatus("");
     try {
-      setUrls(await readDownloadUrlList(file));
+      setList(await readDownloadUrlList(file));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not read the URL list.");
     } finally {
@@ -27,12 +27,16 @@ export function DownloadUrlListImport({
     }
   };
   const review = () => {
-    const message = onReview(urls);
-    setError(message);
-    if (!message) {
-      setStatus("Imported URLs ready for review.");
-      setUrls([]);
-    }
+    if (!list) return;
+    const result = onReview(list.urls);
+    setError("error" in result ? result.error : "");
+    if ("error" in result) return;
+    const duplicates = list.duplicateCount + result.skippedDuplicates;
+    const notice = duplicates
+      ? ` Skipped ${duplicates} duplicate ${duplicates === 1 ? "URL" : "URLs"}.`
+      : "";
+    setStatus(`Imported URLs ready for review.${notice}`);
+    setList(null);
   };
   return (
     <div className="download-url-list">
@@ -56,9 +60,9 @@ export function DownloadUrlListImport({
         >
           {reading ? "Reading URL list…" : "Import URL list"}
         </button>
-        {urls.length > 0 ? (
+        {list ? (
           <button type="button" className="ghost-button" disabled={disabled} onClick={review}>
-            Review {urls.length} imported {urls.length === 1 ? "URL" : "URLs"}
+            Review {list.urls.length} imported {list.urls.length === 1 ? "URL" : "URLs"}
           </button>
         ) : null}
       </div>
@@ -105,7 +109,7 @@ export function DownloadUrlListExport({
         Export URL list
       </button>
       <p id={warningId} className="discovery-meta">
-        Keep URL lists private if they contain access links.
+        Signed URLs can contain private access tokens. Keep this full URL list private.
       </p>
     </div>
   );

@@ -6,7 +6,7 @@
 [![Media benchmarks](https://github.com/VihangaPankaja/zip-image-viewer/actions/workflows/media-benchmarks.yml/badge.svg?branch=master)](https://github.com/VihangaPankaja/zip-image-viewer/actions/workflows/media-benchmarks.yml)
 [![Docker Hub](https://img.shields.io/docker/pulls/vihangapankaja/zip-image-viewer?label=Docker%20Hub&logo=docker)](https://hub.docker.com/r/vihangapankaja/zip-image-viewer)
 
-[Run in Docker](#run-in-docker) · [User guide](docs/README.md#using-the-app) · [Roadmap](docs/app-roadmap.html)
+[Run in Docker](#run-in-docker) · [User guide](docs/README.md#using-the-app) · [Issues](https://github.com/VihangaPankaja/zip-image-viewer/issues)
 
 Run ZIP Image Viewer on a home server or VPS. Give it a public download link, a
 magnet link, or a public `.torrent` URL, then browse and preview the files on a phone or

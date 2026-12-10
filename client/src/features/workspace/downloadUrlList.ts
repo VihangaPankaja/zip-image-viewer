@@ -1,19 +1,7 @@
 import { publicHttpUrlSchema } from "../../../../shared/contracts";
-import { getBatchValidationMessage, parseWorkspaceUrls } from "./workspaceUrls";
+import { getBatchValidationMessage, parseWorkspaceUrls, validDownloadUrl } from "./workspaceUrls";
 
 const MAX_LIST_BYTES = 512 * 1024;
-
-export function validDownloadUrl(value: string): boolean {
-  if (value.startsWith("magnet:")) {
-    if (!URL.canParse(value)) return false;
-    return new URL(value).searchParams
-      .getAll("xt")
-      .some((item) => /^urn:btih:(?:[a-f\d]{40}|[a-z2-7]{32})$/i.test(item));
-  }
-  if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  return url.protocol === "http:" || url.protocol === "https:";
-}
 
 function validImportedUrl(value: string) {
   if (/\p{Cc}/u.test(value)) return false;
@@ -39,13 +27,14 @@ export async function readDownloadUrlList(file: File) {
   if (urls.length === 0) throw new Error("The file must contain at least one public URL.");
   const batchError = getBatchValidationMessage(urls);
   if (batchError) throw new Error(batchError);
-  const invalid = text.split(/\r?\n/).findIndex((line) => {
+  const lines = text.split(/\r?\n/);
+  const invalid = lines.findIndex((line) => {
     const url = line.trim();
     return url !== "" && !validImportedUrl(url);
   });
   if (invalid !== -1)
     throw new Error(`Line ${invalid + 1} is not a supported public download URL.`);
-  return urls;
+  return { urls, duplicateCount: lines.filter((line) => line.trim()).length - urls.length };
 }
 
 export function downloadUrlList(urls: Iterable<string>) {
