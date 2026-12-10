@@ -390,6 +390,23 @@
   backdrop-filter: blur(12px);
 }
 
+.download-retry-report {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--workspace-divider);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.download-retry-report p {
+  margin: 0;
+}
+
+.download-retry-report p[role="alert"] {
+  color: var(--accent-danger);
+}
+
 .download-manager-header h2,
 .download-dialog h2 {
   margin: var(--space-1) 0 var(--space-2);

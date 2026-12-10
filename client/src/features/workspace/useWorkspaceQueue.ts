@@ -6,7 +6,20 @@ import type {
   TorrentPriority,
 } from "../../../../shared/contracts";
 import type { DownloadOptions } from "../../types/download";
-import { workspaceRpc } from "../../services/orpcClient";
+import { workspaceRpc, workspaceRpcClient } from "../../services/orpcClient";
+import { useQueueRetryActions, type FailedHttpRetry } from "./useQueueRetryActions";
+
+async function retryFailedHttpDownloads(targets: readonly FailedHttpRetry[]) {
+  const failedIds: string[] = [];
+  for (const target of targets) {
+    try {
+      await workspaceRpcClient.jobs.retry(target);
+    } catch {
+      failedIds.push(target.id);
+    }
+  }
+  return failedIds;
+}
 
 function useTorrentControls(control: <Result>(promise: Promise<Result>) => Promise<Result>) {
   const filePriorityMutation = useMutation(workspaceRpc.jobs.setFilePriority.mutationOptions());
@@ -72,6 +85,12 @@ export function useWorkspaceQueue() {
   }
 
   const torrent = useTorrentControls(control);
+  const jobs = jobsQuery.data?.items ?? ([] as Job[]);
+  const retry = useQueueRetryActions(
+    jobs,
+    (id) => control(retryMutation.mutateAsync({ id })).then(() => undefined),
+    (targets) => control(retryFailedHttpDownloads(targets)),
+  );
   return {
     ...torrent,
     selectFiles: (id: string, fileIds: string[]) =>
@@ -86,7 +105,7 @@ export function useWorkspaceQueue() {
       }[],
     ) => control(enqueueMutation.mutateAsync({ items: [...items] })),
     isEnqueueing: enqueueMutation.isPending,
-    jobs: jobsQuery.data?.items ?? ([] as Job[]),
+    jobs,
     maxConcurrent: schedulerQuery.data?.maxConcurrent ?? 2,
     pause: (id: string) => control(pauseMutation.mutateAsync({ id })),
     remove: (id: string) => control(removeMutation.mutateAsync({ id })),
@@ -98,7 +117,7 @@ export function useWorkspaceQueue() {
       }
     },
     resume: (id: string) => control(resumeMutation.mutateAsync({ id })),
-    retry: (id: string) => control(retryMutation.mutateAsync({ id })),
+    retry,
     setMaxConcurrent: (maxConcurrent: number) =>
       control(schedulerMutation.mutateAsync({ maxConcurrent })),
     sessions: sessionsQuery.data?.items ?? ([] as SessionSummary[]),

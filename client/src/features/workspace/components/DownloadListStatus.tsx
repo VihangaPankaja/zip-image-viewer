@@ -7,6 +7,14 @@ type DownloadListStatusProps = {
   onRefresh: () => void;
 };
 
+export function DownloadReorderError({ error }: { error: string }) {
+  return error ? (
+    <p className="download-submit-error" role="alert">
+      {error}
+    </p>
+  ) : null;
+}
+
 export function DownloadListStatus({
   status,
   refreshing,
