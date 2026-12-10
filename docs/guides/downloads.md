@@ -29,6 +29,12 @@ In **Add downloads**, choose **From a page**, paste a public page URL and choose
 up to 50 files and choose **Add selected**. Nothing is queued while inspecting.
 **Direct links** returns to the ordinary URL composer.
 
+Filter the results by filename or detected file type. **Select all matching**
+includes every matching file candidate from the inspection, even on other result
+pages, as long as the selection stays within 50. Unconfirmed page links are never
+selected. Files you selected before changing the filters remain selected; the
+results show how many are hidden. **Clear selection** clears the entire batch.
+
 Inspection reads one HTML page, follows up to five public redirects, and resolves
 relative links using the page's first base URL. Duplicate links share one row;
 different query strings stay distinct. Download attributes and MIME hints can
