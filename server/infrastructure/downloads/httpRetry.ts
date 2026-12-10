@@ -1,3 +1,4 @@
+import { MAX_HTTP_RETRIES } from "../../../shared/downloadLimits.js";
 import { isRecord } from "../runtime/mediaClassification.js";
 
 export function downloadErrorCode(error: unknown): string {
@@ -5,7 +6,6 @@ export function downloadErrorCode(error: unknown): string {
 }
 
 export type RetryBudget = { retries: number; waitedMs: number };
-export const MAX_HTTP_RETRIES = 7;
 
 // Count the initial attempt toward the eight-attempt ceiling, including legacy unlimited settings.
 export function retryDelay(

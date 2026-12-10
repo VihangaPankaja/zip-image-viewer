@@ -40,6 +40,20 @@ const server = createServer((req, res) => {
     );
   if (path === "/second")
     return res.end('<a href="/first.zip">same file</a><a href="/second.zip">file</a>');
+  if (path === "/file-candidates")
+    return res.end(
+      '<a href="/hints">hints</a><a href="/resource?id=1">link</a><a href="/second-review">more</a>',
+    );
+  if (path === "/hints")
+    return res.end(
+      '<a href="/resource?id=1" download="first.pdf">file</a><a href="/resource?id=2" type="application/pdf">file</a>',
+    );
+  if (path === "/second-review") return res.end('<a href="/resource?id=2">known file</a>');
+  if (path === "/redirect-known") return res.writeHead(302, { location: "/resource?id=2" }).end();
+  if (path === "/redirect-to-file")
+    return res.end(
+      '<a href="/resource?id=2" download="known.pdf">file</a><a href="/redirect-known">link</a>',
+    );
   if (path === "/start-rate")
     return res.end('<a href="/rate">limited</a><a href="/never">later</a>');
   if (path === "/redirect-list")
@@ -125,4 +139,23 @@ it("counts robots and every redirect against the network request limit", async (
   expect(requests).toHaveLength(10);
   expect(requests.at(-1)).toBe("/redirect-2-3");
   expect(requests).not.toContain("/never");
+});
+
+it("does not request candidates recognized as files after they were encountered without hints", async () => {
+  const result = await crawlPages(`${origin}/file-candidates`, 2, { lookup });
+  expect(result.items.map(({ url }) => url)).toEqual([
+    `${origin}/resource?id=1`,
+    `${origin}/resource?id=2`,
+  ]);
+  expect(requests).toEqual(["/robots.txt", "/file-candidates", "/hints", "/second-review"]);
+  expect(result.pagesInspected).toBe(3);
+  expect(result.truncated).toBe(false);
+});
+
+it("does not follow a page redirect to an already recognized file candidate", async () => {
+  const result = await crawlPages(`${origin}/redirect-to-file`, 1, { lookup });
+  expect(result.items.map(({ url }) => url)).toEqual([`${origin}/resource?id=2`]);
+  expect(requests).toEqual(["/robots.txt", "/redirect-to-file", "/redirect-known"]);
+  expect(result.pagesInspected).toBe(1);
+  expect(result.truncated).toBe(true);
 });

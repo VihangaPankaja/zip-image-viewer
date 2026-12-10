@@ -2,11 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { setCssViewport } from "./helpers/viewport";
 
-test("requires opt-in, groups linked files by source and queues only explicit selections", async ({
+test("requires opt-in, filters grouped links across pages and queues only explicit selections", async ({
   page,
 }) => {
   const sourcePage = "https://example.com/library";
   const folder = "https://example.com/reports";
+  const appendixPage = "https://example.com/appendices";
   let inspections = 0;
   const crawlInputs: unknown[] = [];
   const submissions: unknown[] = [];
@@ -21,10 +22,14 @@ test("requires opt-in, groups linked files by source and queues only explicit se
       sourcePage: source,
     };
   }
+  const appendices = Array.from({ length: 22 }, (_, index) =>
+    candidate(`${appendixPage}/${index}.pdf`, `Appendix-${index}.pdf`, appendixPage),
+  );
   const items = [
     candidate("https://example.com/atlas.pdf", "Atlas.pdf", sourcePage),
     candidate("https://example.com/report.pdf", "Report.pdf", folder),
     candidate("https://example.com/survey.pdf", "Survey.pdf", folder),
+    ...appendices,
   ];
   await page.route("**/rpc/discovery/inspect", (route) => {
     inspections++;
@@ -62,6 +67,18 @@ test("requires opt-in, groups linked files by source and queues only explicit se
   await expect(source.getByRole("checkbox", { name: "Atlas.pdf" })).toHaveCount(0);
   await source.getByRole("checkbox", { name: "Report.pdf" }).focus();
   await source.getByRole("checkbox", { name: "Report.pdf" }).press("Space");
+  await dialog.getByText("Filename patterns", { exact: true }).click();
+  await dialog.getByRole("searchbox", { name: "Include pattern" }).fill("Appendix-*.pdf");
+  await dialog.getByRole("searchbox", { name: "Exclude pattern" }).fill("Appendix-0.pdf");
+  await expect(source).toHaveCount(0);
+  await expect(dialog.getByText("Matching file candidates: 21.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("1 selected outside these filters.")).toBeVisible();
+  const filteredSource = dialog.getByRole("group", { name: appendixPage, exact: true });
+  await expect(filteredSource.getByRole("checkbox")).toHaveCount(20);
+  await dialog.getByRole("button", { name: "Select all matching" }).click();
+  await dialog.getByRole("button", { name: "Next links" }).click();
+  await expect(filteredSource.getByRole("checkbox", { name: "Appendix-21.pdf" })).toBeChecked();
+  await expect(filteredSource.getByRole("checkbox")).toHaveCount(1);
   await expect(dialog.getByRole("button", { name: "Add selected" })).toBeEnabled();
   expect(submissions).toHaveLength(0);
   expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
@@ -71,5 +88,7 @@ test("requires opt-in, groups linked files by source and queues only explicit se
   await dialog.getByRole("button", { name: "Add selected" }).click();
   await expect(dialog).toBeHidden();
   expect(submissions).toHaveLength(1);
-  expect(submissions[0]).toMatchObject({ json: { items: [{ url: items[1].url }] } });
+  expect(submissions[0]).toMatchObject({
+    json: { items: [items[1], ...appendices.slice(1)].map(({ url }) => ({ url })) },
+  });
 });

@@ -3,11 +3,16 @@ import { useMutation } from "@tanstack/react-query";
 import { pageCrawlSchema, pageDiscoverySchema } from "../../../../shared/contracts";
 import { workspaceRpc } from "../../services/orpcClient";
 
+export const DISCOVERY_SELECTION_LIMIT = 50;
+
+const emptyFilters = { name: "", type: "", include: "", exclude: "" };
+
 export function usePageDiscovery() {
   const [url, setUrl] = useState("");
   const [crawlDepth, setCrawlDepth] = useState<CrawlDepth>(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(0);
+  const [filters, setFilters] = useState(emptyFilters);
   const controller = useRef<AbortController | null>(null);
   const inspection = useMutation({
     ...workspaceRpc.discovery.inspect.mutationOptions(),
@@ -32,9 +37,15 @@ export function usePageDiscovery() {
     },
   });
   useEffect(() => () => controller.current?.abort(), []);
+  const clearSelection = () => setSelected(new Set<string>());
   const reset = () => {
     inspection.reset();
-    setSelected(new Set());
+    clearSelection();
+    setPage(0);
+    setFilters(emptyFilters);
+  };
+  const updateFilter = (key: keyof typeof emptyFilters, value: string) => {
+    setFilters((previous) => ({ ...previous, [key]: value }));
     setPage(0);
   };
   const inspect = () => {
@@ -45,10 +56,19 @@ export function usePageDiscovery() {
     setSelected((previous) => {
       const next = new Set(previous);
       if (next.has(target)) next.delete(target);
-      else if (next.size < 50) next.add(target);
+      else if (next.size < DISCOVERY_SELECTION_LIMIT) next.add(target);
       return next;
     });
+  const selectMatches = (urls: string[]) =>
+    setSelected((previous) => {
+      const next = new Set([...previous, ...urls]);
+      return next.size <= DISCOVERY_SELECTION_LIMIT ? next : previous;
+    });
   return {
+    filters,
+    updateFilter,
+    selectMatches,
+    clearSelection,
     url,
     setUrl,
     crawlDepth,
