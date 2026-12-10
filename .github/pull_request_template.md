@@ -1,6 +1,6 @@
 ## Change
 
-Describe the problem, resulting behavior and roadmap task completed.
+Describe the problem, resulting behavior and related GitHub issue, if any.
 
 ## Validation
 
