@@ -38,6 +38,16 @@ function useTorrentControls(control: <Result>(promise: Promise<Result>) => Promi
   };
 }
 
+export function useDownloadListStatus() {
+  // Workspace owns polling. Observe its cache only while Downloads is mounted.
+  const query = useQuery(workspaceRpc.jobs.list.queryOptions({ enabled: false, retry: false }));
+  return {
+    status: query.status,
+    refreshing: query.isFetching,
+    refresh: () => query.refetch({ cancelRefetch: false }),
+  };
+}
+
 export function useWorkspaceQueue() {
   const queryClient = useQueryClient();
   const jobsQuery = useQuery(
@@ -99,7 +109,13 @@ export function useWorkspaceQueue() {
     maxConcurrent: schedulerQuery.data?.maxConcurrent ?? 2,
     pause: (id: string) => control(pauseMutation.mutateAsync({ id })),
     remove: (id: string) => control(removeMutation.mutateAsync({ id })),
-    reorder: (jobIds: string[]) => control(reorderMutation.mutateAsync({ jobIds })),
+    reorder: async (jobIds: string[]) => {
+      try {
+        return await reorderMutation.mutateAsync({ jobIds });
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: workspaceRpc.jobs.list.key() });
+      }
+    },
     resume: (id: string) => control(resumeMutation.mutateAsync({ id })),
     retry,
     setMaxConcurrent: (maxConcurrent: number) =>

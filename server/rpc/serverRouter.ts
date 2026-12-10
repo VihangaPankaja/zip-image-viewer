@@ -98,39 +98,7 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
         applicationResult(() => deps.removeSession(input.id)),
       ),
     },
-    jobs: {
-      volumes: contract.jobs.volumes.handler(({ input }) =>
-        applicationResult(() => deps.supplyVolumes(input.id, input.urls)),
-      ),
-      password: contract.jobs.password.handler(({ input }) =>
-        applicationResult(() => deps.submitArchivePassword(input.id, input.password)),
-      ),
-      list: contract.jobs.list.handler(() => ({
-        items: [...deps.listJobs()],
-      })),
-      enqueue: contract.jobs.enqueue.handler(({ input }) =>
-        applicationResult(async () => ({
-          items: await deps.enqueueJobs(input),
-        })),
-      ),
-      cancel: contract.jobs.cancel.handler(({ input }) => deps.cancelJob(input.id)),
-      confirm: contract.jobs.confirm.handler(({ input }) => deps.confirmJob(input.id)),
-      selectFiles: contract.jobs.selectFiles.handler(({ input }) =>
-        deps.selectFiles(input.id, input.fileIds),
-      ),
-      setFilePriority: contract.jobs.setFilePriority.handler(({ input }) =>
-        deps.setFilePriority(input.id, input.fileId, input.priority),
-      ),
-      retry: contract.jobs.retry.handler(({ input }) =>
-        applicationResult(() => deps.retryJob(input.id, input.expectedFailureAt)),
-      ),
-      pause: contract.jobs.pause.handler(({ input }) => deps.pauseJob(input.id)),
-      resume: contract.jobs.resume.handler(({ input }) => deps.resumeJob(input.id)),
-      remove: contract.jobs.remove.handler(({ input }) =>
-        applicationResult(() => deps.removeJob(input.id)),
-      ),
-      reorder: contract.jobs.reorder.handler(({ input }) => deps.reorderJobs(input.jobIds)),
-    },
+    jobs: createJobsRouter(deps),
     scheduler: {
       get: contract.scheduler.get.handler(() => deps.getSchedulerSettings()),
       update: contract.scheduler.update.handler(({ input }) =>
@@ -141,6 +109,41 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
       get: contract.torrentLimits.get.handler(() => deps.getTorrentLimits()),
       update: contract.torrentLimits.update.handler(({ input }) => deps.updateTorrentLimits(input)),
     },
+  });
+}
+
+function createJobsRouter(deps: ServerRpcDependencies) {
+  const contract = implement(serverContract.jobs);
+  return contract.router({
+    volumes: contract.volumes.handler(({ input }) =>
+      applicationResult(() => deps.supplyVolumes(input.id, input.urls)),
+    ),
+    password: contract.password.handler(({ input }) =>
+      applicationResult(() => deps.submitArchivePassword(input.id, input.password)),
+    ),
+    list: contract.list.handler(() => ({ items: [...deps.listJobs()] })),
+    enqueue: contract.enqueue.handler(({ input }) =>
+      applicationResult(async () => ({ items: await deps.enqueueJobs(input) })),
+    ),
+    cancel: contract.cancel.handler(({ input }) => deps.cancelJob(input.id)),
+    confirm: contract.confirm.handler(({ input }) => deps.confirmJob(input.id)),
+    selectFiles: contract.selectFiles.handler(({ input }) =>
+      deps.selectFiles(input.id, input.fileIds),
+    ),
+    setFilePriority: contract.setFilePriority.handler(({ input }) =>
+      deps.setFilePriority(input.id, input.fileId, input.priority),
+    ),
+    retry: contract.retry.handler(({ input }) =>
+      applicationResult(() => deps.retryJob(input.id, input.expectedFailureAt)),
+    ),
+    pause: contract.pause.handler(({ input }) => deps.pauseJob(input.id)),
+    resume: contract.resume.handler(({ input }) => deps.resumeJob(input.id)),
+    remove: contract.remove.handler(({ input }) =>
+      applicationResult(() => deps.removeJob(input.id)),
+    ),
+    reorder: contract.reorder.handler(({ input }) =>
+      applicationResult(() => deps.reorderJobs(input.jobIds)),
+    ),
   });
 }
 

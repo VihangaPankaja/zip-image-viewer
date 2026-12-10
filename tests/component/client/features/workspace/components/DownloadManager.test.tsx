@@ -17,12 +17,23 @@ function QueueFixture({
   onRetry,
   onRetryFailed,
   ...props
-}: Omit<ComponentProps<typeof DownloadManager>, "retry"> & {
+}: Omit<
+  ComponentProps<typeof DownloadManager>,
+  "retry" | "listStatus" | "listRefreshing" | "onRefresh"
+> & {
   onRetry: (id: string) => Promise<void>;
   onRetryFailed: (targets: readonly FailedHttpRetry[]) => Promise<readonly string[]>;
 }) {
   const retry = useQueueRetryActions(props.jobs, onRetry, onRetryFailed);
-  return <DownloadManager {...props} retry={retry} />;
+  return (
+    <DownloadManager
+      {...props}
+      listStatus="success"
+      listRefreshing={false}
+      onRefresh={() => undefined}
+      retry={retry}
+    />
+  );
 }
 
 function job(overrides: Partial<Job> = {}): Job {
@@ -150,6 +161,38 @@ describe("DownloadManager", () => {
       "f86946a1-bcf7-4137-87c6-51502024367a",
       "2bf886fc-65bf-4e2f-b973-b607766b3131",
     ]);
+  });
+
+  it("announces a stale reorder and clears the feedback after another attempt", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("The download queue changed. Try moving the download again."),
+      )
+      .mockResolvedValue(undefined);
+    render(
+      <QueueFixture
+        jobs={[job(), job({ id: "f86946a1-bcf7-4137-87c6-51502024367a", queuePosition: 1 })]}
+        onCancel={vi.fn()}
+        onSelectFiles={vi.fn()}
+        onFilePriority={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenSession={vi.fn()}
+        onPause={vi.fn()}
+        onRemove={vi.fn()}
+        onReorder={onReorder}
+        onResume={vi.fn()}
+        onRetry={vi.fn()}
+        onRetryFailed={vi.fn()}
+      />,
+    );
+    const first = screen.getAllByRole("button", { name: "Move later" })[0];
+    await user.click(first);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The download queue changed.");
+    await user.click(first);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onReorder).toHaveBeenCalledTimes(2);
   });
 
   it("offers an explicit confirmation action and explains the blocked state", async () => {

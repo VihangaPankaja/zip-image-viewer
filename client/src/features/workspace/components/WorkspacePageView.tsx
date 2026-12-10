@@ -5,6 +5,7 @@ import { SessionStorageDialog } from "./SessionStorageDialog";
 import { SessionRail } from "../../../components/Workspace/SessionRail";
 import { formatBytes, formatDate } from "../../../lib/formatterUtils";
 import type { WorkspacePageController } from "../useWorkspacePageController";
+import { useDownloadListStatus } from "../useWorkspaceQueue";
 import { WorkspaceAppBar } from "./WorkspaceAppBar";
 import { WorkspaceLayout } from "./WorkspaceLayout";
 import { WorkspaceOverlays } from "./WorkspaceOverlays";
@@ -98,11 +99,15 @@ export function WorkspacePageView({ controller }: ViewProps) {
 
 function WorkspaceDownloads({ controller }: ViewProps) {
   const { queue } = controller;
+  const list = useDownloadListStatus();
   return (
     <>
       <LocalImportPanel imports={controller.localImports} />
       <DownloadManager
         jobs={queue.jobs}
+        listStatus={list.status}
+        listRefreshing={list.refreshing}
+        onRefresh={() => void list.refresh()}
         onCancel={(id) => {
           if (!controller.localImports.cancel(id)) void queue.cancel(id);
         }}
@@ -117,7 +122,7 @@ function WorkspaceDownloads({ controller }: ViewProps) {
         }}
         onPause={(id) => void queue.pause(id)}
         onRemove={(id) => void queue.remove(id)}
-        onReorder={(ids) => void queue.reorder(ids)}
+        onReorder={queue.reorder}
         onResume={(id) => void queue.resume(id)}
         retry={queue.retry}
       />
