@@ -1,14 +1,17 @@
+import { DownloadListStatus } from "./DownloadListStatus";
 import { TorrentReviewAction } from "./TorrentFileDialog";
 import { ArchiveReviewAction } from "./ArchiveFileDialog";
 import { ArchivePasswordAction } from "./ArchivePasswordAction";
 import { ArchiveVolumesAction } from "./ArchiveVolumesAction";
-import { Download } from "lucide-react";
 import { useMemo, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { formatEta, formatSpeed, formatTransferBytes } from "../../../lib/formatterUtils";
 
 type DownloadManagerProps = {
   jobs: readonly Job[];
+  listStatus: "pending" | "error" | "success";
+  listRefreshing: boolean;
+  onRefresh: () => void;
   onCancel: (id: string) => void;
   onConfirm: (id: string) => Promise<void>;
   onOpenSession: (id: string) => void;
@@ -315,15 +318,13 @@ export function DownloadManager(props: DownloadManagerProps) {
           {reorderError}
         </p>
       ) : null}
-      {jobs.length === 0 ? (
-        <div className="download-empty">
-          <span className="empty-state-icon">
-            <Download size={28} aria-hidden="true" />
-          </span>
-          <strong>No transfers yet</strong>
-          <p>Add direct download links or magnet URLs to start a transfer.</p>
-        </div>
-      ) : (
+      <DownloadListStatus
+        status={props.listStatus}
+        refreshing={props.listRefreshing}
+        hasCachedJobs={jobs.length > 0}
+        onRefresh={props.onRefresh}
+      />
+      {jobs.length ? (
         <ol className="download-list">
           {jobs.map((job, index) => (
             <DownloadRow
@@ -339,7 +340,7 @@ export function DownloadManager(props: DownloadManagerProps) {
             />
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }

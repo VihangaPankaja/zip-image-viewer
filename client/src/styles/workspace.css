@@ -396,6 +396,11 @@
   font-size: 1.5rem;
 }
 
+.download-refresh-error p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
 .download-manager-header p:last-child,
 /* stylelint-disable-next-line no-descending-specificity -- These selectors belong to separate controls, not a shared cascade. */
 .download-empty p {
@@ -608,6 +613,17 @@
   gap: var(--space-2);
   padding: var(--space-8) var(--space-6);
   text-align: center;
+}
+
+.download-refresh-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
 }
 
 .download-empty strong {

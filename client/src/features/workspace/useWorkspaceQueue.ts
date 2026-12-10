@@ -25,6 +25,16 @@ function useTorrentControls(control: <Result>(promise: Promise<Result>) => Promi
   };
 }
 
+export function useDownloadListStatus() {
+  // Workspace owns polling. Observe its cache only while Downloads is mounted.
+  const query = useQuery(workspaceRpc.jobs.list.queryOptions({ enabled: false, retry: false }));
+  return {
+    status: query.status,
+    refreshing: query.isFetching,
+    refresh: () => query.refetch({ cancelRefetch: false }),
+  };
+}
+
 export function useWorkspaceQueue() {
   const queryClient = useQueryClient();
   const jobsQuery = useQuery(
