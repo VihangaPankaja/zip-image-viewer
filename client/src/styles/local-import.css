@@ -23,6 +23,10 @@
   margin: var(--space-2) 0;
   overflow-wrap: anywhere;
 }
+.local-import [role="alert"] {
+  overflow-wrap: anywhere;
+}
+
 .local-import-hint {
   color: var(--text-muted);
   font-size: 0.8rem;
