@@ -1,22 +1,27 @@
+import { DownloadListStatus, DownloadReorderError } from "./DownloadListStatus";
 import { TorrentReviewAction } from "./TorrentFileDialog";
 import { ArchiveReviewAction } from "./ArchiveFileDialog";
 import { ArchivePasswordAction } from "./ArchivePasswordAction";
 import { ArchiveVolumesAction } from "./ArchiveVolumesAction";
-import { Download } from "lucide-react";
+import { DownloadRetryAction, DownloadRetryReport } from "./DownloadRetryActions";
 import { useMemo, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { formatEta, formatSpeed, formatTransferBytes } from "../../../lib/formatterUtils";
+import { downloadTitle, type QueueRetryActions } from "../useQueueRetryActions";
 
 type DownloadManagerProps = {
   jobs: readonly Job[];
+  listStatus: "pending" | "error" | "success";
+  listRefreshing: boolean;
+  onRefresh: () => void;
   onCancel: (id: string) => void;
   onConfirm: (id: string) => Promise<void>;
   onOpenSession: (id: string) => void;
   onPause: (id: string) => void;
   onRemove: (id: string) => void;
-  onReorder: (ids: string[]) => void;
+  onReorder: (ids: string[]) => Promise<unknown>;
   onResume: (id: string) => void;
-  onRetry: (id: string) => void;
+  retry: QueueRetryActions;
   onSelectFiles: (id: string, fileIds: string[]) => Promise<void>;
   onFilePriority: (id: string, fileId: string, priority: TorrentPriority) => Promise<void>;
 };
@@ -29,28 +34,25 @@ function moveJob(ids: string[], from: number, to: number): string[] {
   return next;
 }
 
-function downloadTitle(job: Job): string {
-  if (job.localFile) return job.localFile.name;
-  const url = new URL(job.url);
-  return job.url.startsWith("magnet:")
-    ? url.searchParams.get("dn") || "Magnet download"
-    : url.pathname.split("/").at(-1) || job.url;
-}
+type RowRetryProps = {
+  retryBlocked: boolean;
+  retryOne: (job: Job) => void;
+};
 
-type JobActionsProps = { job: Job } & Pick<
-  DownloadManagerProps,
-  | "onCancel"
-  | "onConfirm"
-  | "onOpenSession"
-  | "onPause"
-  | "onRemove"
-  | "onResume"
-  | "onRetry"
-  | "onSelectFiles"
-  | "onFilePriority"
->;
+type JobActionsProps = { job: Job } & RowRetryProps &
+  Pick<
+    DownloadManagerProps,
+    | "onCancel"
+    | "onConfirm"
+    | "onOpenSession"
+    | "onPause"
+    | "onRemove"
+    | "onResume"
+    | "onSelectFiles"
+    | "onFilePriority"
+  >;
 
-function JobActions({ job, ...actions }: JobActionsProps) {
+function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState("");
   const confirm = async () => {
@@ -102,7 +104,7 @@ function JobActions({ job, ...actions }: JobActionsProps) {
       ) : null}
       {(job.status === "error" || job.status === "cancelled") &&
       (job.sourceKind !== "local" || job.localFile?.complete) ? (
-        <button type="button" onClick={() => actions.onRetry(job.id)}>
+        <button type="button" disabled={retryBlocked} onClick={() => retryOne(job)}>
           Retry
         </button>
       ) : null}
@@ -223,7 +225,9 @@ function DownloadRow({
   ids: string[];
   onDrop: (event: DragEvent<HTMLElement>, id: string) => void;
   onDragStart: (id: string) => void;
-} & DownloadManagerProps) {
+  onReorder: (ids: string[]) => void;
+} & Omit<DownloadManagerProps, "onReorder"> &
+  RowRetryProps) {
   return (
     <li
       className={`download-row status-${job.status}`}
@@ -282,12 +286,22 @@ export function DownloadManager(props: DownloadManagerProps) {
     [props.jobs],
   );
   const ids = jobs.map(({ id }) => id);
+  const { retry } = props;
   const [draggedId, setDraggedId] = useState("");
+  const [reorderError, setReorderError] = useState("");
+  const reorder = async (order: string[]) => {
+    setReorderError("");
+    try {
+      await props.onReorder(order);
+    } catch (error) {
+      setReorderError(error instanceof Error ? error.message : "Could not move the download.");
+    }
+  };
   const dropOn = (event: DragEvent<HTMLElement>, targetId: string) => {
     event.preventDefault();
     const from = ids.indexOf(draggedId);
     const to = ids.indexOf(targetId);
-    if (from >= 0 && to >= 0) props.onReorder(moveJob(ids, from, to));
+    if (from >= 0 && to >= 0 && from !== to) void reorder(moveJob(ids, from, to));
     setDraggedId("");
   };
   return (
@@ -299,16 +313,17 @@ export function DownloadManager(props: DownloadManagerProps) {
           </h2>
           {jobs.length ? <p>Drag downloads or use the arrows to change their priority.</p> : null}
         </div>
+        <DownloadRetryAction retry={retry} />
       </header>
-      {jobs.length === 0 ? (
-        <div className="download-empty">
-          <span className="empty-state-icon">
-            <Download size={28} aria-hidden="true" />
-          </span>
-          <strong>No transfers yet</strong>
-          <p>Add direct download links or magnet URLs to start a transfer.</p>
-        </div>
-      ) : (
+      <DownloadRetryReport retry={retry} />
+      <DownloadReorderError error={reorderError} />
+      <DownloadListStatus
+        status={props.listStatus}
+        refreshing={props.listRefreshing}
+        hasCachedJobs={jobs.length > 0}
+        onRefresh={props.onRefresh}
+      />
+      {jobs.length ? (
         <ol className="download-list">
           {jobs.map((job, index) => (
             <DownloadRow
@@ -318,12 +333,15 @@ export function DownloadManager(props: DownloadManagerProps) {
               index={index}
               jobCount={jobs.length}
               ids={ids}
+              onReorder={(order) => void reorder(order)}
               onDrop={dropOn}
               onDragStart={setDraggedId}
+              retryBlocked={retry.busy}
+              retryOne={retry.retryOne}
             />
           ))}
         </ol>
-      )}
+      ) : null}
     </section>
   );
 }

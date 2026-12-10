@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { jobSchema, type Job } from "../../../../../../shared/contracts";
@@ -6,6 +7,34 @@ import {
   DownloadDialog,
   DownloadManager,
 } from "../../../../../../client/src/features/workspace/components/DownloadManager";
+
+import {
+  useQueueRetryActions,
+  type FailedHttpRetry,
+} from "../../../../../../client/src/features/workspace/useQueueRetryActions";
+
+function QueueFixture({
+  onRetry,
+  onRetryFailed,
+  ...props
+}: Omit<
+  ComponentProps<typeof DownloadManager>,
+  "retry" | "listStatus" | "listRefreshing" | "onRefresh"
+> & {
+  onRetry: (id: string) => Promise<void>;
+  onRetryFailed: (targets: readonly FailedHttpRetry[]) => Promise<readonly string[]>;
+}) {
+  const retry = useQueueRetryActions(props.jobs, onRetry, onRetryFailed);
+  return (
+    <DownloadManager
+      {...props}
+      listStatus="success"
+      listRefreshing={false}
+      onRefresh={() => undefined}
+      retry={retry}
+    />
+  );
+}
 
 function job(overrides: Partial<Job> = {}): Job {
   return jobSchema.parse({
@@ -29,7 +58,7 @@ describe("DownloadManager", () => {
       const cancel = vi.fn<(_id: string) => void>();
       const user = userEvent.setup();
       render(
-        <DownloadManager
+        <QueueFixture
           jobs={[
             job({
               status: "extracting",
@@ -56,6 +85,7 @@ describe("DownloadManager", () => {
           onReorder={vi.fn()}
           onResume={vi.fn()}
           onRetry={vi.fn()}
+          onRetryFailed={vi.fn()}
         />,
       );
       expect(screen.getByText("1 / 3 files")).toBeVisible();
@@ -77,7 +107,7 @@ describe("DownloadManager", () => {
     const user = userEvent.setup();
     try {
       render(
-        <DownloadManager
+        <QueueFixture
           jobs={[job({ status: "ready", phase: "ready", canPause: false, retained: true })]}
           onCancel={vi.fn()}
           onSelectFiles={vi.fn()}
@@ -89,6 +119,7 @@ describe("DownloadManager", () => {
           onReorder={vi.fn()}
           onResume={vi.fn()}
           onRetry={vi.fn()}
+          onRetryFailed={vi.fn()}
         />,
       );
       await user.click(screen.getByRole("button", { name: "Delete files" }));
@@ -105,7 +136,7 @@ describe("DownloadManager", () => {
     const onReorder = vi.fn();
     const user = userEvent.setup();
     render(
-      <DownloadManager
+      <QueueFixture
         jobs={[job(), job({ id: "f86946a1-bcf7-4137-87c6-51502024367a", queuePosition: 1 })]}
         onCancel={vi.fn()}
         onSelectFiles={vi.fn()}
@@ -117,6 +148,7 @@ describe("DownloadManager", () => {
         onReorder={onReorder}
         onResume={vi.fn()}
         onRetry={vi.fn()}
+        onRetryFailed={vi.fn()}
       />,
     );
 
@@ -131,6 +163,38 @@ describe("DownloadManager", () => {
     ]);
   });
 
+  it("announces a stale reorder and clears the feedback after another attempt", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error("The download queue changed. Try moving the download again."),
+      )
+      .mockResolvedValue(undefined);
+    render(
+      <QueueFixture
+        jobs={[job(), job({ id: "f86946a1-bcf7-4137-87c6-51502024367a", queuePosition: 1 })]}
+        onCancel={vi.fn()}
+        onSelectFiles={vi.fn()}
+        onFilePriority={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenSession={vi.fn()}
+        onPause={vi.fn()}
+        onRemove={vi.fn()}
+        onReorder={onReorder}
+        onResume={vi.fn()}
+        onRetry={vi.fn()}
+        onRetryFailed={vi.fn()}
+      />,
+    );
+    const first = screen.getAllByRole("button", { name: "Move later" })[0];
+    await user.click(first);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The download queue changed.");
+    await user.click(first);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onReorder).toHaveBeenCalledTimes(2);
+  });
+
   it("offers an explicit confirmation action and explains the blocked state", async () => {
     let confirm: (() => void) | undefined;
     const onConfirm = vi.fn(
@@ -141,7 +205,7 @@ describe("DownloadManager", () => {
     );
     const user = userEvent.setup();
     render(
-      <DownloadManager
+      <QueueFixture
         jobs={[
           job({
             url: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Large%20archive.zip",
@@ -163,6 +227,7 @@ describe("DownloadManager", () => {
         onReorder={vi.fn()}
         onResume={vi.fn()}
         onRetry={vi.fn()}
+        onRetryFailed={vi.fn()}
       />,
     );
 
@@ -180,7 +245,7 @@ describe("DownloadManager", () => {
   it("reports confirmation failures and keeps the action available", async () => {
     const user = userEvent.setup();
     render(
-      <DownloadManager
+      <QueueFixture
         jobs={[
           job({
             status: "awaiting_confirmation",
@@ -199,6 +264,7 @@ describe("DownloadManager", () => {
         onReorder={vi.fn()}
         onResume={vi.fn()}
         onRetry={vi.fn()}
+        onRetryFailed={vi.fn()}
       />,
     );
 
@@ -210,7 +276,7 @@ describe("DownloadManager", () => {
 
   it("uses the pathname for HTTP torrent files", () => {
     render(
-      <DownloadManager
+      <QueueFixture
         jobs={[
           job({
             url: "https://example.com/releases/archive-file.torrent?token=abc",
@@ -227,10 +293,58 @@ describe("DownloadManager", () => {
         onReorder={vi.fn()}
         onResume={vi.fn()}
         onRetry={vi.fn()}
+        onRetryFailed={vi.fn()}
       />,
     );
 
     expect(screen.getByText("archive-file.torrent")).toBeVisible();
+  });
+  it("guards row retries while a failed HTTP batch is being queued", async () => {
+    const failed = job({ status: "error", phase: "error", sourceKind: "http", retained: true });
+    const cancelled = job({
+      id: "f86946a1-bcf7-4137-87c6-51502024367a",
+      status: "cancelled",
+      phase: "error",
+    });
+    let finish: () => void = () => {};
+    const retry = vi.fn().mockResolvedValue(undefined);
+    const retryFailed = vi.fn(
+      () =>
+        new Promise<string[]>((resolve) => {
+          finish = () => resolve([]);
+        }),
+    );
+    const user = userEvent.setup();
+    render(
+      <QueueFixture
+        jobs={[failed, cancelled]}
+        onCancel={vi.fn()}
+        onSelectFiles={vi.fn()}
+        onFilePriority={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenSession={vi.fn()}
+        onPause={vi.fn()}
+        onRemove={vi.fn()}
+        onReorder={vi.fn()}
+        onResume={vi.fn()}
+        onRetry={retry}
+        onRetryFailed={retryFailed}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Retry failed HTTP downloads (1)" }));
+    expect(retryFailed).toHaveBeenCalledExactlyOnceWith([
+      { id: failed.id, expectedFailureAt: failed.updatedAt },
+    ]);
+    expect(screen.getByRole("button", { name: "Queuing retries…" })).toBeDisabled();
+    for (const control of screen.getAllByRole("button", { name: /^Retry$/ })) {
+      expect(control).toBeDisabled();
+      await user.click(control);
+    }
+    expect(retry).not.toHaveBeenCalled();
+    finish();
+    expect(await screen.findByText("Queued 1 of 1 retries.")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^Retry$/ })[1]).toBeEnabled();
   });
 });
 
