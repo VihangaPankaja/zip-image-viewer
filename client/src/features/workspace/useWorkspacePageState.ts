@@ -29,9 +29,16 @@ function useWorkspaceRouteState() {
   const [mediaType, setMediaType] = useState<WorkspaceLocation["media"]>(initialLocation.media);
   const [activeView, setActiveView] = useState<WorkspaceView>(initialLocation.view);
   const [selectedPath, setSelectedPath] = useState(initialLocation.path);
-  const [sortMode, setSortMode] = useState(() =>
-    window.location.hash ? initialLocation.sort : readSortMode(),
+  const [defaultSortMode, setDefaultSortMode] = useState(readSortMode);
+  const [sortMode, restoreSortMode] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).has("workspace")
+      ? initialLocation.sort
+      : defaultSortMode,
   );
+  const setSortMode = (mode: string) => {
+    setDefaultSortMode(mode);
+    restoreSortMode(mode);
+  };
   return {
     livePreview,
     setLivePreview,
@@ -48,6 +55,8 @@ function useWorkspaceRouteState() {
     selectedPath,
     setSelectedPath,
     sortMode,
+    defaultSortMode,
+    restoreSortMode,
     setSortMode,
   };
 }
@@ -77,8 +86,8 @@ export function useWorkspacePageState() {
   const [activeJob, setActiveJob] = useState<JobPayload | null>(null);
 
   useEffect(() => {
-    writeStoredSetting("zip-explorer-sort", navigation.sortMode);
-  }, [navigation.sortMode]);
+    writeStoredSetting("zip-explorer-sort", navigation.defaultSortMode);
+  }, [navigation.defaultSortMode]);
   useEffect(() => {
     writeStoredSetting("zip-preview-quality", previewQuality);
   }, [previewQuality]);

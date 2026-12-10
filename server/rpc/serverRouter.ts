@@ -13,6 +13,7 @@ import {
   type SessionStorage,
   type ArchiveManifest,
   type PageDiscovery,
+  type PageCrawl,
 } from "../../shared/contracts.js";
 
 import { ApplicationError } from "../domain/models.js";
@@ -21,6 +22,11 @@ export type ServerRpcDependencies = {
   supplyVolumes: (_id: string, _urls: string[]) => Job;
   submitArchivePassword: (_id: string, _password: string) => Job;
   discoverPage: (_url: string, _signal?: AbortSignal) => Promise<PageDiscovery>;
+  discoverLinkedPages: (
+    _url: string,
+    _maxDepth: number,
+    _signal?: AbortSignal,
+  ) => Promise<PageCrawl>;
   nestedArchives?: {
     inspect: (_id: string, _path: string, _password?: string) => Promise<ArchiveManifest>;
     open: (
@@ -51,7 +57,7 @@ export type ServerRpcDependencies = {
   confirmJob: (_id: string) => Job | Promise<Job>;
   selectFiles: (_id: string, _fileIds: string[]) => Job | Promise<Job>;
   setFilePriority: (_id: string, _fileId: string, _priority: TorrentPriority) => Job | Promise<Job>;
-  retryJob: (_id: string) => Job | Promise<Job>;
+  retryJob: (_id: string, _expectedFailureAt?: number) => Job | Promise<Job>;
   pauseJob: (_id: string) => Job | Promise<Job>;
   resumeJob: (_id: string) => Job | Promise<Job>;
   removeJob: (_id: string) => void | Promise<void>;
@@ -66,7 +72,7 @@ export type ServerRpcDependencies = {
 export function createServerRpcRouter(deps: ServerRpcDependencies) {
   const contract = implement(serverContract);
   return contract.router({
-    discovery: createDiscoveryRouter(deps.discoverPage),
+    discovery: createDiscoveryRouter(deps),
     nestedArchives: createNestedRouter(deps),
     archives: {
       get: contract.archives.get.handler(({ input }) =>
@@ -98,37 +104,7 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
         applicationResult(() => deps.removeSession(input.id)),
       ),
     },
-    jobs: {
-      volumes: contract.jobs.volumes.handler(({ input }) =>
-        applicationResult(() => deps.supplyVolumes(input.id, input.urls)),
-      ),
-      password: contract.jobs.password.handler(({ input }) =>
-        applicationResult(() => deps.submitArchivePassword(input.id, input.password)),
-      ),
-      list: contract.jobs.list.handler(() => ({
-        items: [...deps.listJobs()],
-      })),
-      enqueue: contract.jobs.enqueue.handler(({ input }) =>
-        applicationResult(async () => ({
-          items: await deps.enqueueJobs(input),
-        })),
-      ),
-      cancel: contract.jobs.cancel.handler(({ input }) => deps.cancelJob(input.id)),
-      confirm: contract.jobs.confirm.handler(({ input }) => deps.confirmJob(input.id)),
-      selectFiles: contract.jobs.selectFiles.handler(({ input }) =>
-        deps.selectFiles(input.id, input.fileIds),
-      ),
-      setFilePriority: contract.jobs.setFilePriority.handler(({ input }) =>
-        deps.setFilePriority(input.id, input.fileId, input.priority),
-      ),
-      retry: contract.jobs.retry.handler(({ input }) => deps.retryJob(input.id)),
-      pause: contract.jobs.pause.handler(({ input }) => deps.pauseJob(input.id)),
-      resume: contract.jobs.resume.handler(({ input }) => deps.resumeJob(input.id)),
-      remove: contract.jobs.remove.handler(({ input }) =>
-        applicationResult(() => deps.removeJob(input.id)),
-      ),
-      reorder: contract.jobs.reorder.handler(({ input }) => deps.reorderJobs(input.jobIds)),
-    },
+    jobs: createJobsRouter(deps),
     scheduler: {
       get: contract.scheduler.get.handler(() => deps.getSchedulerSettings()),
       update: contract.scheduler.update.handler(({ input }) =>
@@ -142,11 +118,51 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
   });
 }
 
-function createDiscoveryRouter(discover: ServerRpcDependencies["discoverPage"]) {
+function createJobsRouter(deps: ServerRpcDependencies) {
+  const contract = implement(serverContract.jobs);
+  return contract.router({
+    volumes: contract.volumes.handler(({ input }) =>
+      applicationResult(() => deps.supplyVolumes(input.id, input.urls)),
+    ),
+    password: contract.password.handler(({ input }) =>
+      applicationResult(() => deps.submitArchivePassword(input.id, input.password)),
+    ),
+    list: contract.list.handler(() => ({ items: [...deps.listJobs()] })),
+    enqueue: contract.enqueue.handler(({ input }) =>
+      applicationResult(async () => ({ items: await deps.enqueueJobs(input) })),
+    ),
+    cancel: contract.cancel.handler(({ input }) => deps.cancelJob(input.id)),
+    confirm: contract.confirm.handler(({ input }) => deps.confirmJob(input.id)),
+    selectFiles: contract.selectFiles.handler(({ input }) =>
+      deps.selectFiles(input.id, input.fileIds),
+    ),
+    setFilePriority: contract.setFilePriority.handler(({ input }) =>
+      deps.setFilePriority(input.id, input.fileId, input.priority),
+    ),
+    retry: contract.retry.handler(({ input }) =>
+      applicationResult(() => deps.retryJob(input.id, input.expectedFailureAt)),
+    ),
+    pause: contract.pause.handler(({ input }) => deps.pauseJob(input.id)),
+    resume: contract.resume.handler(({ input }) => deps.resumeJob(input.id)),
+    remove: contract.remove.handler(({ input }) =>
+      applicationResult(() => deps.removeJob(input.id)),
+    ),
+    reorder: contract.reorder.handler(({ input }) =>
+      applicationResult(() => deps.reorderJobs(input.jobIds)),
+    ),
+  });
+}
+
+function createDiscoveryRouter(
+  deps: Pick<ServerRpcDependencies, "discoverPage" | "discoverLinkedPages">,
+) {
   const contract = implement(serverContract.discovery);
   return contract.router({
     inspect: contract.inspect.handler(({ input, signal }) =>
-      applicationResult(() => discover(input.url, signal)),
+      applicationResult(() => deps.discoverPage(input.url, signal)),
+    ),
+    crawl: contract.crawl.handler(({ input, signal }) =>
+      applicationResult(() => deps.discoverLinkedPages(input.url, input.maxDepth, signal)),
     ),
   });
 }

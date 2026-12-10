@@ -119,3 +119,34 @@ it("cancels the registered job when cancellation happens before initialization i
     vi.clearAllMocks();
   }
 });
+
+it("names an oversized file and rejects its whole selection without starting uploads", async () => {
+  const ordinary = new File(["hello"], "notes.txt");
+  const tooLarge = new File([], "field-recording.mov");
+  Object.defineProperty(tooLarge, "size", { value: 10 * 1024 ** 3 + 1 });
+  api.initialize.mockResolvedValue({ status: "uploading", localFile: { complete: false } });
+  api.upload.mockResolvedValue(undefined);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result, unmount } = renderHook(useLocalImports, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    act(() => result.current.add([ordinary, tooLarge]));
+    expect(result.current.error).toContain("field-recording.mov");
+    expect(result.current.error).toContain("10 GiB per-file limit");
+    expect(result.current.error).toContain("No files from this selection were added.");
+    expect(result.current.items).toEqual([]);
+    expect(api.initialize).not.toHaveBeenCalled();
+    expect(api.upload).not.toHaveBeenCalled();
+    act(() => result.current.add([ordinary]));
+    await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
+    expect(result.current.error).toBe("");
+    expect(api.initialize.mock.calls[0]?.[0]).toMatchObject({ name: "notes.txt", size: 5 });
+  } finally {
+    unmount();
+    client.clear();
+    vi.clearAllMocks();
+  }
+});

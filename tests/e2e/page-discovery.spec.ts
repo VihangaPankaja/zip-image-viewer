@@ -122,3 +122,64 @@ test("shows inspection failures and supports touch selection", async ({ browser 
   await expect(page.getByRole("button", { name: "Add downloads" })).toBeFocused();
   await context.close();
 });
+
+test("filters a page and selects all matching files across result pages", async ({ page }) => {
+  const sourcePage = "https://example.com/library";
+  const items = Array.from({ length: 55 }, (_, index) => ({
+    url: `https://example.com/download?id=${index}`,
+    name: index < 25 ? `Guide ${index}.pdf` : `Archive ${index}.zip`,
+    type: index < 25 ? "PDF" : "ZIP",
+    kind: "file",
+    confidence: "high",
+    sizeBytes: null,
+    sourcePage,
+  }));
+  items.push({
+    url: "https://example.com/guide-page",
+    name: "Guide index",
+    type: "PDF",
+    kind: "page",
+    confidence: "low",
+    sizeBytes: null,
+    sourcePage,
+  });
+  await page.route("**/rpc/discovery/inspect", (route) =>
+    route.fulfill({ json: { json: { sourcePage, items, truncated: false } } }),
+  );
+  const submissions: unknown[] = [];
+  await page.route("**/rpc/jobs/enqueue", async (route) => {
+    submissions.push(route.request().postDataJSON());
+    await route.fulfill({ json: { json: { items: [] } } });
+  });
+  await setCssViewport(page, 360, 740);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add downloads" }).click();
+  await page.getByRole("button", { name: "From a page" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Page URL" }).fill(sourcePage);
+  await dialog.getByRole("button", { name: "Inspect page" }).click();
+  const selectMatching = dialog.getByRole("button", { name: "Select all matching" });
+  await expect(selectMatching).toBeDisabled();
+  await dialog.getByRole("button", { name: "Next links" }).click();
+  await dialog.getByRole("checkbox", { name: "Archive 25.zip" }).check();
+  await dialog.getByLabel("File type").selectOption("PDF");
+  await expect(dialog.getByRole("checkbox", { name: "Guide 0.pdf" })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Guide index" })).toHaveCount(0);
+  const nameFilter = dialog.getByRole("searchbox", { name: "Filter by filename" });
+  await nameFilter.fill("missing");
+  await expect(dialog.getByText("No file candidates match these filters.")).toBeVisible();
+  await expect(selectMatching).toBeDisabled();
+  await nameFilter.fill("  gUiDe  ");
+  await selectMatching.click();
+  await expect(dialog.getByText("26 of 50 selected")).toBeVisible();
+  await expect(dialog.getByText("1 selected outside these filters.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Next links" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Guide 24.pdf" })).toBeChecked();
+  expect(submissions).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Add selected" }).click();
+  await expect(dialog).toBeHidden();
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]).toMatchObject({
+    json: { items: [items[25], ...items.slice(0, 25)].map(({ url }) => ({ url })) },
+  });
+});
