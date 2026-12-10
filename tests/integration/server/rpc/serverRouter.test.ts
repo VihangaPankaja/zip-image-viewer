@@ -3,6 +3,10 @@ import express from "express";
 import request from "supertest";
 import { registerRpc } from "../../../../server/rpc/registerRpc.js";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { createApp } from "../../../../server/bootstrap/createApp.js";
+import { createJobManager } from "../../../../server/application/jobs/jobManager.js";
+import { createSessionJobQueue } from "../../../../server/application/jobs/sessionJobQueue.js";
+import type { SessionJob } from "../../../../server/domain/models.js";
 import { ApplicationError } from "../../../../server/domain/models.js";
 import { jobSchema, type Job, type TorrentLimits } from "../../../../shared/contracts.js";
 import {
@@ -240,6 +244,44 @@ describe("createServerRpcRouter", () => {
       status: "queued",
     });
     expect(deps.selectFiles).toHaveBeenCalledWith(id, ["0"]);
+  });
+
+  it("reorders a real queue accumulated across more than one 50-item batch", async () => {
+    const jobs = new Map<string, SessionJob>();
+    const manager = createJobManager(jobs, vi.fn());
+    for (let index = 0; index < 51; index++)
+      manager.createJob(`https://example.com/file-${index}.zip`);
+    const queue = createSessionJobQueue({
+      initialJobs: [...jobs.values()],
+      pendingSessionJobs: [],
+      getActiveSessionJobCount: () => 0,
+      incrementActiveSessionJobCount: vi.fn(),
+      decrementActiveSessionJobCount: vi.fn(),
+      maxActiveSessionJobs: 2,
+      processSessionJob: vi.fn(),
+      logEvent: vi.fn(),
+    });
+    const original = [...jobs.keys()];
+    const expected = [original[1], original[0], ...original.slice(2)];
+    const app = createApp({
+      getSessionCount: () => 0,
+      getJobCount: () => jobs.size,
+      rpc: {
+        ...dependencies(),
+        reorderJobs: (ids) => {
+          queue.reorderSessionJobs(ids);
+          return queue.getOrderedJobs().map(manager.sanitizeJob);
+        },
+      },
+    });
+    const reply = await request(app)
+      .post("/rpc/jobs/reorder")
+      .send({ json: { jobIds: expected } })
+      .expect(200);
+    expect(reply.body).toMatchObject({
+      json: expected.map((id, queuePosition) => ({ id, queuePosition })),
+    });
+    expect(queue.getOrderedJobs().map(({ id }) => id)).toEqual(expected);
   });
 
   it("exposes pause, resume, remove, reorder, and scheduler controls", async () => {

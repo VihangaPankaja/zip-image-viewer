@@ -3,7 +3,12 @@ import { getZipSelection } from "./archiveSelection.js";
 import { archivePasswordAction, takeArchivePassword } from "./archivePasswords.js";
 import { selectTorrentVolumes } from "./torrentSelection.js";
 
-type QueueItem = { job: SessionJob; confirmOversize: boolean };
+import {
+  pickPreemptionCandidate,
+  takeAdmittedSessionJob,
+  type QueueItem,
+} from "./sourceHostAdmission.js";
+
 const deletionConflict =
   "Pause or cancel the download and wait for it to stop before deleting its files.";
 
@@ -65,7 +70,7 @@ function scheduleSessionJobs(state: QueueState): void {
     state.getActiveSessionJobCount() < state.maxConcurrent &&
     state.pendingSessionJobs.length > 0
   ) {
-    const next = state.pendingSessionJobs.shift();
+    const next = takeAdmittedSessionJob(state.pendingSessionJobs, state.activeItems);
     if (!next) break;
     state.incrementActiveSessionJobCount();
     state.activeItems.set(next.job.id, next);
@@ -141,21 +146,14 @@ function reorderSessionJobs(state: QueueState, jobIds: readonly string[]): void 
   state.jobOrder.splice(0, state.jobOrder.length, ...jobIds);
   refreshPositions(state);
   sortPending(state);
-  const firstPending = state.pendingSessionJobs.at(0);
   const pauseJob = state.pauseJob;
-  if (!firstPending || !pauseJob || state.activeItems.size < state.maxConcurrent) return;
-  const pendingPosition = state.jobOrder.indexOf(firstPending.job.id);
-  const candidate = [...state.activeItems.values()]
-    .filter(
-      ({ job }) =>
-        job.canResume &&
-        !state.pausing.has(job.id) &&
-        state.jobOrder.indexOf(job.id) > pendingPosition,
-    )
-    .sort(
-      (left, right) => state.jobOrder.indexOf(right.job.id) - state.jobOrder.indexOf(left.job.id),
-    )
-    .at(0);
+  if (!pauseJob || !state.pendingSessionJobs.length) return;
+  const candidate = pickPreemptionCandidate(
+    state.pendingSessionJobs,
+    state.activeItems,
+    state.maxConcurrent,
+    state.pausing,
+  );
   if (!candidate) return;
   state.pausing.add(candidate.job.id);
   state.requeueAfterActive.add(candidate.job.id);
