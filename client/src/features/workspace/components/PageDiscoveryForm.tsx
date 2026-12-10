@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { PageDiscovery } from "../../../../../shared/contracts";
 import type { DownloadOptions } from "../../../types/download";
+import { matchesDiscoveryPattern } from "../discoveryPatterns";
 import { DISCOVERY_SELECTION_LIMIT, usePageDiscovery } from "../usePageDiscovery";
+import { CandidatePatterns } from "./CandidatePatterns";
 
 type Props = {
   defaultOptions: DownloadOptions;
@@ -17,11 +19,15 @@ const PAGE_SIZE = 20;
 
 function matchingCandidates(items: Candidate[], filters: Discovery["filters"]) {
   const query = filters.name.trim().toLowerCase();
+  const include = filters.include.trim();
+  const exclude = filters.exclude.trim();
   return items.filter(
     (item) =>
       item.kind === "file" &&
       (!filters.type || item.type === filters.type) &&
-      item.name.toLowerCase().includes(query),
+      item.name.toLowerCase().includes(query) &&
+      (!include || matchesDiscoveryPattern(item.name, include)) &&
+      (!exclude || !matchesDiscoveryPattern(item.name, exclude)),
   );
 }
 
@@ -107,6 +113,7 @@ function CandidateFilters({
           </select>
         </label>
       </div>
+      <CandidatePatterns discovery={discovery} busy={busy} />
       <div className="discovery-filter-actions">
         <button
           className="ghost-button"
@@ -179,7 +186,9 @@ function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolea
   const types = [
     ...new Set(data.items.filter((item) => item.kind === "file").map((item) => item.type)),
   ].sort();
-  const visible = discovery.filters.name.trim() || discovery.filters.type ? matches : data.items;
+  const visible = Object.values(discovery.filters).some((value) => value.trim())
+    ? matches
+    : data.items;
   const start = discovery.page * PAGE_SIZE;
   return (
     <section className="discovery-results" aria-label="Discovered links">
