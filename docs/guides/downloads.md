@@ -10,8 +10,17 @@ A batch accepts up to 50 entries. The queue shows progress, speed, retries and
 available actions. Use the arrows or drag a row to change priority. Confirm a
 large download when prompted. Failed downloads offer **Retry**.
 
-Settings controls simultaneous downloads and HTTP threading. Torrent bandwidth
-limits apply across active torrents; HTTP thread settings do not affect peers.
+Use **Retry failed HTTP downloads** to requeue eligible HTTP failures across the
+current Downloads queue. The button shows the eligible count. Cancelled
+downloads, torrents and local imports are excluded. If a retry request is
+rejected, Downloads names that file and continues with the other eligible items.
+
+Settings controls simultaneous downloads and HTTP threading. At most two HTTP
+jobs with the same original source hostname can run at once. If more jobs are
+waiting for that hostname, jobs from other sources can take available slots.
+This limits jobs, not individual HTTP connections or redirect destinations.
+Torrent bandwidth limits apply across active torrents; HTTP thread settings do
+not affect peers.
 
 ## Find downloads on a page
 
@@ -19,6 +28,12 @@ In **Add downloads**, choose **From a page**, paste a public page URL and choose
 **Inspect page**. Review names, file types, source page and confidence, then select
 up to 50 files and choose **Add selected**. Nothing is queued while inspecting.
 **Direct links** returns to the ordinary URL composer.
+
+Filter the results by filename or detected file type. **Select all matching**
+includes every matching file candidate from the inspection, even on other result
+pages, as long as the selection stays within 50. Unconfirmed page links are never
+selected. Files you selected before changing the filters remain selected; the
+results show how many are hidden. **Clear selection** clears the entire batch.
 
 Inspection reads one HTML page, follows up to five public redirects, and resolves
 relative links using the page's first base URL. Duplicate links share one row;

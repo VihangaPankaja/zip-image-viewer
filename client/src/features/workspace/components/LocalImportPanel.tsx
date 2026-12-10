@@ -1,3 +1,4 @@
+import { LOCAL_IMPORT_LIMIT_GIB } from "../../../../../shared/contracts";
 import { useState } from "react";
 import type { LocalImportItem } from "../useLocalImports";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
@@ -56,7 +57,8 @@ export function LocalImportPanel({ imports }: { imports: Imports }) {
         </label>
       </div>
       <p className="local-import-hint">
-        ZIP, images, text and audio. Up to 10 GiB per file. For folders, create a ZIP first.
+        ZIP, images, text and audio. Up to {LOCAL_IMPORT_LIMIT_GIB} GiB per file. For folders,
+        create a ZIP first.
       </p>
       {dropError || imports.error ? <p role="alert">{dropError || imports.error}</p> : null}
       {imports.items.length ? (
