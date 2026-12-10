@@ -74,3 +74,19 @@ test.each(["Cannot", "Can not"])(
     ).toThrow(/Password was rejected/);
   },
 );
+
+test("keeps retry available when 7-Zip reports a CRC failure in an encrypted member", () => {
+  expect(() =>
+    checkArchiveFailure(
+      "ERROR: CRC Failed in encrypted file. Wrong password? : notes.txt\n",
+      true,
+      "/protected.zip",
+    ),
+  ).toThrow(/Password was rejected or encrypted data is damaged/);
+});
+
+test("an ordinary CRC failure is not an encrypted password diagnostic", () => {
+  expect(() =>
+    checkArchiveFailure("ERROR: CRC Failed : notes.txt\n", true, "/damaged.zip"),
+  ).toThrow(/corrupt, incomplete or unsupported/);
+});
