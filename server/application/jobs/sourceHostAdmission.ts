@@ -38,8 +38,9 @@ export function pickPreemptionCandidate(
   maxConcurrent: number,
   pausing: ReadonlySet<string>,
 ): QueueItem | undefined {
+  if (activeItems.size > maxConcurrent) return undefined;
   const candidates = [...activeItems.values()]
-    .filter(({ job }) => job.canResume && !pausing.has(job.id))
+    .filter(({ job }) => job.canPause && job.canResume && !pausing.has(job.id))
     .sort((left, right) => right.job.queuePosition - left.job.queuePosition);
 
   // A saturated origin may prevent the first queued job from starting, even

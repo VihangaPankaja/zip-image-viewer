@@ -754,4 +754,52 @@ describe("HTTP source-host admission", () => {
       await stopped;
     },
   );
+
+  it("keeps a cancelled same-host transfer cancelled when reordering before it drains", async () => {
+    const { deps, releases, pauseJob, queue } = heldQueue(4);
+    const first = createJob("first");
+    const cancelled = createJob("cancelled");
+    const urgent = createJob("urgent");
+    for (const job of [first, cancelled, urgent]) queue.enqueueSessionJob(job, false);
+
+    queue.cancelSessionJob(cancelled.id);
+    queue.reorderSessionJobs([first.id, urgent.id, cancelled.id]);
+    try {
+      expect(cancelled.status).toBe("cancelled");
+      expect(pauseJob).not.toHaveBeenCalled();
+      releases.get(cancelled.id)?.();
+      await vi.waitFor(() =>
+        expect(deps.processSessionJob).toHaveBeenLastCalledWith(urgent, false),
+      );
+      expect(deps.processSessionJob.mock.calls.map(([job]) => job.id)).toEqual([
+        first.id,
+        cancelled.id,
+        urgent.id,
+      ]);
+    } finally {
+      const stopped = queue.stopSessionJobs();
+      releases.forEach((resolve) => resolve());
+      await stopped;
+    }
+  });
+
+  it("lets workers drain when one pause cannot free a slot at the new concurrency limit", async () => {
+    const { releases, pauseJob, queue } = heldQueue(4);
+    const first = createJob("first");
+    const second = createJob("second");
+    const other = { ...createJob("other"), url: "https://another.example.com/other" };
+    const urgent = createJob("urgent");
+    for (const job of [first, second, other, urgent]) queue.enqueueSessionJob(job, false);
+    queue.setMaxActiveSessionJobs(2);
+
+    queue.reorderSessionJobs([urgent.id, first.id, second.id, other.id]);
+    try {
+      expect(pauseJob).not.toHaveBeenCalled();
+      expect(queue.getSchedulerState().activeCount).toBe(3);
+    } finally {
+      const stopped = queue.stopSessionJobs();
+      releases.forEach((resolve) => resolve());
+      await stopped;
+    }
+  });
 });
