@@ -6,32 +6,46 @@ type Props = {
   onSetTorrentLimits: (limits: TorrentLimits) => Promise<void>;
 };
 
+function matchesLimit(value: string, bytesPerSec: number) {
+  return value.trim() !== "" && Number(value) * 1024 === bytesPerSec;
+}
+
 function useTorrentLimitsForm({ torrentLimits, onSetTorrentLimits }: Props) {
   const { downloadBytesPerSec, uploadBytesPerSec } = torrentLimits;
   const [download, setDownload] = useState(String(downloadBytesPerSec / 1024));
   const [upload, setUpload] = useState(String(uploadBytesPerSec / 1024));
-  const [saving, setSaving] = useState(false);
+  const [submission, setSubmission] = useState<{ limits: TorrentLimits; pending: boolean } | null>(
+    null,
+  );
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
   const pending = useRef(false);
   const [baseline, setBaseline] = useState(torrentLimits);
+  const saving = submission?.pending ?? false;
   // Refresh inputs from new server values without remounting the focused controls.
   if (
     baseline.downloadBytesPerSec !== downloadBytesPerSec ||
     baseline.uploadBytesPerSec !== uploadBytesPerSec
   ) {
+    const reflectsSubmission =
+      submission?.limits.downloadBytesPerSec === downloadBytesPerSec &&
+      submission.limits.uploadBytesPerSec === uploadBytesPerSec;
     setBaseline(torrentLimits);
-    setDownload(String(downloadBytesPerSec / 1024));
-    setUpload(String(uploadBytesPerSec / 1024));
+    if (!reflectsSubmission || matchesLimit(download, downloadBytesPerSec)) {
+      setDownload(String(downloadBytesPerSec / 1024));
+    }
+    if (!reflectsSubmission || matchesLimit(upload, uploadBytesPerSec)) {
+      setUpload(String(uploadBytesPerSec / 1024));
+    }
+    if (!reflectsSubmission && !saving) setSubmission(null);
   }
   const editLimit = (setValue: (value: string) => void, value: string) => {
     setValue(value);
-    setSaved(false);
+    if (!saving) setSubmission(null);
     setError("");
   };
   const save = async () => {
     if (pending.current) return;
-    setSaved(false);
+    setSubmission(null);
     const down = Number(download);
     const up = Number(upload);
     if (
@@ -42,27 +56,29 @@ function useTorrentLimitsForm({ torrentLimits, onSetTorrentLimits }: Props) {
       setError("Enter whole KiB/s values from 0 to 1048576.");
       return;
     }
+    const limits = { downloadBytesPerSec: down * 1024, uploadBytesPerSec: up * 1024 };
     pending.current = true;
-    setSaving(true);
+    setSubmission({ limits, pending: true });
     setError("");
     try {
-      await onSetTorrentLimits({
-        downloadBytesPerSec: down * 1024,
-        uploadBytesPerSec: up * 1024,
-      });
-      setSaved(true);
+      await onSetTorrentLimits(limits);
+      setSubmission({ limits, pending: false });
     } catch {
+      setSubmission(null);
       setError("Could not update torrent limits. Try again.");
     } finally {
       pending.current = false;
-      setSaving(false);
     }
   };
   return {
     download,
     upload,
     saving,
-    saved,
+    saved:
+      submission !== null &&
+      !saving &&
+      matchesLimit(download, submission.limits.downloadBytesPerSec) &&
+      matchesLimit(upload, submission.limits.uploadBytesPerSec),
     error,
     save,
     editDownload: (value: string) => editLimit(setDownload, value),
