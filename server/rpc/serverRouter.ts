@@ -127,7 +127,9 @@ export function createServerRpcRouter(deps: ServerRpcDependencies) {
       remove: contract.jobs.remove.handler(({ input }) =>
         applicationResult(() => deps.removeJob(input.id)),
       ),
-      reorder: contract.jobs.reorder.handler(({ input }) => deps.reorderJobs(input.jobIds)),
+      reorder: contract.jobs.reorder.handler(({ input }) =>
+        applicationResult(() => deps.reorderJobs(input.jobIds)),
+      ),
     },
     scheduler: {
       get: contract.scheduler.get.handler(() => deps.getSchedulerSettings()),

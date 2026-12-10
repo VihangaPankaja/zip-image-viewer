@@ -90,7 +90,13 @@ export function useWorkspaceQueue() {
     maxConcurrent: schedulerQuery.data?.maxConcurrent ?? 2,
     pause: (id: string) => control(pauseMutation.mutateAsync({ id })),
     remove: (id: string) => control(removeMutation.mutateAsync({ id })),
-    reorder: (jobIds: string[]) => control(reorderMutation.mutateAsync({ jobIds })),
+    reorder: async (jobIds: string[]) => {
+      try {
+        return await reorderMutation.mutateAsync({ jobIds });
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: workspaceRpc.jobs.list.key() });
+      }
+    },
     resume: (id: string) => control(resumeMutation.mutateAsync({ id })),
     retry: (id: string) => control(retryMutation.mutateAsync({ id })),
     setMaxConcurrent: (maxConcurrent: number) =>

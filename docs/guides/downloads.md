@@ -10,8 +10,12 @@ A batch accepts up to 50 entries. The queue shows progress, speed, retries and
 available actions. Use the arrows or drag a row to change priority. Confirm a
 large download when prompted. Failed downloads offer **Retry**.
 
-Settings controls simultaneous downloads and HTTP threading. Torrent bandwidth
-limits apply across active torrents; HTTP thread settings do not affect peers.
+Settings controls simultaneous downloads and HTTP threading. At most two HTTP
+jobs with the same original source hostname can run at once. If more jobs are
+waiting for that hostname, jobs from other sources can take available slots.
+This limits jobs, not individual HTTP connections or redirect destinations.
+Torrent bandwidth limits apply across active torrents; HTTP thread settings do
+not affect peers.
 
 ## Find downloads on a page
 

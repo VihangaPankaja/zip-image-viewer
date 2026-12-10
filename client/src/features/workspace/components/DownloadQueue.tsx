@@ -3,7 +3,6 @@ import { TorrentReviewAction } from "./TorrentFileDialog";
 import { ArchiveReviewAction } from "./ArchiveFileDialog";
 import { ArchivePasswordAction } from "./ArchivePasswordAction";
 import { ArchiveVolumesAction } from "./ArchiveVolumesAction";
-import { Download } from "lucide-react";
 import { useMemo, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { formatEta, formatSpeed, formatTransferBytes } from "../../../lib/formatterUtils";
@@ -18,7 +17,7 @@ type DownloadManagerProps = {
   onOpenSession: (id: string) => void;
   onPause: (id: string) => void;
   onRemove: (id: string) => void;
-  onReorder: (ids: string[]) => void;
+  onReorder: (ids: string[]) => Promise<unknown>;
   onResume: (id: string) => void;
   onRetry: (id: string) => void;
   onSelectFiles: (id: string, fileIds: string[]) => Promise<void>;
@@ -227,7 +226,8 @@ function DownloadRow({
   ids: string[];
   onDrop: (event: DragEvent<HTMLElement>, id: string) => void;
   onDragStart: (id: string) => void;
-} & DownloadManagerProps) {
+  onReorder: (ids: string[]) => void;
+} & Omit<DownloadManagerProps, "onReorder">) {
   return (
     <li
       className={`download-row status-${job.status}`}
@@ -287,11 +287,20 @@ export function DownloadManager(props: DownloadManagerProps) {
   );
   const ids = jobs.map(({ id }) => id);
   const [draggedId, setDraggedId] = useState("");
+  const [reorderError, setReorderError] = useState("");
+  const reorder = async (order: string[]) => {
+    setReorderError("");
+    try {
+      await props.onReorder(order);
+    } catch (error) {
+      setReorderError(error instanceof Error ? error.message : "Could not move the download.");
+    }
+  };
   const dropOn = (event: DragEvent<HTMLElement>, targetId: string) => {
     event.preventDefault();
     const from = ids.indexOf(draggedId);
     const to = ids.indexOf(targetId);
-    if (from >= 0 && to >= 0) props.onReorder(moveJob(ids, from, to));
+    if (from >= 0 && to >= 0 && from !== to) void reorder(moveJob(ids, from, to));
     setDraggedId("");
   };
   return (
@@ -304,21 +313,17 @@ export function DownloadManager(props: DownloadManagerProps) {
           {jobs.length ? <p>Drag downloads or use the arrows to change their priority.</p> : null}
         </div>
       </header>
+      {reorderError ? (
+        <p className="download-submit-error" role="alert">
+          {reorderError}
+        </p>
+      ) : null}
       <DownloadListStatus
         status={props.listStatus}
         refreshing={props.listRefreshing}
         hasCachedJobs={jobs.length > 0}
         onRefresh={props.onRefresh}
       />
-      {jobs.length === 0 && props.listStatus === "success" ? (
-        <div className="download-empty">
-          <span className="empty-state-icon">
-            <Download size={28} aria-hidden="true" />
-          </span>
-          <strong>No transfers yet</strong>
-          <p>Add direct download links or magnet URLs to start a transfer.</p>
-        </div>
-      ) : null}
       {jobs.length ? (
         <ol className="download-list">
           {jobs.map((job, index) => (
@@ -329,6 +334,7 @@ export function DownloadManager(props: DownloadManagerProps) {
               index={index}
               jobCount={jobs.length}
               ids={ids}
+              onReorder={(order) => void reorder(order)}
               onDrop={dropOn}
               onDragStart={setDraggedId}
             />

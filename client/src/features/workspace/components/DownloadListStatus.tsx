@@ -1,3 +1,5 @@
+import { Download } from "lucide-react";
+
 type DownloadListStatusProps = {
   status: "pending" | "error" | "success";
   refreshing: boolean;
@@ -11,7 +13,17 @@ export function DownloadListStatus({
   hasCachedJobs,
   onRefresh,
 }: DownloadListStatusProps) {
-  if (status === "success") return null;
+  if (status === "success") {
+    return hasCachedJobs ? null : (
+      <div className="download-empty">
+        <span className="empty-state-icon">
+          <Download size={28} aria-hidden="true" />
+        </span>
+        <strong>No transfers yet</strong>
+        <p>Add direct download links or magnet URLs to start a transfer.</p>
+      </div>
+    );
+  }
   if (status === "pending") {
     return (
       <div className="download-empty" role="status">
