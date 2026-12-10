@@ -1,6 +1,12 @@
+import { useRef, type KeyboardEvent } from "react";
 import { Archive, CircleHelp, Download, FolderTree, HardDrive, Plus, Settings } from "lucide-react";
 
 export type WorkspaceView = "downloads" | "explore";
+const workspaceTabs = [
+  { view: "downloads", label: "Downloads", Icon: Download },
+  { view: "explore", label: "Explore", Icon: FolderTree },
+] as const;
+
 type WorkspaceAppBarProps = {
   activeView: WorkspaceView;
   onAddDownloads: () => void;
@@ -18,6 +24,31 @@ export function WorkspaceAppBar({
   onOpenHelp,
   onSelectView,
 }: WorkspaceAppBarProps) {
+  const tabs = useRef<Record<WorkspaceView, HTMLButtonElement | null>>({
+    downloads: null,
+    explore: null,
+  });
+  const navigateTabs = (event: KeyboardEvent<HTMLButtonElement>, current: WorkspaceView) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    let next: WorkspaceView;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        next = current === "downloads" ? "explore" : "downloads";
+        break;
+      case "Home":
+        next = "downloads";
+        break;
+      case "End":
+        next = "explore";
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    tabs.current[next]?.focus();
+    onSelectView(next);
+  };
   return (
     <div className="workspace-appbar">
       <div className="workspace-brand" aria-label="ZIP Image Viewer">
@@ -30,26 +61,26 @@ export function WorkspaceAppBar({
         </div>
       </div>
       <div className="workspace-tabs" role="tablist" aria-label="Workspace">
-        <button
-          className={activeView === "downloads" ? "active" : ""}
-          type="button"
-          role="tab"
-          aria-selected={activeView === "downloads"}
-          onClick={() => onSelectView("downloads")}
-        >
-          <Download size={16} aria-hidden="true" />
-          Downloads
-        </button>
-        <button
-          className={activeView === "explore" ? "active" : ""}
-          type="button"
-          role="tab"
-          aria-selected={activeView === "explore"}
-          onClick={() => onSelectView("explore")}
-        >
-          <FolderTree size={16} aria-hidden="true" />
-          Explore
-        </button>
+        {workspaceTabs.map(({ view, label, Icon }) => (
+          <button
+            key={view}
+            ref={(node) => {
+              tabs.current[view] = node;
+            }}
+            id={`workspace-tab-${view}`}
+            className={activeView === view ? "active" : ""}
+            type="button"
+            role="tab"
+            aria-selected={activeView === view}
+            aria-controls={`workspace-tabpanel-${view}`}
+            tabIndex={activeView === view ? 0 : -1}
+            onClick={() => onSelectView(view)}
+            onKeyDown={(event) => navigateTabs(event, view)}
+          >
+            <Icon size={16} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </div>
       <WorkspaceActions
         onOpenHelp={onOpenHelp}
