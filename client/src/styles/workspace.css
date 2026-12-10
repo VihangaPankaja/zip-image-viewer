@@ -390,10 +390,32 @@
   backdrop-filter: blur(12px);
 }
 
+.download-retry-report {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--workspace-divider);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.download-retry-report p {
+  margin: 0;
+}
+
+.download-retry-report p[role="alert"] {
+  color: var(--accent-danger);
+}
+
 .download-manager-header h2,
 .download-dialog h2 {
   margin: var(--space-1) 0 var(--space-2);
   font-size: 1.5rem;
+}
+
+.download-refresh-error p {
+  margin: 0;
+  color: var(--text-muted);
 }
 
 .download-manager-header p:last-child,
@@ -608,6 +630,17 @@
   gap: var(--space-2);
   padding: var(--space-8) var(--space-6);
   text-align: center;
+}
+
+.download-refresh-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
 }
 
 .download-empty strong {
