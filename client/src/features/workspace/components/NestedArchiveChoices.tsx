@@ -1,5 +1,5 @@
 import { archiveFiles, changeArchiveSelection } from "../archiveChoices";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ArchiveManifest } from "../../../../../shared/contracts";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
 import { groupFiles } from "./TorrentFileList";
@@ -19,7 +19,15 @@ function useNestedChoices(manifest: ArchiveManifest) {
   return { manifest, files, selected, search, setSearch, page, setPage, visible, chosen, change };
 }
 type Choices = ReturnType<typeof useNestedChoices>;
-function NestedTools({ choices, busy }: { choices: Choices; busy: boolean }) {
+function NestedTools({
+  choices,
+  busy,
+  searchRef,
+}: {
+  choices: Choices;
+  busy: boolean;
+  searchRef: RefObject<HTMLInputElement | null>;
+}) {
   const { manifest, chosen, search, setSearch, setPage, change, files } = choices;
   return (
     <div className="torrent-file-tools">
@@ -35,6 +43,7 @@ function NestedTools({ choices, busy }: { choices: Choices; busy: boolean }) {
       <label>
         Search archive files
         <input
+          ref={searchRef}
           type="search"
           value={search}
           maxLength={200}
@@ -111,18 +120,24 @@ export function NestedChoices({
   busy,
   onExtract,
   error,
+  returnToSearch,
 }: {
   manifest: ArchiveManifest;
   busy: boolean;
   onExtract: (fileIds: string[]) => void;
   error?: string;
+  returnToSearch: boolean;
 }) {
   const choices = useNestedChoices(manifest);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (returnToSearch) searchRef.current?.focus();
+  }, [returnToSearch]);
   const { chosen } = choices;
   return (
     <>
       <div className="archive-file-body">
-        <NestedTools choices={choices} busy={busy} />
+        <NestedTools choices={choices} busy={busy} searchRef={searchRef} />
         <NestedList choices={choices} busy={busy} />
       </div>
       <div className="torrent-file-feedback">

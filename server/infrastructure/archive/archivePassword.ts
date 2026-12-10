@@ -36,6 +36,7 @@ export function checkArchiveFailure(
     /^(?:ERROR:\s*)?(?:Wrong password\b|Data Error in encrypted file\. Wrong password\?|Enter password(?: \(will not be echoed\))?:)/im.test(
       output,
     ) ||
+    /^ERROR: CRC Failed in encrypted file\. Wrong password\? : .+$/m.test(output) ||
     headerRejected ||
     (!output.trim() && splitHeaderRejected(listing, archivePath))
   )
