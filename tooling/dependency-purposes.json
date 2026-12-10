@@ -42,7 +42,6 @@
   "fallow": "Dead code, duplication, dependency and architecture checks",
   "fallow-type-aware": "TypeScript semantic analysis companion for Fallow quality checks",
   "jsdom": "Browser DOM environment for component tests",
-  "postcss-html": "Parse embedded roadmap CSS for Stylelint",
   "stylelint": "CSS validity and theme-token checks",
   "stylelint-config-standard": "Shared CSS lint baseline",
   "supertest": "HTTP integration assertions against Express",

@@ -37,9 +37,16 @@
   min-width: 0;
 }
 
-.workspace-explore-content {
+.workspace-explore-content,
+.workspace-downloads-content {
   min-width: 0;
   min-height: 0;
+}
+
+.workspace-downloads-content:not([hidden]) {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
 }
 
 .workspace-explore-content[hidden] {
@@ -390,10 +397,32 @@
   backdrop-filter: blur(12px);
 }
 
+.download-retry-report {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--workspace-divider);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.download-retry-report p {
+  margin: 0;
+}
+
+.download-retry-report p[role="alert"] {
+  color: var(--accent-danger);
+}
+
 .download-manager-header h2,
 .download-dialog h2 {
   margin: var(--space-1) 0 var(--space-2);
   font-size: 1.5rem;
+}
+
+.download-refresh-error p {
+  margin: 0;
+  color: var(--text-muted);
 }
 
 .download-manager-header p:last-child,
@@ -610,6 +639,17 @@
   text-align: center;
 }
 
+.download-refresh-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
 .download-empty strong {
   font-size: 1.25rem;
   font-weight: 650;
@@ -740,7 +780,8 @@
 
 .download-compose label,
 .download-draft label,
-.draft-settings label {
+.draft-settings label,
+.discovery-filter-fields label {
   display: grid;
   gap: 5px;
   color: var(--text-muted);
@@ -774,6 +815,39 @@
   overflow-wrap: anywhere;
 }
 
+.discovery-filters,
+.discovery-filter-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.discovery-filters {
+  padding-block-end: var(--space-3);
+}
+
+.discovery-filter-fields {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+.discovery-filter-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+}
+
+.discovery-patterns summary {
+  align-content: center;
+  min-height: var(--control-height);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.discovery-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .discovery-candidate {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -803,6 +877,10 @@
   font-size: 0.75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.discovery-patterns .discovery-meta {
+  margin-block: var(--space-2);
 }
 
 .discovery-pagination {
