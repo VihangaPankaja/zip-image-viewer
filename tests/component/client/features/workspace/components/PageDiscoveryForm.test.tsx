@@ -36,12 +36,7 @@ const result = {
   ],
 };
 
-it("requires explicit selection and submission, retains failed choices and clears success", async () => {
-  const inspect = vi.mocked(workspaceRpc.discovery.inspect.call).mockResolvedValue(result);
-  const submit = vi
-    .fn()
-    .mockRejectedValueOnce(new Error("Queue unavailable"))
-    .mockResolvedValue(undefined);
+async function inspectPage(submit = vi.fn().mockResolvedValue(undefined)) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const user = userEvent.setup();
   render(
@@ -56,6 +51,16 @@ it("requires explicit selection and submission, retains failed choices and clear
   );
   await user.type(screen.getByRole("textbox", { name: "Page URL" }), "https://example.com/index");
   await user.click(screen.getByRole("button", { name: "Inspect page" }));
+  return { user, submit };
+}
+
+it("requires explicit selection and submission, retains failed choices and clears success", async () => {
+  const inspect = vi.mocked(workspaceRpc.discovery.inspect.call).mockResolvedValue(result);
+  const submit = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("Queue unavailable"))
+    .mockResolvedValue(undefined);
+  const { user } = await inspectPage(submit);
   const file = await screen.findByRole("checkbox", { name: /Photos.zip/ });
   expect(file).not.toBeChecked();
   expect(screen.getByRole("checkbox", { name: /Next/ })).toBeDisabled();
@@ -74,6 +79,77 @@ it("requires explicit selection and submission, retains failed choices and clear
       sourcePreference: "auto",
       downloadOptions: DEFAULT_DOWNLOAD_OPTIONS,
     },
+  ]);
+  inspect.mockRestore();
+});
+
+it("preserves existing selections while adding matching files without submitting", async () => {
+  const sourcePage = result.sourcePage;
+  const inspect = vi.mocked(workspaceRpc.discovery.inspect.call).mockResolvedValue({
+    ...result,
+    items: [
+      ...result.items,
+      ...["Manual.pdf", "Release.pdf"].map((name) => ({
+        url: `https://example.com/${name}`,
+        name,
+        type: "PDF",
+        kind: "file" as const,
+        confidence: "high" as const,
+        sizeBytes: null,
+        sourcePage,
+      })),
+    ],
+  });
+  const { user, submit } = await inspectPage();
+  await user.click(await screen.findByRole("checkbox", { name: "Photos.zip" }));
+  await user.selectOptions(screen.getByLabelText("File type"), "PDF");
+  await user.type(screen.getByRole("searchbox", { name: "Filter by filename" }), "manual{Enter}");
+  expect(inspect).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Select all matching" }));
+  expect(screen.getByRole("checkbox", { name: "Manual.pdf" })).toBeChecked();
+  expect(screen.queryByRole("checkbox", { name: "Release.pdf" })).not.toBeInTheDocument();
+  expect(screen.getByText("1 selected outside these filters.")).toBeVisible();
+  expect(screen.getByText("2 of 50 selected")).toBeVisible();
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Clear selection" }));
+  expect(screen.getByRole("button", { name: "Add selected" })).toBeDisabled();
+  expect(screen.getByRole("checkbox", { name: "Manual.pdf" })).not.toBeChecked();
+  inspect.mockRestore();
+});
+
+it("combines include and exclude patterns without changing what is queued until confirmation", async () => {
+  const sourcePage = result.sourcePage;
+  const inspect = vi.mocked(workspaceRpc.discovery.inspect.call).mockResolvedValue({
+    ...result,
+    items: [
+      ...result.items,
+      ...["Map-01.PDF", "Map-02.PDF", "Map-003.PDF", "Notes.txt"].map((name) => ({
+        url: `https://example.com/${name}`,
+        name,
+        type: name.endsWith(".PDF") ? "PDF" : "TXT",
+        kind: "file" as const,
+        confidence: "high" as const,
+        sizeBytes: null,
+        sourcePage,
+      })),
+    ],
+  });
+  const { user, submit } = await inspectPage();
+  await user.click(await screen.findByRole("checkbox", { name: "Photos.zip" }));
+  await user.click(screen.getByText("Filename patterns", { exact: true }));
+  await user.type(screen.getByRole("searchbox", { name: "Include pattern" }), "map-??.pdf{Enter}");
+  await user.type(screen.getByRole("searchbox", { name: "Exclude pattern" }), "*02*");
+  expect(inspect).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("checkbox", { name: "Map-01.PDF" })).toBeVisible();
+  expect(screen.queryByRole("checkbox", { name: "Map-02.PDF" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: "Map-003.PDF" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Select all matching" }));
+  expect(screen.getByText("1 selected outside these filters.")).toBeVisible();
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Add selected" }));
+  expect(submit).toHaveBeenCalledExactlyOnceWith([
+    expect.objectContaining({ url: result.items[0].url }),
+    expect.objectContaining({ url: "https://example.com/Map-01.PDF" }),
   ]);
   inspect.mockRestore();
 });

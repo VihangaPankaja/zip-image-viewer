@@ -102,14 +102,16 @@ test("keyboard adds a torrent, reviews files, starts selection, seeks and closes
   await page.keyboard.press("End");
   await expect(seek).toHaveValue("8");
   await expect
-    .poll(() =>
-      page.locator("video").evaluate((video: HTMLVideoElement) => ({
-        seeking: video.seeking,
-        // WebKit can report a timestamp just past the clip's playable end.
-        position: Math.min(video.currentTime, video.duration),
-      })),
+    .poll(
+      () =>
+        page.locator("video").evaluate((video: HTMLVideoElement) => {
+          if (video.seeking) return Number.POSITIVE_INFINITY;
+          return Math.abs(video.currentTime - 8);
+        }),
+      { message: "Native seek must finish within 2 ms of the exact slider target" },
     )
-    .toEqual({ seeking: false, position: 8 });
+    // WebKit's media clock can drift by about 1 ms at the clip boundary.
+    .toBeLessThanOrEqual(0.002);
   await keyboardActivate(page, page.getByRole("button", { name: "Open explorer", exact: true }));
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
