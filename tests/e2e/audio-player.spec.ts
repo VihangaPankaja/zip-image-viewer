@@ -120,10 +120,18 @@ test("starting video clears the paused audio dock and preserves it on return to 
   await video.evaluate((element: HTMLVideoElement) => {
     element.muted = true;
   });
-  await tapVisibleTarget(page.getByRole("button", { name: "Play video", exact: true }));
-  await expect(audio).toHaveJSProperty("paused", true);
   const dock = page.getByRole("complementary", { name: "Persistent audio player" });
+  await expect(dock).toBeVisible();
+  const workspace = page.locator(".app-shell");
+  expect(await workspace.evaluate((element) => element.clientHeight)).toBeGreaterThanOrEqual(220);
+  const playVideo = page.getByRole("button", { name: "Play video", exact: true });
+  await playVideo.scrollIntoViewIfNeeded();
+  const beforePlay = await workspace.evaluate((element) => element.scrollTop);
+  expect(beforePlay).toBeGreaterThan(0);
+  await tapVisibleTarget(playVideo);
+  await expect(audio).toHaveJSProperty("paused", true);
   await expect(dock).toBeHidden();
+  await expect.poll(() => workspace.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.locator(".media-frame").scrollIntoViewIfNeeded();
   await expect(page.locator(".media-frame")).toBeInViewport({ ratio: 0.99 });
   await page.getByRole("tab", { name: "Downloads", exact: true }).click();

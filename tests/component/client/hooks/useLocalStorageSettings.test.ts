@@ -147,3 +147,27 @@ it("restores dark surfaces independently of mode and rejects invalid saved surfa
   expect(restored.result.current.theme).toBe("light");
   expect(restored.result.current.darkSurface).toBe("amoled");
 });
+
+it("restores a link sort without persisting it as the browser default", () => {
+  const linked = new URLSearchParams({ workspace: JSON.stringify({ sort: "name-desc" }) });
+  window.history.replaceState(null, "", `/#${linked}`);
+  localStorage.setItem("zip-explorer-sort", "date-asc");
+  const { result } = renderHook(() => {
+    const state = useWorkspacePageState();
+    useWorkspaceHistory(state, {
+      openSession: vi.fn().mockResolvedValue(undefined),
+      abortNavigation: vi.fn(),
+      setError: vi.fn(),
+      isOpening: false,
+    });
+    return state;
+  });
+  expect(result.current.sortMode).toBe("name-desc");
+  expect(localStorage.getItem("zip-explorer-sort")).toBe("date-asc");
+
+  act(() => {
+    window.history.replaceState(null, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  expect(result.current.sortMode).toBe("date-asc");
+});
