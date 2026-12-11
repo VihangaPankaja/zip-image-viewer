@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { FileImage } from "lucide-react";
 import { ImagePreviewContent } from "./ImagePreviewContent";
 import { TextPreviewContent } from "./TextPreviewContent";
@@ -154,9 +154,6 @@ function SelectedPreview({
       />
     );
   }
-  if (selectedKind === "pdf") {
-    return <PdfPreviewContent key={props.selectedFileUrl} url={props.selectedFileUrl} />;
-  }
   if (selectedKind === "video") {
     return <VideoPreviewContent {...props} selectedNode={selectedFile} />;
   }
@@ -172,8 +169,41 @@ function SelectedPreview({
   return selectedKind === "binary" ? <BinaryPreviewContent /> : null;
 }
 
+const compactPdfQuery = "(width <= 760px), (width <= 960px) and (height <= 500px)";
+function subscribeToPdfLayout(onChange: () => void) {
+  const query = window.matchMedia(compactPdfQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function PdfFilePreview({ props, file }: { props: PreviewContentProps; file: PreviewFileNode }) {
+  const compact = useSyncExternalStore(
+    subscribeToPdfLayout,
+    () => window.matchMedia(compactPdfQuery).matches,
+    () => false,
+  );
+  return (
+    <section className={compact ? "preview-panel pdf-document-panel-compact" : "preview-panel"}>
+      <PreviewHeader {...props} selectedFile={compact ? null : file} />
+      <PdfPreviewContent
+        key={props.selectedFileUrl}
+        url={props.selectedFileUrl}
+        compact={compact}
+      />
+      {compact ? (
+        <details className="pdf-file-actions">
+          <summary>File actions</summary>
+          <PreviewActions {...props} />
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
 export function PreviewContent(props: PreviewContentProps) {
   const selectedFile = isPreviewFileNode(props.selectedNode) ? props.selectedNode : null;
+  if (selectedFile && props.selectedKind === "pdf")
+    return <PdfFilePreview props={props} file={selectedFile} />;
 
   return (
     <section className="preview-panel">
