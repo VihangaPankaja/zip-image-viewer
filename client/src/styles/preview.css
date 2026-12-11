@@ -101,6 +101,34 @@
   min-height: 0;
 }
 
+.preview-panel.pdf-document-panel-compact {
+  grid-template-rows: auto auto auto;
+  gap: var(--space-2);
+}
+
+.pdf-document-panel-compact > .panel-header {
+  padding-block-end: var(--space-2);
+}
+
+:where(.pdf-mobile-navigation) .pdf-page-controls {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.pdf-file-actions summary {
+  display: list-item;
+  padding-block: var(--space-3);
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+@media (orientation: landscape) and (width <= 960px) and (height <= 500px) {
+  /* The fixed Files tab already opens the same drawer on a short phone. */
+  .unified-workspace-preview:has(.pdf-document-panel-compact) > .mobile-back-action {
+    display: none;
+  }
+}
+
 .pdf-password label {
   display: grid;
   gap: var(--space-1);
