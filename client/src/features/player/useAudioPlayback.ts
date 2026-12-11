@@ -10,10 +10,30 @@ export type AudioWorkspace = {
   onSelect: (path: string) => void;
 };
 
+type AudioQueues = {
+  ordered: AudioTrack[];
+  shuffled: AudioTrack[] | null;
+};
+
+function newAudioQueues(tracks: AudioTrack[], selectedPath: string, shuffle: boolean): AudioQueues {
+  return {
+    ordered: tracks,
+    shuffled: shuffle ? shuffleAudioQueue(tracks, selectedPath) : null,
+  };
+}
+
+function addTrack(queues: AudioQueues, track: AudioTrack): AudioQueues {
+  if (queues.ordered.some(({ path }) => path === track.path)) return queues;
+  return {
+    ordered: [...queues.ordered, track],
+    shuffled: queues.shuffled ? [...queues.shuffled, track] : null,
+  };
+}
+
 function useAudioSelection(
   workspace: AudioWorkspace,
   element: ReturnType<typeof useAudioElement>,
-  setQueue: React.Dispatch<React.SetStateAction<AudioTrack[]>>,
+  setQueues: React.Dispatch<React.SetStateAction<AudioQueues>>,
   shuffle: boolean,
 ) {
   const ownedSession = useRef("");
@@ -24,7 +44,7 @@ function useAudioSelection(
     const changedSession = ownedSession.current !== sessionId;
     if (changedSession) {
       ownedSession.current = sessionId;
-      setQueue([]);
+      setQueues(newAudioQueues([], "", shuffle));
       load(null, false);
     }
     if (!sessionId) return;
@@ -34,17 +54,12 @@ function useAudioSelection(
     const tracks = buildAudioQueue(sessionId, files);
     const selected = tracks.find(({ path }) => path === selectedPath);
     if (!selected || (!changedSession && selected.url === track?.url)) return;
-    setQueue((current) =>
-      changedSession || !current.length
-        ? shuffle
-          ? shuffleAudioQueue(tracks, selected.path)
-          : tracks
-        : current.some(({ path }) => path === selected.path)
-          ? current
-          : [...current, selected],
+    const fresh = newAudioQueues(tracks, selected.path, shuffle);
+    setQueues((current) =>
+      changedSession || !current.ordered.length ? fresh : addTrack(current, selected),
     );
     load(selected, !changedSession && audioRef.current?.paused === false);
-  }, [sessionId, files, selectedPath, load, shuffle, track?.url, audioRef, setQueue]);
+  }, [sessionId, files, selectedPath, load, shuffle, track?.url, audioRef, setQueues]);
   useEffect(() => {
     const audio = audioRef.current;
     return () => {
@@ -56,7 +71,7 @@ function useAudioSelection(
   return () => {
     const tracks = buildAudioQueue(sessionId, files);
     const first = tracks.find((item) => item.path === selectedPath) ?? tracks.at(0);
-    setQueue(shuffle ? shuffleAudioQueue(tracks, first?.path ?? "") : tracks);
+    setQueues(newAudioQueues(tracks, first?.path ?? "", shuffle));
     if (first) {
       load(first, false);
       workspace.onSelect(first.path);
@@ -64,12 +79,46 @@ function useAudioSelection(
   };
 }
 
+function usePlaybackQueue(workspace: AudioWorkspace, element: ReturnType<typeof useAudioElement>) {
+  const [queues, setQueues] = useState<AudioQueues>({ ordered: [], shuffled: null });
+  const { ordered, shuffled } = queues;
+  const queue = shuffled ?? ordered;
+  const shuffle = shuffled !== null;
+  const restoreQueue = useAudioSelection(workspace, element, setQueues, shuffle);
+
+  return {
+    queue,
+    shuffle,
+    restoreQueue,
+    removeTrack: (path: string) => {
+      const without = (items: AudioTrack[]) => items.filter((track) => track.path !== path);
+      setQueues((previous) => ({
+        ordered: without(previous.ordered),
+        shuffled: previous.shuffled ? without(previous.shuffled) : null,
+      }));
+    },
+    toggleShuffle: () => {
+      const next = shuffle ? null : shuffleAudioQueue(ordered, element.track?.path ?? "");
+      setQueues({ ordered, shuffled: next });
+    },
+    reorder: (path: string, direction: number) => {
+      const next = [...queue];
+      const position = next.findIndex((item) => item.path === path);
+      const target = position + direction;
+      if (position < 0 || target < 0 || target >= next.length) return;
+      [next[position], next[target]] = [next[target], next[position]];
+      setQueues(shuffle ? { ordered, shuffled: next } : { ordered: next, shuffled: null });
+    },
+  };
+}
+
 export function useAudioPlayback(workspace: AudioWorkspace) {
   const element = useAudioElement();
-  const [queue, setQueue] = useState<AudioTrack[]>([]);
+  const { queue, shuffle, restoreQueue, removeTrack, toggleShuffle, reorder } = usePlaybackQueue(
+    workspace,
+    element,
+  );
   const [repeat, setRepeat] = useState("off");
-  const [shuffle, setShuffle] = useState(false);
-  const restoreQueue = useAudioSelection(workspace, element, setQueue, shuffle);
   const choose = (next: AudioTrack, keepPlaying?: boolean) => {
     element.load(next, keepPlaying ?? element.audioRef.current?.paused === false);
     if (workspace.selectedPath === element.track?.path) workspace.onSelect(next.path);
@@ -99,27 +148,7 @@ export function useAudioPlayback(workspace: AudioWorkspace) {
       element.load(replacement ?? null, element.audioRef.current?.paused === false);
       if (replacement) workspace.onSelect(replacement.path);
     }
-    setQueue(next);
-  };
-  const toggleShuffle = () => {
-    setShuffle(!shuffle);
-    if (!shuffle) setQueue(shuffleAudioQueue(queue, element.track?.path || ""));
-    else {
-      const order = new Map(workspace.files.map((file, position) => [file.path, position]));
-      setQueue(
-        [...queue].sort(
-          (left, right) => (order.get(left.path) ?? 0) - (order.get(right.path) ?? 0),
-        ),
-      );
-    }
-  };
-  const reorder = (path: string, direction: number) => {
-    const next = [...queue];
-    const position = next.findIndex((item) => item.path === path);
-    const target = position + direction;
-    if (position < 0 || target < 0 || target >= next.length) return;
-    [next[position], next[target]] = [next[target], next[position]];
-    setQueue(next);
+    removeTrack(path);
   };
   return {
     ...element,

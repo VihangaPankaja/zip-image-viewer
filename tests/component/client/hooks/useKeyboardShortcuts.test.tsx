@@ -27,6 +27,21 @@ describe("useKeyboardShortcuts", () => {
     return { setSelectedPath, video };
   }
 
+  it("reserves modified F for the browser and opens an image with unmodified F", () => {
+    const setSlideshowOpen = vi.fn();
+    renderShortcuts({ selectedKind: "image", setSlideshowOpen });
+    for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) {
+      const event = new KeyboardEvent("keydown", { key: "f", cancelable: true, [modifier]: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(setSlideshowOpen).not.toHaveBeenCalled();
+    const unmodified = new KeyboardEvent("keydown", { key: "f", cancelable: true });
+    window.dispatchEvent(unmodified);
+    expect(unmodified.defaultPrevented).toBe(true);
+    expect(setSlideshowOpen).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("leaves keyboard events from native video controls alone", () => {
     const video = document.createElement("video");
     video.tabIndex = 0;
@@ -147,6 +162,49 @@ describe("useKeyboardShortcuts", () => {
       configurable: true,
       value: null,
     });
+  });
+
+  it("seeks when fullscreen entry leaves focus on the video fullscreen button", () => {
+    const shell = document.createElement("div");
+    const toggle = document.createElement("button");
+    const input = document.createElement("input");
+    toggle.dataset.videoFullscreenToggle = "";
+    shell.append(toggle, input);
+    document.body.append(shell);
+    const { video } = renderShortcuts({ videoShellRef: { current: shell } });
+    const descriptor = Object.getOwnPropertyDescriptor(document, "fullscreenElement");
+    let fullscreen: HTMLElement | null = shell;
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      get: () => fullscreen,
+    });
+    const press = (target: HTMLElement, key: string, ctrlKey = false) => {
+      target.focus();
+      const event = new KeyboardEvent("keydown", {
+        key,
+        ctrlKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    try {
+      video.currentTime = 12;
+      expect(press(toggle, "l")).toBe(true);
+      expect(video.currentTime).toBe(17);
+      expect(press(toggle, "j")).toBe(true);
+      expect(video.currentTime).toBe(12);
+      expect(press(toggle, "l", true)).toBe(false);
+      expect(press(input, "l")).toBe(false);
+      fullscreen = null;
+      expect(press(toggle, "l")).toBe(false);
+      expect(video.currentTime).toBe(12);
+    } finally {
+      if (descriptor) Object.defineProperty(document, "fullscreenElement", descriptor);
+      else Reflect.deleteProperty(document, "fullscreenElement");
+      shell.remove();
+    }
   });
 
   it("ignores the fullscreen shortcut when the API is unavailable", () => {

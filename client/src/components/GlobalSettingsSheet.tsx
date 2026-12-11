@@ -264,17 +264,23 @@ function KeyboardConfiguration(props: KeyboardConfigurationProps) {
       <label className="input-shell">
         <span className="input-label">Speed step</span>
         <input
+          key={keyboardSettings.rateStep}
           type="number"
           min="0.05"
           max="1"
           step="0.05"
-          value={keyboardSettings.rateStep}
-          onChange={(event) =>
-            setKeyboardSettings((current) => ({
-              ...current,
-              rateStep: props.clampNumber(event.target.value, 0.05, 1, 0.25),
-            }))
-          }
+          defaultValue={keyboardSettings.rateStep}
+          onBlur={(event) => {
+            // Leave partial input (such as "0.") alone until editing ends.
+            const input = event.currentTarget;
+            const value = input.valueAsNumber;
+            const rateStep = Number.isFinite(value)
+              ? Math.max(Number(input.min), Math.min(Number(input.max), value))
+              : keyboardSettings.rateStep;
+            input.value = String(rateStep);
+            if (rateStep !== keyboardSettings.rateStep)
+              setKeyboardSettings((current) => ({ ...current, rateStep }));
+          }}
         />
       </label>
     </fieldset>

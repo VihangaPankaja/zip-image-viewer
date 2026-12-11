@@ -15,6 +15,7 @@ import { useModalDialog } from "../../../hooks/useModalDialog";
 import { PageDiscoveryForm } from "./PageDiscoveryForm";
 import { MAX_BATCH_URLS } from "../workspaceUrls";
 import { DownloadDialogFooter } from "./DownloadDialogFooter";
+import { DownloadUrlListImport } from "./DownloadUrlListControls";
 
 type DownloadDialogProps = {
   defaultOptions: DownloadOptions;
@@ -240,27 +241,39 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
     (draft) => !validDraft(draft) || !validRetries(draft),
   ).length;
   const duplicateCount = submissionDrafts.filter(({ url }) => (urlCounts.get(url) ?? 0) > 1).length;
-  const addDrafts = () => {
-    if (overflow) return;
+  const allocate = (next: DownloadDraft[]) => {
     const startId = nextDraftId.current;
-    const added = pendingDrafts.map((draft, index) => ({
+    nextDraftId.current += next.length;
+    return next.map((draft, index) => ({
       ...draft,
       id: `download-${String(startId + index)}`,
     }));
-    nextDraftId.current += added.length;
+  };
+  const addDrafts = () => {
+    if (overflow) return;
+    const added = allocate(pendingDrafts);
     setDrafts((current) => [...current, ...added]);
     setSource("");
+  };
+  const reviewImportedUrls = (urls: string[]) => {
+    const fresh = urls.filter((url) => !urlCounts.has(url));
+    if (!fresh.length) return { error: "These URLs are already in the batch." };
+    const { overflow: importOverflow, pendingDrafts: imported } = parseDrafts(
+      fresh.join("\n"),
+      defaultOptions,
+      MAX_BATCH_URLS - submissionDrafts.length,
+    );
+    if (importOverflow) {
+      return { error: `Import would exceed ${MAX_BATCH_URLS} URLs. Remove some drafts first.` };
+    }
+    setDrafts([...drafts, ...allocate([...pendingDrafts, ...imported])]);
+    setSource("");
+    return { skippedDuplicates: urls.length - fresh.length };
   };
   const submit = async () => {
     let submittedDrafts = submissionDrafts;
     if (pendingDrafts.length) {
-      const startId = nextDraftId.current;
-      const added = pendingDrafts.map((draft, index) => ({
-        ...draft,
-        id: `download-${String(startId + index)}`,
-      }));
-      nextDraftId.current += added.length;
-      submittedDrafts = [...drafts, ...added];
+      submittedDrafts = [...drafts, ...allocate(pendingDrafts)];
       setDrafts(submittedDrafts);
       setSource("");
     }
@@ -315,6 +328,10 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
           </header>
           <div className="download-dialog-body">
             <DownloadCompose source={source} setSource={setSource} addDrafts={addDrafts} />
+            <DownloadUrlListImport
+              disabled={isSubmitting || overflow}
+              onReview={reviewImportedUrls}
+            />
             <DraftList drafts={drafts} urlCounts={urlCounts} setDrafts={setDrafts} />
           </div>
           {overflow ? (

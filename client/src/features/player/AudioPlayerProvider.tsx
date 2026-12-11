@@ -4,6 +4,26 @@ import { AudioPlayerControls } from "./AudioPlayerControls";
 import { useAudioMediaSession } from "./useAudioMediaSession";
 import { AudioContext } from "./audioContext";
 
+function useAudioViewport() {
+  const [viewport, setViewport] = useState({ mobile: false, shortLandscape: false });
+  useEffect(() => {
+    const mobile = window.matchMedia("(width <= 760px), (width <= 960px) and (height <= 500px)");
+    const shortLandscape = window.matchMedia(
+      "(width <= 960px) and (height <= 500px) and (orientation: landscape)",
+    );
+    const sync = () =>
+      setViewport({ mobile: mobile.matches, shortLandscape: shortLandscape.matches });
+    sync();
+    mobile.addEventListener("change", sync);
+    shortLandscape.addEventListener("change", sync);
+    return () => {
+      mobile.removeEventListener("change", sync);
+      shortLandscape.removeEventListener("change", sync);
+    };
+  }, []);
+  return viewport;
+}
+
 export function AudioPlayerProvider({
   children,
   visible,
@@ -20,15 +40,8 @@ export function AudioPlayerProvider({
 }) {
   const player = useAudioPlayback(workspace);
   const [ownsMediaSession, setOwnsMediaSession] = useState(false);
-  const [mobile, setMobile] = useState(false);
+  const { mobile, shortLandscape } = useAudioViewport();
   useAudioMediaSession(player, ownsMediaSession);
-  useEffect(() => {
-    const query = window.matchMedia("(width <= 760px), (width <= 960px) and (height <= 500px)");
-    const sync = () => setMobile(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
   useEffect(() => {
     const pauseForVideo = (event: Event) => {
       if (event.target instanceof HTMLVideoElement) {
@@ -42,11 +55,16 @@ export function AudioPlayerProvider({
   const compact = !visible || (mobile && filesVisible);
   const suppressDock = videoVisible && !(mobile && filesVisible) && player.media.paused;
   const docked = Boolean(player.track && (compact || player.native) && !suppressDock);
+  // Keep the same scroll container when starting a video hides the paused dock.
+  const videoHandoff = shortLandscape && videoVisible && !filesVisible && Boolean(player.track);
   return (
     <AudioContext value={player}>
-      <div className={docked ? "audio-workspace-layout" : undefined}>
+      <div className={docked || videoHandoff ? "audio-workspace-layout" : undefined}>
         {children}
-        <div className="audio-dock" hidden={suppressDock}>
+        <div
+          className={videoHandoff ? "audio-dock audio-handoff-dock" : "audio-dock"}
+          hidden={suppressDock}
+        >
           <AudioElement player={player} onClaim={() => setOwnsMediaSession(true)} />
           {player.track && compact && !suppressDock ? (
             <aside className="audio-persistent" aria-label="Persistent audio player">
@@ -61,7 +79,7 @@ export function AudioPlayerProvider({
               >
                 {player.track.name}
               </button>
-              <AudioPlayerControls compact />
+              <AudioPlayerControls compact brief={videoHandoff} />
             </aside>
           ) : null}
         </div>

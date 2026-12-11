@@ -1,4 +1,12 @@
+import { DownloadUrlListExport } from "./DownloadUrlListControls";
 import { useEffect, useRef, useState } from "react";
+import {
+  DiscoveryCrawlGroups,
+  DiscoveryCrawlOption,
+  DiscoveryCrawlSummary,
+  groupDiscoveryCandidates,
+  isCrawlResult,
+} from "./DiscoveryCrawlControls";
 import type { PageDiscovery } from "../../../../../shared/contracts";
 import type { DownloadOptions } from "../../../types/download";
 import { matchesDiscoveryPattern } from "../discoveryPatterns";
@@ -189,11 +197,18 @@ function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolea
   const visible = Object.values(discovery.filters).some((value) => value.trim())
     ? matches
     : data.items;
+  const crawl = isCrawlResult(data);
+  const ordered = crawl ? [...groupDiscoveryCandidates(visible).values()].flat() : visible;
   const start = discovery.page * PAGE_SIZE;
+  const pageItems = ordered.slice(start, start + PAGE_SIZE);
+  const row = (item: Candidate) => (
+    <CandidateRow key={item.url} item={item} discovery={discovery} busy={busy} />
+  );
   return (
     <section className="discovery-results" aria-label="Discovered links">
       <p className="discovery-meta">
-        Source page <span className="discovery-url">{data.sourcePage}</span>
+        {crawl ? "Starting page" : "Source page"}{" "}
+        <span className="discovery-url">{data.sourcePage}</span>
       </p>
       <p role="status">
         {data.items.length} links found.{" "}
@@ -201,15 +216,14 @@ function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolea
           ? "Select up to 50 file candidates. Files are not fetched until you add them."
           : "No public download links found. Try a different page or use direct links."}
       </p>
-      {data.truncated ? (
+      {crawl ? <DiscoveryCrawlSummary data={data} /> : null}
+      {!crawl && data.truncated ? (
         <p>Showing the first 500 links. Inspect a more specific page to find others.</p>
       ) : null}
       {types.length > 0 ? (
         <CandidateFilters discovery={discovery} types={types} matches={matches} busy={busy} />
       ) : null}
-      {visible.slice(start, start + PAGE_SIZE).map((item) => (
-        <CandidateRow key={item.url} item={item} discovery={discovery} busy={busy} />
-      ))}
+      {crawl ? <DiscoveryCrawlGroups items={pageItems} renderItem={row} /> : pageItems.map(row)}
       <CandidatePagination discovery={discovery} total={visible.length} busy={busy} />
     </section>
   );
@@ -266,8 +280,15 @@ function PageSearch({ discovery, busy }: { discovery: Discovery; busy: boolean }
           onChange={(event) => discovery.setUrl(event.currentTarget.value)}
         />
       </label>
+      <DiscoveryCrawlOption
+        depth={discovery.crawlDepth}
+        setDepth={discovery.setCrawlDepth}
+        busy={busy}
+      />
       <p className="discovery-meta">
-        Inspects one public HTML page. File types are hints; sizes stay unknown until download.
+        {discovery.crawlDepth
+          ? "Only inspects public HTML pages on this site. Files are not downloaded during inspection."
+          : "Inspects one public HTML page. File types are hints; sizes stay unknown until download."}
       </p>
       {discovery.inspection.isPending ? (
         <button type="button" className="ghost-button" onClick={discovery.cancel}>
@@ -275,21 +296,22 @@ function PageSearch({ discovery, busy }: { discovery: Discovery; busy: boolean }
         </button>
       ) : (
         <button className="ghost-button" type="submit" disabled={busy || !discovery.url.trim()}>
-          Inspect page
+          {discovery.crawlDepth ? "Inspect linked pages" : "Inspect page"}
         </button>
       )}
-      {discovery.inspection.isPending ? <p role="status">Inspecting page…</p> : null}
+      {discovery.inspection.isPending ? (
+        <p role="status">
+          {discovery.crawlDepth ? "Inspecting linked pages…" : "Inspecting page…"}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 export function PageDiscoveryForm({ defaultOptions, onSubmit, onBack, onClose }: Props) {
   const discovery = usePageDiscovery();
-  const { busy, adding, error, setError, addSelected } = useSelectedSubmission(
-    defaultOptions,
-    onSubmit,
-    discovery,
-  );
+  const submission = useSelectedSubmission(defaultOptions, onSubmit, discovery);
+  const { busy, adding, error, setError, addSelected } = submission;
   return (
     <form
       className="download-dialog-sheet"
@@ -318,7 +340,11 @@ export function PageDiscoveryForm({ defaultOptions, onSubmit, onBack, onClose }:
         </p>
       ) : null}
       <footer>
-        <span>{discovery.selected.size} of 50 selected</span>
+        <DownloadUrlListExport
+          selected={discovery.selected}
+          disabled={busy}
+          limit={DISCOVERY_SELECTION_LIMIT}
+        />
         <button
           className="primary-button"
           type="button"
