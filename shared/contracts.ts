@@ -564,7 +564,7 @@ export const pageDiscoverySchema = z.object({
 });
 export type PageDiscovery = z.infer<typeof pageDiscoverySchema>;
 
-const pageCrawlSchema = pageDiscoverySchema.extend({
+export const pageCrawlSchema = pageDiscoverySchema.extend({
   pagesInspected: z.number().int().min(1).max(6),
   stopReason: z.enum(["complete", "budget", "rate-limited"]),
 });

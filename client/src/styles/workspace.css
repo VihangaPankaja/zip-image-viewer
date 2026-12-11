@@ -879,6 +879,10 @@
   overflow-wrap: anywhere;
 }
 
+.discovery-source-group {
+  padding-block-start: var(--space-4);
+}
+
 .discovery-patterns .discovery-meta {
   margin-block: var(--space-2);
 }
