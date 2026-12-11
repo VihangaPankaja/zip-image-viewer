@@ -39,7 +39,7 @@ export function DownloadUrlListImport({
     setList(null);
   };
   return (
-    <div className="download-url-list">
+    <div className="download-url-list download-url-list-import">
       <div className="download-url-list-actions">
         <input
           ref={inputRef}
@@ -109,7 +109,8 @@ export function DownloadUrlListExport({
         Export URL list
       </button>
       <p id={warningId} className="discovery-meta">
-        Signed URLs can contain private access tokens. Keep this full URL list private.
+        This file contains complete, unredacted URLs. Signed links can contain private access
+        tokens. Keep the file private.
       </p>
     </div>
   );

@@ -823,14 +823,15 @@
 }
 
 .download-url-list-export {
-  display: grid;
-  grid-template-columns: max-content max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  min-inline-size: 0;
   gap: var(--space-2) var(--space-3);
 }
 
 .download-url-list-export :where(.discovery-meta) {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 .download-drafts {
@@ -904,6 +905,10 @@
   font-size: 0.75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.discovery-source-group {
+  padding-block-start: var(--space-4);
 }
 
 .discovery-patterns .discovery-meta {

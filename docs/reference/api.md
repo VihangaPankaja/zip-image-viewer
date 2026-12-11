@@ -47,7 +47,8 @@ redirects), checks that origin's robots policy, and stops at rate limiting.
 It never intentionally requests recognized file links or queues downloads.
 It reports deduplicated file candidates with the first source page where each
 was found, the number of pages inspected, whether results are incomplete and a
-stop reason. This API is not yet exposed in the download dialog.
+stop reason. In **Add downloads → From a page**, set **Follow same-site links**
+to opt in. Results are grouped by source, and only **Add selected** queues files.
 
 One crawl runs at a time and does not share its slot with ordinary inspections.
 It is capped at six successfully inspected HTML pages, ten requests including
