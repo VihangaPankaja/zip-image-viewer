@@ -24,6 +24,4 @@ Start with the [project README](../README.md) to run the app.
 - [Configuration and limits](reference/configuration.md)
 - [API](reference/api.md)
 
-The [roadmap](app-roadmap.html) tracks completed work and proposals. Open the HTML
-file in a browser to filter tasks and save or export progress. Proposed tasks
-describe planned work, not available app features.
+Track planned work and report bugs in [GitHub Issues](https://github.com/VihangaPankaja/zip-image-viewer/issues).

@@ -31,16 +31,16 @@ beforeEach(() => {
   api.get.mockResolvedValue(manifest);
   api.select.mockResolvedValue({});
 });
-function setup() {
+function setup(archive = manifest, status = "awaiting_selection") {
   const job = jobSchema.parse({
     id: "00000000-0000-4000-8000-000000000001",
     url: "https://example.com/album.zip",
-    status: "awaiting_selection",
+    status,
     phase: "selecting",
     percent: null,
     createdAt: 1,
     updatedAt: 1,
-    archive: manifest,
+    archive,
   });
   render(
     <QueryClientProvider
@@ -110,4 +110,35 @@ it("selects a folder's matching descendants across nested groups", async () => {
   expect(screen.getByRole("checkbox", { name: "other/three.txt" })).not.toBeChecked();
   await user.click(screen.getByRole("button", { name: "Extract selected files" }));
   await waitFor(() => expect(api.select.mock.calls[0][0]).toMatchObject({ fileIds: ["0", "1"] }));
+});
+
+it("shows a bounded searchable read-only manifest after extraction completes", async () => {
+  const entries = manifest.entries.slice(0, 105).map((entry) => ({ ...entry, extracted: true }));
+  const completed = {
+    ...manifest,
+    entries,
+    fileCount: entries.length,
+    extractedCount: entries.length,
+  };
+  api.get.mockResolvedValue(completed);
+  const { user } = setup(completed, "ready");
+  const opener = screen.getByRole("button", { name: "View ZIP contents" });
+  await user.click(opener);
+  await screen.findByRole("dialog", { name: "View ZIP contents" });
+  expect(await screen.findByText("album/file-0.txt")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(100);
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Extract selected files" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Next files" }));
+  expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  const search = screen.getByRole("searchbox", { name: "Search ZIP files" });
+  await user.type(search, " FILE-104 ");
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByText("album/file-104.txt")).toBeVisible();
+  await user.clear(search);
+  await user.type(search, "does not exist");
+  expect(screen.getByText("No files match your search.")).toBeVisible();
+  expect(api.select).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: /^Close$/ }));
+  await waitFor(() => expect(opener).toHaveFocus());
 });

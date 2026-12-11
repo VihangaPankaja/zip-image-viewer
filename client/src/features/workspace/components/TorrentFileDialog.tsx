@@ -127,7 +127,7 @@ export type Selection = ReturnType<typeof useTorrentSelection>;
 export function TorrentFileDialog(props: Props) {
   const { job, onClose } = props;
   const selection = useTorrentSelection(props);
-  const { dialogRef, selecting, submitting, error, chosen, total, submit } = selection;
+  const { dialogRef, selecting, submitting, error, chosen, total } = selection;
   return (
     <dialog
       ref={dialogRef}
@@ -141,13 +141,7 @@ export function TorrentFileDialog(props: Props) {
         else if (!submitting) onClose();
       }}
     >
-      <form
-        className="download-dialog-sheet torrent-file-sheet"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
+      <div className="download-dialog-sheet torrent-file-sheet">
         <header>
           <div>
             <p className="panel-label">Torrent contents</p>
@@ -178,7 +172,7 @@ export function TorrentFileDialog(props: Props) {
           ) : null}
         </div>
         <TorrentFileFooter job={job} selection={selection} />
-      </form>
+      </div>
     </dialog>
   );
 }
@@ -258,9 +252,10 @@ function TorrentFileFooter({ job, selection }: { job: Job; selection: Selection 
         <footer>
           <button
             key="start-selected"
-            type="submit"
+            type="button"
             className="primary-button"
             disabled={!chosen.length || submitting}
+            onClick={() => void selection.submit()}
           >
             {submitting ? "Starting…" : "Start selected download"}
           </button>

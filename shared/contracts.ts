@@ -83,6 +83,8 @@ const magnetUrlSchema = z
   }, "A valid BitTorrent magnet link is required.");
 
 const downloadSourceSchema = z.union([publicHttpUrlSchema, magnetUrlSchema]);
+export const LOCAL_IMPORT_LIMIT_GIB = 10;
+export const MAX_LOCAL_IMPORT_BYTES = LOCAL_IMPORT_LIMIT_GIB * 1024 ** 3;
 export const localImportInputSchema = z.object({
   id: z.uuid(),
   name: z
@@ -94,11 +96,7 @@ export const localImportInputSchema = z.object({
       (name) => !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name),
       "Use a portable filename.",
     ),
-  size: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(10 * 1024 ** 3),
+  size: z.number().int().nonnegative().max(MAX_LOCAL_IMPORT_BYTES),
 });
 export type LocalImportInput = z.infer<typeof localImportInputSchema>;
 export const localSourceSchema = localImportInputSchema.omit({ id: true }).extend({
@@ -475,7 +473,9 @@ const confirmJobContract = oc
   .output(jobSchema);
 const retryJobContract = oc
   .route({ method: "POST", path: "/session-jobs/{id}/retry" })
-  .input(jobControlInputSchema)
+  .input(
+    jobControlInputSchema.extend({ expectedFailureAt: z.number().int().nonnegative().optional() }),
+  )
   .output(jobSchema);
 const pauseJobContract = oc
   .route({ method: "POST", path: "/session-jobs/{id}/pause" })
@@ -489,9 +489,10 @@ const removeJobContract = oc
   .route({ method: "DELETE", path: "/session-jobs/{id}" })
   .input(jobControlInputSchema)
   .output(z.void());
+// Reordering sends the entire queue, which can contain many separate enqueue batches.
 const reorderJobsContract = oc
   .route({ method: "POST", path: "/session-jobs/reorder" })
-  .input(z.object({ jobIds: z.array(z.uuid()).min(1).max(50) }))
+  .input(z.object({ jobIds: z.array(z.uuid()).min(1) }))
   .output(z.array(jobSchema));
 const schedulerSettingsSchema = z.object({
   activeCount: z.number().int().nonnegative(),
@@ -563,9 +564,20 @@ export const pageDiscoverySchema = z.object({
 });
 export type PageDiscovery = z.infer<typeof pageDiscoverySchema>;
 
+const pageCrawlSchema = pageDiscoverySchema.extend({
+  pagesInspected: z.number().int().min(1).max(6),
+  stopReason: z.enum(["complete", "budget", "rate-limited"]),
+});
+export type PageCrawl = z.infer<typeof pageCrawlSchema>;
+
 export const serverContract = {
   discovery: {
     inspect: oc.input(z.object({ url: publicHttpUrlSchema })).output(pageDiscoverySchema),
+    crawl: oc
+      .input(
+        z.object({ url: publicHttpUrlSchema, maxDepth: z.union([z.literal(1), z.literal(2)]) }),
+      )
+      .output(pageCrawlSchema),
   },
   nestedArchives: {
     inspect: oc
