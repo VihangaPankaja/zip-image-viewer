@@ -8,7 +8,7 @@ type PdfState =
   | { kind: "ready"; document: PDFDocumentProxy; stop: () => void }
   | { kind: "error"; message: string };
 
-export function PdfPreviewContent({ url }: { url: string }) {
+export function PdfPreviewContent({ url, compact }: { url: string; compact: boolean }) {
   const [state, setState] = useState<PdfState>({ kind: "loading" });
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function PdfPreviewContent({ url }: { url: string }) {
   }, [url]);
 
   if (state.kind === "ready") {
-    return <PdfReader document={state.document} onTimeout={state.stop} />;
+    return <PdfReader document={state.document} onTimeout={state.stop} compact={compact} />;
   }
 
   return (

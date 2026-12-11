@@ -5,6 +5,7 @@ import { SessionStorageDialog } from "./SessionStorageDialog";
 import { SessionRail } from "../../../components/Workspace/SessionRail";
 import { formatBytes, formatDate } from "../../../lib/formatterUtils";
 import type { WorkspacePageController } from "../useWorkspacePageController";
+import { useDownloadListStatus } from "../useWorkspaceQueue";
 import { WorkspaceAppBar } from "./WorkspaceAppBar";
 import { WorkspaceLayout } from "./WorkspaceLayout";
 import { WorkspaceOverlays } from "./WorkspaceOverlays";
@@ -60,20 +61,7 @@ export function WorkspacePageView({ controller }: ViewProps) {
                 <WorkspaceBreadcrumbs controller={controller} />
               ) : null}
             </header>
-            {state.activeView === "downloads" ? (
-              <WorkspaceDownloads controller={controller} />
-            ) : null}
-            <div className="workspace-explore-content" hidden={state.activeView !== "explore"}>
-              <WorkspaceLayout
-                mobilePane={state.mobilePane}
-                onMobilePaneChange={state.setMobilePane}
-                onOpenDownloads={() => state.setActiveView("downloads")}
-                sessions={<WorkspaceSessions controller={controller} />}
-                files={<WorkspaceFiles controller={controller} />}
-                preview={<WorkspacePreview controller={controller} />}
-                metadata={<WorkspaceMetadata controller={controller} />}
-              />
-            </div>
+            <WorkspaceTabPanels controller={controller} />
           </section>
         </main>
         <WorkspaceSettings controller={controller} />
@@ -96,13 +84,51 @@ export function WorkspacePageView({ controller }: ViewProps) {
   );
 }
 
+function WorkspaceTabPanels({ controller }: ViewProps) {
+  const { state } = controller;
+  return (
+    <>
+      <div
+        className="workspace-downloads-content"
+        id="workspace-tabpanel-downloads"
+        role="tabpanel"
+        aria-labelledby="workspace-tab-downloads"
+        hidden={state.activeView !== "downloads"}
+      >
+        {state.activeView === "downloads" ? <WorkspaceDownloads controller={controller} /> : null}
+      </div>
+      <div
+        className="workspace-explore-content"
+        id="workspace-tabpanel-explore"
+        role="tabpanel"
+        aria-labelledby="workspace-tab-explore"
+        hidden={state.activeView !== "explore"}
+      >
+        <WorkspaceLayout
+          mobilePane={state.mobilePane}
+          onMobilePaneChange={state.setMobilePane}
+          onOpenDownloads={() => state.setActiveView("downloads")}
+          sessions={<WorkspaceSessions controller={controller} />}
+          files={<WorkspaceFiles controller={controller} />}
+          preview={<WorkspacePreview controller={controller} />}
+          metadata={<WorkspaceMetadata controller={controller} />}
+        />
+      </div>
+    </>
+  );
+}
+
 function WorkspaceDownloads({ controller }: ViewProps) {
   const { queue } = controller;
+  const list = useDownloadListStatus();
   return (
     <>
       <LocalImportPanel imports={controller.localImports} />
       <DownloadManager
         jobs={queue.jobs}
+        listStatus={list.status}
+        listRefreshing={list.refreshing}
+        onRefresh={() => void list.refresh()}
         onCancel={(id) => {
           if (!controller.localImports.cancel(id)) void queue.cancel(id);
         }}
@@ -113,13 +139,13 @@ function WorkspaceDownloads({ controller }: ViewProps) {
         onConfirm={(id) => queue.confirm(id).then(() => undefined)}
         onOpenSession={(jobId) => {
           const sessionId = queue.jobs.find(({ id }) => id === jobId)?.sessionId;
-          if (sessionId) void controller.actions.openSession(sessionId);
+          if (sessionId) void controller.actions.openSession(sessionId, { fromDownloads: true });
         }}
         onPause={(id) => void queue.pause(id)}
         onRemove={(id) => void queue.remove(id)}
-        onReorder={(ids) => void queue.reorder(ids)}
+        onReorder={queue.reorder}
         onResume={(id) => void queue.resume(id)}
-        onRetry={(id) => void queue.retry(id)}
+        retry={queue.retry}
       />
     </>
   );

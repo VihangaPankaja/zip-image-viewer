@@ -84,7 +84,18 @@ test("one timeline controls real playback, Settings, captions and native recover
       await expect(video).toBeInViewport();
       await page.getByRole("button", { name: "Exit fullscreen", exact: true }).click();
     }
-    await page.getByRole("button", { name: "Enter fullscreen", exact: true }).click();
+    await seek.press("Home");
+    await expect(video).toHaveJSProperty("currentTime", 0);
+    await page.getByRole("button", { name: "Enter fullscreen", exact: true }).press("Enter");
+    const exitFullscreen = page.getByRole("button", { name: "Exit fullscreen", exact: true });
+    await expect(exitFullscreen).toBeFocused();
+    await page.keyboard.press("l");
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeCloseTo(5, 1);
+    await page.keyboard.press("j");
+    await expect(video).toHaveJSProperty("currentTime", 0);
+    await expect(exitFullscreen).toBeFocused();
     await seek.focus();
     await page.keyboard.press("End");
     await expect(video).toHaveJSProperty("currentTime", 8);

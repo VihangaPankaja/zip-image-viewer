@@ -26,7 +26,7 @@ export function WorkspaceBreadcrumbs({ controller }: { controller: WorkspacePage
             state.setParents(location.parents);
             state.setSearch(parent.search);
             state.setMediaType(parent.media);
-            state.setSortMode(parent.sort);
+            state.restoreSortMode(parent.sort);
             void actions.openSession(parent.sessionId, { location });
           }}
         >
