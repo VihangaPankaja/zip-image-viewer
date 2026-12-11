@@ -10,8 +10,17 @@ A batch accepts up to 50 entries. The queue shows progress, speed, retries and
 available actions. Use the arrows or drag a row to change priority. Confirm a
 large download when prompted. Failed downloads offer **Retry**.
 
-Settings controls simultaneous downloads and HTTP threading. Torrent bandwidth
-limits apply across active torrents; HTTP thread settings do not affect peers.
+Use **Retry failed HTTP downloads** to requeue eligible HTTP failures across the
+current Downloads queue. The button shows the eligible count. Cancelled
+downloads, torrents and local imports are excluded. If a retry request is
+rejected, Downloads names that file and continues with the other eligible items.
+
+Settings controls simultaneous downloads and HTTP threading. At most two HTTP
+jobs with the same original source hostname can run at once. If more jobs are
+waiting for that hostname, jobs from other sources can take available slots.
+This limits jobs, not individual HTTP connections or redirect destinations.
+Torrent bandwidth limits apply across active torrents; HTTP thread settings do
+not affect peers.
 
 ## Find downloads on a page
 
@@ -27,27 +36,34 @@ selected. Files you selected before changing the filters remain selected; the
 results show how many are hidden. **Clear selection** clears the entire batch.
 
 Under **File size options**, choose **Check up to 20 sizes** to ask the server
-for size estimates for more matches. A check sends HEAD requests only; it
-doesn't download files or follow redirects. Sizes remain unknown if a host
-doesn't provide a usable size. Set a minimum or maximum in MiB and use
-**Include unknown sizes** if you want those results to remain eligible.
+for size estimates for more matches. A check sends HEAD requests without
+downloading files or following redirects. Sizes remain unknown if a host
+doesn't provide a usable size. Set a minimum or maximum in MiB. Files with
+unknown sizes stay visible by default. Clear **Include unknown sizes** to
+limit the results to files with estimates in that range.
 
 Inspection reads one HTML page, follows up to five public redirects, and resolves
-relative links using the page's first base URL. Duplicate links share one row;
-different query strings stay distinct. Download attributes and MIME hints can
-identify extensionless files. Types and confidence are hints, not verification
-of the destination. Sizes remain unknown until downloading starts. Unconfirmed
-page links are shown separately from selectable file candidates.
+relative links using the page's first base URL. This is the default single-page mode.
+Duplicate links share one row, and different query strings stay distinct.
+Download attributes and MIME hints can identify extensionless files. Types and
+confidence are hints about the destination.
+Unconfirmed page links are shown separately from selectable file candidates.
 
 Each inspection has a 10-second and 2 MiB decoded HTML limit. At most two pages
 can be inspected at once. Results contain at most 500 distinct public links,
 with a notice when more were found. Cancel inspection or close the dialog to
 stop waiting. Malformed HTML uses ordinary browser parsing recovery; broken
-links are ignored. Inspection does not run scripts, sign in, fetch linked files
-or crawl other pages. Use a direct public file link for those cases.
+links are ignored. Single-page inspection does not run scripts, sign in, fetch
+linked files or follow linked pages.
 
 Text decoding uses the byte-order mark first, then the HTTP charset, then HTML
 encoding declarations in the first 1024 bytes. Undeclared pages default to UTF-8.
+
+To inspect multiple pages, set **Follow same-site links** to one or two levels.
+The app groups linked file candidates by the page where they were first found.
+It stays on the starting site, respects its robots policy, and stops at limits
+on time, pages and requests. You can review any partial results without
+downloading them. Nothing is queued until you choose **Add selected**.
 
 HTTP downloads probe a single byte when an origin does not support HEAD. They
 validate ranged responses before reusing retained bytes. If ranges, encoding or

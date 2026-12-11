@@ -1,19 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { setCssViewport } from "./helpers/viewport";
 
-test("checks file sizes only on request and selects the requested size range", async ({ page }) => {
+test("checks sizes on request and filters files within crawl source groups", async ({ page }) => {
   const sourcePage = "https://example.com/downloads";
+  const linkedPage = "https://example.com/archives";
   const items = ["small.zip", "large.zip", "unknown.zip"].map((name) => ({
     url: new URL(name, sourcePage).href,
     name,
-    sourcePage,
+    sourcePage: name === "small.zip" ? sourcePage : linkedPage,
     type: "ZIP",
     kind: "file",
     confidence: "high",
     sizeBytes: null,
   }));
-  await page.route("**/rpc/discovery/inspect", (route) =>
-    route.fulfill({ json: { json: { sourcePage, items, truncated: false } } }),
+  await page.route("**/rpc/discovery/crawl", (route) =>
+    route.fulfill({
+      json: {
+        json: { sourcePage, items, truncated: false, pagesInspected: 2, stopReason: "complete" },
+      },
+    }),
   );
   const probes: unknown[] = [];
   await page.route("**/rpc/discovery/sizes", (route) => {
@@ -39,8 +44,10 @@ test("checks file sizes only on request and selects the requested size range", a
   await page.getByRole("button", { name: "From a page" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Page URL" }).fill(sourcePage);
-  await dialog.getByRole("button", { name: "Inspect page" }).click();
-  await expect(dialog.getByRole("checkbox", { name: "large.zip" })).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Follow same-site links" }).selectOption("1");
+  await dialog.getByRole("button", { name: "Inspect linked pages" }).click();
+  const linkedFiles = dialog.getByRole("group", { name: linkedPage, exact: true });
+  await expect(linkedFiles.getByRole("checkbox", { name: "large.zip" })).toBeVisible();
   expect(probes).toHaveLength(0);
   await dialog.getByText("File size options", { exact: true }).click();
   await dialog.getByRole("button", { name: "Check up to 20 sizes" }).click();
@@ -48,11 +55,11 @@ test("checks file sizes only on request and selects the requested size range", a
   expect(probes).toEqual([{ json: { urls: items.map(({ url }) => url) } }]);
   await dialog.getByLabel("Minimum (MiB)").fill("2");
   await dialog.getByLabel("Maximum (MiB)").fill("4");
-  await expect(dialog.getByRole("checkbox", { name: "small.zip" })).toHaveCount(0);
-  await expect(dialog.getByRole("checkbox", { name: "unknown.zip" })).toHaveCount(0);
-  await dialog.getByRole("checkbox", { name: "Include unknown sizes" }).check();
-  await expect(dialog.getByRole("checkbox", { name: "unknown.zip" })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: sourcePage, exact: true })).toHaveCount(0);
+  await expect(linkedFiles.getByRole("checkbox", { name: "unknown.zip" })).toBeVisible();
+  await expect(linkedFiles.getByText(/Size unknown/)).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Include unknown sizes" }).uncheck();
+  await expect(linkedFiles.getByRole("checkbox", { name: "unknown.zip" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Select all matching" }).click();
   await expect(dialog.getByRole("checkbox", { name: "large.zip" })).toBeChecked();
   await expect(dialog.getByText("1 of 50 selected")).toBeVisible();

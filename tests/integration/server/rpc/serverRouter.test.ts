@@ -3,6 +3,10 @@ import express from "express";
 import request from "supertest";
 import { registerRpc } from "../../../../server/rpc/registerRpc.js";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { createApp } from "../../../../server/bootstrap/createApp.js";
+import { createJobManager } from "../../../../server/application/jobs/jobManager.js";
+import { createSessionJobQueue } from "../../../../server/application/jobs/sessionJobQueue.js";
+import type { SessionJob } from "../../../../server/domain/models.js";
 import { ApplicationError } from "../../../../server/domain/models.js";
 import { jobSchema, type Job, type TorrentLimits } from "../../../../shared/contracts.js";
 import {
@@ -29,6 +33,7 @@ function dependencies(): ServerRpcDependencies {
     submitArchivePassword: vi.fn(),
     supplyVolumes: vi.fn(),
     discoverSizes: vi.fn(() => Promise.resolve({ items: [], incomplete: false })),
+    discoverLinkedPages: vi.fn(),
     discoverPage: vi.fn(() =>
       Promise.resolve({ sourcePage: "https://example.com/", items: [], truncated: false }),
     ),
@@ -158,6 +163,19 @@ describe("createServerRpcRouter", () => {
       });
     }
   });
+  it("reports a stale download order as a recoverable RPC conflict", async () => {
+    const deps = dependencies();
+    const message = "The download queue changed. Try moving the download again.";
+    vi.mocked(deps.reorderJobs).mockRejectedValue(new ApplicationError("CONFLICT", message, 409));
+    const app = express();
+    app.use(express.json());
+    registerRpc(app, deps);
+    const response = await request(app)
+      .post("/rpc/jobs/reorder")
+      .send({ json: { jobIds: [job().id] } })
+      .expect(409);
+    expect(response.body).toMatchObject({ json: { code: "CONFLICT", message } });
+  });
   it("validates storage controls and returns recoverable media conflicts", async () => {
     const deps = dependencies();
     const pin = vi.spyOn(deps.storage, "pin");
@@ -244,6 +262,44 @@ describe("createServerRpcRouter", () => {
       status: "queued",
     });
     expect(deps.selectFiles).toHaveBeenCalledWith(id, ["0"]);
+  });
+
+  it("reorders a real queue accumulated across more than one 50-item batch", async () => {
+    const jobs = new Map<string, SessionJob>();
+    const manager = createJobManager(jobs, vi.fn());
+    for (let index = 0; index < 51; index++)
+      manager.createJob(`https://example.com/file-${index}.zip`);
+    const queue = createSessionJobQueue({
+      initialJobs: [...jobs.values()],
+      pendingSessionJobs: [],
+      getActiveSessionJobCount: () => 0,
+      incrementActiveSessionJobCount: vi.fn(),
+      decrementActiveSessionJobCount: vi.fn(),
+      maxActiveSessionJobs: 2,
+      processSessionJob: vi.fn(),
+      logEvent: vi.fn(),
+    });
+    const original = [...jobs.keys()];
+    const expected = [original[1], original[0], ...original.slice(2)];
+    const app = createApp({
+      getSessionCount: () => 0,
+      getJobCount: () => jobs.size,
+      rpc: {
+        ...dependencies(),
+        reorderJobs: (ids) => {
+          queue.reorderSessionJobs(ids);
+          return queue.getOrderedJobs().map(manager.sanitizeJob);
+        },
+      },
+    });
+    const reply = await request(app)
+      .post("/rpc/jobs/reorder")
+      .send({ json: { jobIds: expected } })
+      .expect(200);
+    expect(reply.body).toMatchObject({
+      json: expected.map((id, queuePosition) => ({ id, queuePosition })),
+    });
+    expect(queue.getOrderedJobs().map(({ id }) => id)).toEqual(expected);
   });
 
   it("exposes pause, resume, remove, reorder, and scheduler controls", async () => {

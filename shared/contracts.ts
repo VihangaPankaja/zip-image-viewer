@@ -475,7 +475,9 @@ const confirmJobContract = oc
   .output(jobSchema);
 const retryJobContract = oc
   .route({ method: "POST", path: "/session-jobs/{id}/retry" })
-  .input(jobControlInputSchema)
+  .input(
+    jobControlInputSchema.extend({ expectedFailureAt: z.number().int().nonnegative().optional() }),
+  )
   .output(jobSchema);
 const pauseJobContract = oc
   .route({ method: "POST", path: "/session-jobs/{id}/pause" })
@@ -489,9 +491,10 @@ const removeJobContract = oc
   .route({ method: "DELETE", path: "/session-jobs/{id}" })
   .input(jobControlInputSchema)
   .output(z.void());
+// Reordering sends the entire queue, which can contain many separate enqueue batches.
 const reorderJobsContract = oc
   .route({ method: "POST", path: "/session-jobs/reorder" })
-  .input(z.object({ jobIds: z.array(z.uuid()).min(1).max(50) }))
+  .input(z.object({ jobIds: z.array(z.uuid()).min(1) }))
   .output(z.array(jobSchema));
 const schedulerSettingsSchema = z.object({
   activeCount: z.number().int().nonnegative(),
@@ -576,6 +579,12 @@ export const discoveredFileSizesSchema = z.object({
 });
 export type DiscoveredFileSizes = z.infer<typeof discoveredFileSizesSchema>;
 
+export const pageCrawlSchema = pageDiscoverySchema.extend({
+  pagesInspected: z.number().int().min(1).max(6),
+  stopReason: z.enum(["complete", "budget", "rate-limited"]),
+});
+export type PageCrawl = z.infer<typeof pageCrawlSchema>;
+
 export const serverContract = {
   discovery: {
     inspect: oc.input(z.object({ url: publicHttpUrlSchema })).output(pageDiscoverySchema),
@@ -586,6 +595,11 @@ export const serverContract = {
         }),
       )
       .output(discoveredFileSizesSchema),
+    crawl: oc
+      .input(
+        z.object({ url: publicHttpUrlSchema, maxDepth: z.union([z.literal(1), z.literal(2)]) }),
+      )
+      .output(pageCrawlSchema),
   },
   nestedArchives: {
     inspect: oc

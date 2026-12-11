@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { pageDiscoverySchema } from "../../../../shared/contracts";
+import { pageCrawlSchema, pageDiscoverySchema } from "../../../../shared/contracts";
 import { workspaceRpc } from "../../services/orpcClient";
 
 import { useDiscoverySizes } from "./useDiscoverySizes";
@@ -11,6 +11,7 @@ const emptyFilters = { name: "", type: "", include: "", exclude: "" };
 
 export function usePageDiscovery() {
   const [url, setUrl] = useState("");
+  const [crawlDepth, setCrawlDepth] = useState<CrawlDepth>(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(0);
   const size = useDiscoverySizes(() => setPage(0));
@@ -18,11 +19,22 @@ export function usePageDiscovery() {
   const controller = useRef<AbortController | null>(null);
   const inspection = useMutation({
     ...workspaceRpc.discovery.inspect.mutationOptions(),
-    mutationFn: async (input: { url: string }) => {
+    mutationFn: async (input: { url: string; maxDepth: CrawlDepth }) => {
       controller.current?.abort();
       const request = new AbortController();
       controller.current = request;
-      const result = await workspaceRpc.discovery.inspect.call(input, { signal: request.signal });
+      if (input.maxDepth) {
+        const result = await workspaceRpc.discovery.crawl.call(
+          { url: input.url, maxDepth: input.maxDepth },
+          { signal: request.signal },
+        );
+        request.signal.throwIfAborted();
+        return pageCrawlSchema.parse(result);
+      }
+      const result = await workspaceRpc.discovery.inspect.call(
+        { url: input.url },
+        { signal: request.signal },
+      );
       request.signal.throwIfAborted();
       return pageDiscoverySchema.parse(result);
     },
@@ -42,7 +54,7 @@ export function usePageDiscovery() {
   };
   const inspect = () => {
     reset();
-    inspection.mutate({ url: url.trim() });
+    inspection.mutate({ url: url.trim(), maxDepth: crawlDepth });
   };
   const toggle = (target: string) =>
     setSelected((previous) => {
@@ -64,6 +76,8 @@ export function usePageDiscovery() {
     clearSelection,
     url,
     setUrl,
+    crawlDepth,
+    setCrawlDepth,
     selected,
     page,
     setPage,
@@ -74,3 +88,5 @@ export function usePageDiscovery() {
     cancel: () => controller.current?.abort(),
   };
 }
+
+export type CrawlDepth = 0 | 1 | 2;

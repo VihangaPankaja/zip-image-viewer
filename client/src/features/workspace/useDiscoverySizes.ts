@@ -7,7 +7,7 @@ import {
 } from "../../../../shared/contracts";
 import { workspaceRpc } from "../../services/orpcClient";
 
-const initialRange = { minimum: "", maximum: "", includeUnknown: false };
+const initialRange = { minimum: "", maximum: "", includeUnknown: true };
 
 function cancelRequest(controller: { current: AbortController | null }) {
   const request = controller.current;

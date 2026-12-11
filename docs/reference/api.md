@@ -41,6 +41,25 @@ Inspection never creates jobs. Initial URLs, redirects and socket DNS results
 must use public addresses. The bounded request follows the caller's abort signal;
 see [page inspection limits](../guides/downloads.md#find-downloads-on-a-page).
 
+`discovery.crawl({ url, maxDepth })` is an opt-in API for following HTML links
+one or two levels deep. It visits only the original URL's origin (including
+redirects), checks that origin's robots policy, and stops at rate limiting.
+It never intentionally requests recognized file links or queues downloads.
+It reports deduplicated file candidates with the first source page where each
+was found, the number of pages inspected, whether results are incomplete and a
+stop reason. In **Add downloads → From a page**, set **Follow same-site links**
+to opt in. Results are grouped by source, and only **Add selected** queues files.
+
+One crawl runs at a time and does not share its slot with ordinary inspections.
+It is capped at six successfully inspected HTML pages, ten requests including
+robots and redirects, three redirects per link, ten seconds, 500 file results,
+2 MiB per page and 4 MiB total decoded response bytes. Requests are sequential
+and start at least 200 ms apart, or longer if robots specifies `Crawl-delay`.
+A missing robots file (404 or 410) permits crawling; a robots response that
+cannot be read safely blocks it. Policies with over 256 relevant rules or an
+overlong rule are rejected rather than partially applied. Cancellation stops
+pending work.
+
 ## ZIP selection
 
 `archives.get({ id })` returns the retained job's validated ZIP manifest, stable

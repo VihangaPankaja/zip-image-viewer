@@ -10,8 +10,9 @@ import type {
   TorrentPriority,
 } from "../../shared/contracts.js";
 import type { ServerRpcDependencies } from "../rpc/serverRouter.js";
+import { retryDownloadJob } from "../application/jobs/retryDownloadJob.js";
 import { getArchiveManifest } from "../application/jobs/archiveSelection.js";
-import { discoverPage } from "../application/discovery/discoverPage.js";
+import { discoverLinkedPages, discoverPage } from "../application/discovery/discoverPage.js";
 import { discoverSizes } from "../application/discovery/discoverSizes.js";
 import {
   groupHttpArchiveDownloads,
@@ -92,6 +93,7 @@ export function createRuntimeApp(deps: Dependencies) {
       submitArchivePassword: (id, password) =>
         deps.sanitizeJob(deps.submitArchivePassword(id, password)),
       discoverPage,
+      discoverLinkedPages,
       discoverSizes,
       nestedArchives: deps.nestedArchives,
       archives: archiveActions(deps),
@@ -119,18 +121,8 @@ export function createRuntimeApp(deps: Dependencies) {
       selectFiles: (id, fileIds) => deps.sanitizeJob(deps.selectTorrentFiles(id, fileIds)),
       setFilePriority: (id, fileId, priority) =>
         deps.sanitizeJob(deps.setTorrentFilePriority(id, fileId, priority)),
-      retryJob: (id) => {
-        const previous = deps.jobs.get(id);
-        if (!previous) throw new ApplicationError("NOT_FOUND", "Job not found.", 404);
-        if (previous.status !== "error" && previous.status !== "cancelled") {
-          throw new ApplicationError(
-            "CONFLICT",
-            "Only failed or cancelled jobs can be retried.",
-            409,
-          );
-        }
-        return deps.sanitizeJob(deps.retryJob(previous));
-      },
+      retryJob: (id, expectedFailureAt) =>
+        deps.sanitizeJob(retryDownloadJob(deps.jobs.get(id), deps.retryJob, expectedFailureAt)),
       pauseJob: async (id) => deps.sanitizeJob(await deps.pauseJob(id)),
       resumeJob: (id) => deps.sanitizeJob(deps.resumeJob(id)),
       removeJob: deps.removeJob,
