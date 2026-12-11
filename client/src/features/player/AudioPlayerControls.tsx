@@ -46,6 +46,20 @@ function AudioTimeline({ player }: { player: AudioPlayback }) {
   );
 }
 
+function PlayAudioButton({ player }: { player: AudioPlayback }) {
+  return (
+    <button
+      className="primary-button audio-play"
+      type="button"
+      aria-label={player.media.paused ? "Play audio" : "Pause audio"}
+      onClick={() => (player.media.paused ? player.play() : player.audioRef.current?.pause())}
+    >
+      {player.media.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+      {player.media.paused ? "Play" : "Pause"}
+    </button>
+  );
+}
+
 function AudioTransport({ player }: { player: AudioPlayback }) {
   return (
     <div className="audio-transport" role="group" aria-label="Audio transport">
@@ -67,15 +81,7 @@ function AudioTransport({ player }: { player: AudioPlayback }) {
       >
         −10s
       </button>
-      <button
-        className="primary-button audio-play"
-        type="button"
-        aria-label={player.media.paused ? "Play audio" : "Pause audio"}
-        onClick={() => (player.media.paused ? player.play() : player.audioRef.current?.pause())}
-      >
-        {player.media.paused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
-        {player.media.paused ? "Play" : "Pause"}
-      </button>
+      <PlayAudioButton player={player} />
       <button
         className="ghost-button"
         type="button"
@@ -219,7 +225,13 @@ function AudioOptions({ player }: { player: AudioPlayback }) {
   );
 }
 
-export function AudioPlayerControls({ compact = false }: { compact?: boolean }) {
+export function AudioPlayerControls({
+  compact = false,
+  brief = false,
+}: {
+  compact?: boolean;
+  brief?: boolean;
+}) {
   const player = useAudioPlayer();
   if (!player) return null;
   if (!player.track)
@@ -231,6 +243,7 @@ export function AudioPlayerControls({ compact = false }: { compact?: boolean }) 
         </button>
       </div>
     );
+  if (brief) return player.native ? null : <PlayAudioButton player={player} />;
   const { track } = player;
   return (
     <div className={`audio-controls ${compact ? "audio-controls-compact" : ""}`}>

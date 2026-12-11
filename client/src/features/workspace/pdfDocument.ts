@@ -28,34 +28,33 @@ export async function findPdfPage(
   signal: AbortSignal,
 ) {
   let remaining = 1_000_000;
+  const target = query.normalize();
   for (let index = 0; index < document.numPages; index++) {
     signal.throwIfAborted();
     const number = ((start - 1 + index) % document.numPages) + 1;
     const page = await document.getPage(number);
-    let tail = "";
+    const fragments: string[] = [];
     type TextContent = Awaited<ReturnType<PDFPageProxy["getTextContent"]>>;
     signal.throwIfAborted();
     const reader = (page.streamTextContent() as ReadableStream<TextContent>).getReader();
-    let matched = false;
     try {
       for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
         signal.throwIfAborted();
         for (const item of chunk.value.items) {
-          if (matched || remaining < 0) break;
+          if (remaining < 0) break;
           if (!("str" in item)) continue;
           const text = item.str.toLowerCase() + (item.hasEOL ? " " : "");
           remaining -= text.length;
           if (remaining < 0) break;
-          const combined = tail + text;
-          matched = combined.includes(query);
-          tail = combined.slice(-query.length);
+          if (text) fragments.push(text);
         }
       }
     } finally {
       // Let PDF.js finish the page stream to avoid racing its worker's close message.
       reader.releaseLock();
     }
-    if (matched) return number;
+    // Combine text items before normalization: a base character and combining mark can straddle items.
+    if (fragments.join("").normalize().includes(target)) return number;
     if (remaining < 0) throw new Error("PDF search reached its text limit.");
   }
   return null;

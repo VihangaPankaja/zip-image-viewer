@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { CustomDropdown } from "../../../components/Common/CustomDropdown";
 import { ImageThumbnails } from "../../../components/Preview/ImageThumbnails";
 import { PreviewImage } from "../../../components/Preview/PreviewImage";
@@ -37,9 +37,28 @@ export type SlideshowOverlayProps = {
   slideshowFitMode: string;
 };
 
+function panImagePage(event: KeyboardEvent<HTMLDivElement>) {
+  if (
+    event.target !== event.currentTarget ||
+    !event.shiftKey ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+  )
+    return;
+  const stage = event.currentTarget;
+  if (stage.scrollWidth <= stage.clientWidth) return;
+  event.preventDefault();
+  const direction = event.key === "ArrowRight" ? 1 : -1;
+  stage.scrollLeft += direction * Math.max(1, Math.round(stage.clientWidth / 3));
+}
+
 export function SlideshowOverlay(props: SlideshowOverlayProps) {
   const dialogRef = useModalDialog();
   const stageRef = useRef<HTMLDivElement>(null);
+  const panHintId = useId();
+  const fitHeight = props.slideshowFitMode === "fit-height";
   useEffect(() => stageRef.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const stage = stageRef.current;
@@ -60,12 +79,15 @@ export function SlideshowOverlay(props: SlideshowOverlayProps) {
       onClose={props.onCloseSlideshow}
     >
       <div className="slideshow-viewport">
-        <SlideshowToolbar {...props} onHide={() => showControls(false)} />
+        <SlideshowToolbar {...props} onHide={() => showControls(false)} panHintId={panHintId} />
         {/* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions -- The scrollable page needs keyboard focus. The toolbar also provides Hide UI. */}
         <div
           ref={stageRef}
           role="region"
           aria-label="Image page"
+          aria-describedby={fitHeight ? panHintId : undefined}
+          aria-keyshortcuts={fitHeight ? "Shift+ArrowLeft Shift+ArrowRight" : undefined}
+          onKeyDown={fitHeight ? panImagePage : undefined}
           tabIndex={0}
           className={`slideshow-stage slideshow-fit-${props.slideshowFitMode}`}
           onDoubleClick={() => showControls(props.slideshowChromeHidden)}
@@ -106,7 +128,7 @@ function SlideshowToolbar(
     | "setReadingRtl"
     | "setSlideshowFitMode"
     | "slideshowFitMode"
-  > & { onHide: () => void },
+  > & { onHide: () => void; panHintId: string },
 ) {
   const node = props.selectedNode;
   return (
@@ -142,6 +164,11 @@ function SlideshowToolbar(
           Close
         </button>
       </div>
+      {props.slideshowFitMode === "fit-height" ? (
+        <p className="slideshow-pan-hint" id={props.panHintId}>
+          Focus the image and press Shift + Left or Right Arrow to pan wide pages.
+        </p>
+      ) : null}
     </header>
   );
 }

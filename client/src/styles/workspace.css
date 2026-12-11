@@ -37,9 +37,16 @@
   min-width: 0;
 }
 
-.workspace-explore-content {
+.workspace-explore-content,
+.workspace-downloads-content {
   min-width: 0;
   min-height: 0;
+}
+
+.workspace-downloads-content:not([hidden]) {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
 }
 
 .workspace-explore-content[hidden] {
@@ -1404,6 +1411,28 @@
   min-height: 0;
   overflow: auto;
 }
+.archive-manifest-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+}
+
+.archive-manifest-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.archive-manifest-list li > :last-child {
+  color: var(--text-muted);
+}
+
 .archive-file-sheet > footer {
   padding: 12px var(--space-6);
 }

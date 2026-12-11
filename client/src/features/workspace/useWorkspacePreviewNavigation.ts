@@ -46,7 +46,10 @@ function useSessionOpener(
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const openSession = useCallback(
-    async (sessionId: string, options?: { location?: WorkspaceLocation; nested?: boolean }) => {
+    async (
+      sessionId: string,
+      options?: { location?: WorkspaceLocation; nested?: boolean; fromDownloads?: boolean },
+    ) => {
       request.current?.abort();
       const controller = new AbortController();
       request.current = controller;
@@ -62,6 +65,9 @@ function useSessionOpener(
         if (controller.signal.aborted) return;
         const tree = session.tree;
         const files = flattenTree(tree, { naturalImageOrder: true });
+        const fileCount = [...files.nodesByPath.values()].filter(
+          (node) => node.type === "file",
+        ).length;
         const first = session.firstFilePath || tree.path;
         if (!options?.nested && !options?.location?.parents.length)
           queryClient.setQueryData<{ items: SessionSummary[] }>(queryKey, (current) => ({
@@ -69,7 +75,7 @@ function useSessionOpener(
               current?.items ?? [],
               sessionId,
               session.firstFilePath ?? "",
-              files,
+              fileCount,
             ),
           }));
         state.setActiveJob(null);
@@ -86,6 +92,7 @@ function useSessionOpener(
         setLivePreview(null);
         state.setActiveView(options?.location?.view ?? "explore");
         if (options?.location || options?.nested) state.setMobilePane("preview");
+        else if (options?.fromDownloads) state.setMobilePane(fileCount === 1 ? "preview" : "files");
       } catch (cause) {
         if (!controller.signal.aborted) {
           state.setActiveJob(null);
@@ -138,7 +145,7 @@ function withOpenedSession(
   items: SessionSummary[],
   sessionId: string,
   firstFilePath: string,
-  files: ReturnType<typeof flattenTree>,
+  fileCount: number,
 ): SessionSummary[] {
   const existing = items.find(({ id }) => id === sessionId);
   return [
@@ -147,7 +154,7 @@ function withOpenedSession(
       ...existing,
       id: sessionId,
       firstFilePath: existing?.firstFilePath ?? firstFilePath,
-      fileCount: [...files.nodesByPath.values()].filter((node) => node.type === "file").length,
+      fileCount,
       lastAccessedAt: Date.now(),
     },
   ];
