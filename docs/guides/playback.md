@@ -74,7 +74,8 @@ duration disables seeking. Device volume may use the hardware buttons.
 
 The Queue starts with the session's audio files in explorer order. Open it to
 choose, move or remove tracks. Repeat can loop one track or the queue; Shuffle
-changes the queue order without repeating a track early. These choices and volume
+changes the playback order without repeating a track early. Turning Shuffle off
+restores the manual order and keeps any removals. These choices and volume
 and speed survive track changes within the open session. Removing every track
 offers **Load session audio** to start a fresh queue. Queues are not saved across reloads.
 
