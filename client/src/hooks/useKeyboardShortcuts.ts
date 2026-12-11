@@ -82,6 +82,7 @@ function handleKeyboardShortcut(event: KeyboardEvent, context: UseKeyboardShortc
     event.defaultPrevented ||
     (document.querySelector("dialog[open]") && !context.slideshowOpen) ||
     (!readerNavigation &&
+      !isFullscreenToggleSeek(event, target) &&
       (isInteractiveTarget(target) || isInteractiveTarget(document.activeElement)))
   ) {
     return;
@@ -90,6 +91,18 @@ function handleKeyboardShortcut(event: KeyboardEvent, context: UseKeyboardShortc
     return;
   }
   handleImageShortcut(event, context);
+}
+
+function isFullscreenToggleSeek(event: KeyboardEvent, target: Element | null): boolean {
+  const key = event.key.toLowerCase();
+  return Boolean(
+    (key === "j" || key === "l") &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    target?.matches("[data-video-fullscreen-toggle]") &&
+    document.fullscreenElement?.contains(target),
+  );
 }
 
 function isInteractiveTarget(element: Element | null): boolean {
@@ -134,6 +147,7 @@ function handleVideoShortcut(event: KeyboardEvent, context: UseKeyboardShortcuts
 }
 
 function handleImageShortcut(event: KeyboardEvent, context: UseKeyboardShortcutsParams): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const { currentFolderImages, currentImageIndex, slideshowOpen } = context;
   if (currentImageIndex === -1) {
     if (event.key === "Escape") {

@@ -236,3 +236,44 @@ test("PDF preview renders a JPEG 2000 scan with the packaged decoder", async ({
     await app.close();
   }
 });
+
+test("short phone previews show the first PDF page and match equivalent Unicode queries", async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  if (!baseURL) throw new Error("Missing frontend URL");
+  const app = await startLocalImportApp(baseURL);
+  const name = "unicode-notes.pdf";
+  const data = await readFile(new URL(`../fixtures/documents/${name}`, import.meta.url));
+  try {
+    await setCssViewport(page, 844, 390);
+    await openPdfArchive(page, app.origin, zipBytes([{ name, data }]));
+    await pickFile(page, name);
+
+    const first = page.getByRole("img", { name: "PDF page 1 of 2", exact: true });
+    await expect(first).toBeVisible({ timeout: 20_000 });
+    const beforeNavigation = () =>
+      first.evaluate((canvas) => {
+        const top = Math.max(0, canvas.getBoundingClientRect().top);
+        const nav = document.querySelector(".workspace-mobile-nav");
+        return Math.min(innerHeight, nav?.getBoundingClientRect().top ?? innerHeight) - top;
+      });
+    await expect.poll(beforeNavigation).toBeGreaterThanOrEqual(44);
+
+    await setCssViewport(page, 360, 800);
+    await expect.poll(beforeNavigation).toBeGreaterThanOrEqual(100);
+    const pdf = page.getByRole("region", { name: "PDF preview", exact: true });
+    const search = pdf.getByRole("searchbox", { name: "Find text in PDF" });
+    await search.fill("Résumé".normalize("NFD"));
+    await search.press("Enter");
+    await expect(pdf.getByText("Match on page 2.")).toBeVisible();
+    await expect(pdf.getByRole("img", { name: "PDF page 2 of 2", exact: true })).toBeVisible();
+    await search.fill("resume");
+    await search.press("Enter");
+    await expect(pdf.getByText("No matching text found.")).toBeVisible();
+  } finally {
+    await page.goto("about:blank").catch(() => undefined);
+    await app.close();
+  }
+});

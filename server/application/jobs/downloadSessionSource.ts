@@ -1,3 +1,4 @@
+import { MAX_HTTP_RETRIES } from "../../../shared/downloadLimits.js";
 import { lstat } from "node:fs/promises";
 import {
   hashDownloadFile,
@@ -14,11 +15,7 @@ import {
 } from "../../infrastructure/downloads/remoteMetadata.js";
 import { formatBytes } from "../../infrastructure/runtime/runtimePrimitives.js";
 import { sleepWithSignal } from "../../infrastructure/runtime/mediaClassification.js";
-import {
-  downloadErrorCode,
-  retryDelay,
-  MAX_HTTP_RETRIES,
-} from "../../infrastructure/downloads/httpRetry.js";
+import { downloadErrorCode, retryDelay } from "../../infrastructure/downloads/httpRetry.js";
 
 const STALL_THRESHOLD_MS = 4_000;
 type DownloadState = {

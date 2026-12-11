@@ -7,7 +7,11 @@ import {
   type SetStateAction,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { localImportInputSchema } from "../../../../shared/contracts";
+import {
+  localImportInputSchema,
+  LOCAL_IMPORT_LIMIT_GIB,
+  MAX_LOCAL_IMPORT_BYTES,
+} from "../../../../shared/contracts";
 import { initializeLocalImport, uploadLocalFile } from "../../services/localImports";
 import { workspaceRpcClient } from "../../services/orpcClient";
 
@@ -32,6 +36,12 @@ function createImportId() {
 
 function validateFiles(files: File[], count: number) {
   if (files.length + count > 50) throw new Error("Choose up to 50 local files at a time.");
+  const oversized = files.find(({ size }) => size > MAX_LOCAL_IMPORT_BYTES);
+  if (oversized) {
+    throw new Error(
+      `“${oversized.name}” exceeds the ${LOCAL_IMPORT_LIMIT_GIB} GiB per-file limit. No files from this selection were added. Remove it from the selection and try again.`,
+    );
+  }
   return files.map((file) => ({
     file,
     input: localImportInputSchema.parse({

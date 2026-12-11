@@ -64,6 +64,14 @@ test("a CBZ opens in natural order and resumes the last page", async ({ page, ba
     await expect
       .poll(() => stage.evaluate((element) => element.scrollWidth > element.clientWidth))
       .toBe(true);
+    await expect(stage).toHaveAccessibleDescription(/Shift/);
+    await stage.focus();
+    await stage.press("Shift+ArrowRight");
+    await expect.poll(() => stage.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await expect(heading).toHaveText("page10.jpg");
+    await stage.press("Shift+ArrowLeft");
+    await expect.poll(() => stage.evaluate((element) => element.scrollLeft)).toBe(0);
+    await expect(heading).toHaveText("page10.jpg");
     const direction = reader.getByLabel("Reading direction");
     await direction.focus();
     await direction.selectOption("rtl");

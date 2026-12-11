@@ -6,13 +6,16 @@ be opened or downloaded.
 
 ## Image albums and comics
 
-Open an image in **Explore** and choose **Slideshow**. The reader follows the
+Open an image in **Explore** and choose **Slideshow** or press unmodified **F**
+with focus outside form controls. The reader follows the
 folder's natural filename order, so `page2.jpg` comes before `page10.jpg`.
 Use the arrow keys or the Previous and Next buttons to turn pages. Home and End
 jump to the first and last page. **Reading direction** flips the arrow keys and
 the controls for right-to-left reading. Escape closes the slideshow.
 
 Choose **Fit width** to scroll tall pages or **Fit height** to pan wide pages.
+With the image focused, hold **Shift** and press **Left Arrow** or **Right Arrow**
+to pan an overflowing image. Arrows without Shift still turn pages.
 **Folder thumbnails** shows up to seven nearby images. If a page fails to load,
 retry it or continue with the navigation buttons. GIF, animated WebP and APNG
 previews keep their animation. The browser saves the fit, direction and last
