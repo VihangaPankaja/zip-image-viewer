@@ -1,3 +1,4 @@
+import { ArchiveManifestView, ArchivePagination, archivePageSize } from "./ArchiveManifestView";
 import { ArchiveInspectionFeedback } from "./ArchiveInspectionFeedback";
 import { archiveFiles, changeArchiveSelection } from "../archiveChoices";
 import { useMemo, useState } from "react";
@@ -10,7 +11,6 @@ import { FileGroup } from "./TorrentFileGroups";
 import { groupFiles } from "./TorrentFileList";
 
 type ArchiveFile = ArchiveManifest["entries"][number] & { size: number };
-const pageSize = 100;
 
 function useArchiveChoices({
   manifest,
@@ -39,7 +39,7 @@ function useArchiveChoices({
     () => available.filter((entry) => entry.path.toLowerCase().includes(search.toLowerCase())),
     [available, search],
   );
-  const groups = groupFiles(visible.slice(page * pageSize, (page + 1) * pageSize));
+  const groups = groupFiles(visible.slice(page * archivePageSize, (page + 1) * archivePageSize));
   const matchingGroups = useMemo(() => groupFiles(visible), [visible]);
   const change = (entries: ArchiveFile[], checked: boolean) =>
     setSelected((current) => changeArchiveSelection(current, entries, checked));
@@ -170,30 +170,7 @@ function ArchiveList({ choices }: { choices: Choices }) {
   } = choices;
   return (
     <div className="torrent-file-results">
-      {visible.length > pageSize ? (
-        <nav className="torrent-file-pagination" aria-label="ZIP file pages">
-          <button
-            className="ghost-button"
-            type="button"
-            disabled={busy || page === 0}
-            onClick={() => setPage(page - 1)}
-          >
-            Previous files
-          </button>
-          <span>
-            {page * pageSize + 1}–{Math.min(visible.length, (page + 1) * pageSize)} of{" "}
-            {visible.length}
-          </span>
-          <button
-            className="ghost-button"
-            type="button"
-            disabled={busy || (page + 1) * pageSize >= visible.length}
-            onClick={() => setPage(page + 1)}
-          >
-            Next files
-          </button>
-        </nav>
-      ) : null}
+      <ArchivePagination count={visible.length} page={page} setPage={setPage} busy={busy} />
       <div className="torrent-file-list" role="region" aria-label="ZIP files">
         <fieldset className="torrent-file-fields" disabled={busy || !canSelect}>
           {[...groups].map(([folder, entries]) => (
@@ -279,6 +256,9 @@ function ArchiveFileDialog({ job, onClose }: { job: Job; onClose: () => void }) 
   const manifest = useQuery(
     workspaceRpc.archives.get.queryOptions({ input: { id: job.id }, retry: false }),
   );
+  const current = manifest.data ?? job.archive;
+  const readOnly =
+    job.status === "ready" && !!current && current.extractedCount === current.fileCount;
   return (
     <dialog
       ref={dialog}
@@ -288,7 +268,7 @@ function ArchiveFileDialog({ job, onClose }: { job: Job; onClose: () => void }) 
     >
       <div className="download-dialog-sheet archive-file-sheet">
         <header>
-          <h2 id="archive-file-title">Choose ZIP contents</h2>
+          <h2 id="archive-file-title">{readOnly ? "View ZIP contents" : "Choose ZIP contents"}</h2>
           <button type="button" className="ghost-button" onClick={onClose}>
             Close
           </button>
@@ -299,14 +279,17 @@ function ArchiveFileDialog({ job, onClose }: { job: Job; onClose: () => void }) 
           onRetry={() => void manifest.refetch()}
           label="ZIP"
         />
-        {manifest.data ? (
-          <ArchiveChoices
-            key={manifest.data.fingerprint}
-            manifest={manifest.data}
-            job={job}
-            onClose={onClose}
-          />
-        ) : null}
+        {manifest.data &&
+          (readOnly ? (
+            <ArchiveManifestView key={manifest.data.fingerprint} manifest={manifest.data} />
+          ) : (
+            <ArchiveChoices
+              key={manifest.data.fingerprint}
+              manifest={manifest.data}
+              job={job}
+              onClose={onClose}
+            />
+          ))}
       </div>
     </dialog>
   );

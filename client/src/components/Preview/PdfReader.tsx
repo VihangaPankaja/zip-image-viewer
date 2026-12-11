@@ -164,9 +164,11 @@ function PdfSearch({
 export function PdfReader({
   document,
   onTimeout,
+  compact,
 }: {
   document: PDFDocumentProxy;
   onTimeout: () => void;
+  compact: boolean;
 }) {
   const zoomId = useId();
   const [page, setPage] = useState(1);
@@ -181,7 +183,7 @@ export function PdfReader({
   }
 
   async function searchPdf(value: string) {
-    const query = value.trim().toLowerCase();
+    const query = value.trim().toLowerCase().normalize();
     if (!query || activeSearch.current) return;
     const controller = new AbortController();
     activeSearch.current = controller;
@@ -213,15 +215,19 @@ export function PdfReader({
     }
   }
 
+  const navigation = (
+    <PdfPageNavigation page={page} count={document.numPages} busy={search.busy} onNavigate={goTo} />
+  );
+  const sheet = (
+    <PdfPage key={page} document={document} pageNumber={page} zoom={zoom} onTimeout={onTimeout} />
+  );
+
   return (
     <section className="pdf-preview" aria-label="PDF preview">
+      {compact ? <div className="preview-toolbar pdf-mobile-navigation">{navigation}</div> : null}
+      {compact ? sheet : null}
       <div className="preview-toolbar">
-        <PdfPageNavigation
-          page={page}
-          count={document.numPages}
-          busy={search.busy}
-          onNavigate={goTo}
-        />
+        {!compact ? navigation : null}
         <CustomDropdown
           id={zoomId}
           label="Zoom"
@@ -231,7 +237,7 @@ export function PdfReader({
         />
         <PdfSearch search={search} onSearch={(query) => void searchPdf(query)} />
       </div>
-      <PdfPage key={page} document={document} pageNumber={page} zoom={zoom} onTimeout={onTimeout} />
+      {!compact ? sheet : null}
     </section>
   );
 }

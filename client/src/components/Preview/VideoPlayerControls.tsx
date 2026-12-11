@@ -94,6 +94,7 @@ export function VideoPlayerControls(props: Props) {
         className="ghost-button"
         type="button"
         aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+        data-video-fullscreen-toggle=""
         onClick={() =>
           void toggleVideoFullscreen(videoShellRef.current, videoRef.current).catch(onFallback)
         }
