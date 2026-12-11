@@ -249,8 +249,8 @@ test("short phone previews show the first PDF page and match equivalent Unicode 
   try {
     await setCssViewport(page, 844, 390);
     await openPdfArchive(page, app.origin, zipBytes([{ name, data }]));
-    await pickFile(page, name);
 
+    // Opening a single-file ZIP from Downloads goes straight to Preview.
     const first = page.getByRole("img", { name: "PDF page 1 of 2", exact: true });
     await expect(first).toBeVisible({ timeout: 20_000 });
     const beforeNavigation = () =>
