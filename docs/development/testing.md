@@ -88,7 +88,7 @@ every Vitest suite once with coverage. Formatting, lint and full type checks
 run once on Linux.
 PRs also gate new Fallow findings against their base commit. Dead-code,
 dependency, architecture and duplication checks remain blocking; the aggregate
-health score is advisory. The roadmap TODO document has no dedicated checker.
+health score is advisory.
 The `version-bump` check validates a stable numeric `major.minor.patch` app
 version and rejects decreases. An unchanged version passes, including on
 Dependabot PRs. Its check name is retained for existing required-check settings.

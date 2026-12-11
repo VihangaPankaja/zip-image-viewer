@@ -82,9 +82,19 @@ for (const width of [390, 1440]) {
         dialog.getByRole("checkbox", { name: zipSelectionNames[0], exact: true }),
       ).toHaveCount(0);
       await dialog.getByRole("button", { name: "Extract selected files", exact: true }).click();
+      const view = page.getByRole("button", { name: "View ZIP contents", exact: true });
+      await view.click();
+      const manifest = page.getByRole("dialog", { name: "View ZIP contents", exact: true });
       await expect(
-        page.getByRole("button", { name: "View ZIP contents", exact: true }),
-      ).toBeVisible();
+        manifest.getByRole("list", { name: "ZIP files" }).getByRole("listitem"),
+      ).toHaveCount(3);
+      await manifest.getByRole("searchbox", { name: "Search ZIP files" }).fill("leave-compressed");
+      await expect(
+        manifest.getByRole("list", { name: "ZIP files" }).getByRole("listitem"),
+      ).toHaveCount(1);
+      await expect(manifest.getByText(zipSelectionNames[2], { exact: true })).toBeVisible();
+      await expect(manifest.getByRole("button", { name: "Extract selected files" })).toHaveCount(0);
+      await manifest.getByRole("button", { name: "Close" }).click();
       await expect(page.getByRole("status", { name: "collection.zip", exact: true })).toHaveText(
         "ready",
       );

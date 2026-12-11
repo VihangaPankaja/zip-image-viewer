@@ -27,6 +27,21 @@ describe("useKeyboardShortcuts", () => {
     return { setSelectedPath, video };
   }
 
+  it("reserves modified F for the browser and opens an image with unmodified F", () => {
+    const setSlideshowOpen = vi.fn();
+    renderShortcuts({ selectedKind: "image", setSlideshowOpen });
+    for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) {
+      const event = new KeyboardEvent("keydown", { key: "f", cancelable: true, [modifier]: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(setSlideshowOpen).not.toHaveBeenCalled();
+    const unmodified = new KeyboardEvent("keydown", { key: "f", cancelable: true });
+    window.dispatchEvent(unmodified);
+    expect(unmodified.defaultPrevented).toBe(true);
+    expect(setSlideshowOpen).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("leaves keyboard events from native video controls alone", () => {
     const video = document.createElement("video");
     video.tabIndex = 0;

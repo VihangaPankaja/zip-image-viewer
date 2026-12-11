@@ -34,8 +34,11 @@ export function useWorkspaceHistory(state: WorkspacePageState, navigation: Navig
       current.state.setSelectedPath(location.path);
       current.state.setSearch(location.search);
       current.state.setMediaType(location.media);
-      if (new URLSearchParams(window.location.hash.slice(1)).has("workspace"))
-        current.state.setSortMode(location.sort);
+      current.state.restoreSortMode(
+        new URLSearchParams(window.location.hash.slice(1)).has("workspace")
+          ? location.sort
+          : current.state.defaultSortMode,
+      );
       current.state.setParents(location.parents);
       current.state.setNavigationSessionId(location.sessionId);
       current.state.setSlideshowOpen(false);
