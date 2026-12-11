@@ -22,6 +22,14 @@ This limits jobs, not individual HTTP connections or redirect destinations.
 Torrent bandwidth limits apply across active torrents; HTTP thread settings do
 not affect peers.
 
+To reuse a URL list, choose **Import URL list**, then **Review imported URLs**.
+The file stays in your browser. Use plain UTF-8 text with one public download
+or magnet link per line. Review keeps existing drafts and reports skipped
+duplicate URLs. Nothing starts until you choose **Add to queue**. From page
+discovery, choose **Export URL list** to save selected links in this format.
+The exported list preserves complete URLs, including query strings. Signed links
+may contain private access tokens. Keep this unredacted local file private.
+
 ## Find downloads on a page
 
 In **Add downloads**, choose **From a page**, paste a public page URL and choose

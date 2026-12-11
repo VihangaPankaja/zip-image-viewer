@@ -1,5 +1,6 @@
 import { MAX_HTTP_RETRIES } from "../../../../shared/downloadLimits";
 import type { DownloadOptions } from "../../types/download";
+import { validDownloadUrl } from "./workspaceUrls";
 
 export type DownloadItem = {
   url: string;
@@ -69,24 +70,9 @@ export function parseDrafts(value: string, defaults: DownloadOptions, capacity: 
   };
 }
 
-function validHttpUrl(value: string): boolean {
-  if (value.startsWith("magnet:")) {
-    if (!URL.canParse(value)) return false;
-    return new URL(value).searchParams
-      .getAll("xt")
-      .some((item) => /^urn:btih:(?:[a-f\d]{40}|[a-z2-7]{32})$/i.test(item));
-  }
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function validDraft(draft: DownloadDraft): boolean {
   return (
-    validHttpUrl(draft.url) &&
+    validDownloadUrl(draft.url) &&
     !(draft.url.startsWith("magnet:") && draft.sourcePreference === "http")
   );
 }
