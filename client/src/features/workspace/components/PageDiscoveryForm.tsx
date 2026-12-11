@@ -1,3 +1,4 @@
+import { DownloadUrlListExport } from "./DownloadUrlListControls";
 import { useEffect, useRef, useState } from "react";
 import {
   DiscoveryCrawlGroups,
@@ -309,11 +310,8 @@ function PageSearch({ discovery, busy }: { discovery: Discovery; busy: boolean }
 
 export function PageDiscoveryForm({ defaultOptions, onSubmit, onBack, onClose }: Props) {
   const discovery = usePageDiscovery();
-  const { busy, adding, error, setError, addSelected } = useSelectedSubmission(
-    defaultOptions,
-    onSubmit,
-    discovery,
-  );
+  const submission = useSelectedSubmission(defaultOptions, onSubmit, discovery);
+  const { busy, adding, error, setError, addSelected } = submission;
   return (
     <form
       className="download-dialog-sheet"
@@ -342,7 +340,11 @@ export function PageDiscoveryForm({ defaultOptions, onSubmit, onBack, onClose }:
         </p>
       ) : null}
       <footer>
-        <span>{discovery.selected.size} of 50 selected</span>
+        <DownloadUrlListExport
+          selected={discovery.selected}
+          disabled={busy}
+          limit={DISCOVERY_SELECTION_LIMIT}
+        />
         <button
           className="primary-button"
           type="button"
