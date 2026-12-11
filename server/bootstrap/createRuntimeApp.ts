@@ -13,6 +13,7 @@ import type { ServerRpcDependencies } from "../rpc/serverRouter.js";
 import { retryDownloadJob } from "../application/jobs/retryDownloadJob.js";
 import { getArchiveManifest } from "../application/jobs/archiveSelection.js";
 import { discoverLinkedPages, discoverPage } from "../application/discovery/discoverPage.js";
+import { discoverSizes } from "../application/discovery/discoverSizes.js";
 import {
   groupHttpArchiveDownloads,
   httpVolumeSources,
@@ -93,6 +94,7 @@ export function createRuntimeApp(deps: Dependencies) {
         deps.sanitizeJob(deps.submitArchivePassword(id, password)),
       discoverPage,
       discoverLinkedPages,
+      discoverSizes,
       nestedArchives: deps.nestedArchives,
       archives: archiveActions(deps),
       storage: deps.storage,

@@ -3,6 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { pageCrawlSchema, pageDiscoverySchema } from "../../../../shared/contracts";
 import { workspaceRpc } from "../../services/orpcClient";
 
+import { useDiscoverySizes } from "./useDiscoverySizes";
+
 export const DISCOVERY_SELECTION_LIMIT = 50;
 
 const emptyFilters = { name: "", type: "", include: "", exclude: "" };
@@ -12,6 +14,7 @@ export function usePageDiscovery() {
   const [crawlDepth, setCrawlDepth] = useState<CrawlDepth>(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(0);
+  const size = useDiscoverySizes(() => setPage(0));
   const [filters, setFilters] = useState(emptyFilters);
   const controller = useRef<AbortController | null>(null);
   const inspection = useMutation({
@@ -43,6 +46,7 @@ export function usePageDiscovery() {
     clearSelection();
     setPage(0);
     setFilters(emptyFilters);
+    size.reset();
   };
   const updateFilter = (key: keyof typeof emptyFilters, value: string) => {
     setFilters((previous) => ({ ...previous, [key]: value }));
@@ -65,6 +69,7 @@ export function usePageDiscovery() {
       return next.size <= DISCOVERY_SELECTION_LIMIT ? next : previous;
     });
   return {
+    size,
     filters,
     updateFilter,
     selectMatches,

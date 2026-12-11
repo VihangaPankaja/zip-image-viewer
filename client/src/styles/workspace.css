@@ -863,7 +863,8 @@
   min-height: var(--control-height);
 }
 
-.discovery-patterns summary {
+.discovery-patterns summary,
+.discovery-size-options summary {
   align-content: center;
   min-height: var(--control-height);
   color: var(--text);
@@ -911,8 +912,22 @@
   padding-block-start: var(--space-4);
 }
 
-.discovery-patterns .discovery-meta {
+.discovery-patterns .discovery-meta,
+.discovery-size-options .discovery-meta {
   margin-block: var(--space-2);
+}
+
+.discovery-size-options .discovery-filter-fields {
+  margin-block-start: var(--space-3);
+}
+
+.discovery-unknown-size {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
 }
 
 .discovery-pagination {

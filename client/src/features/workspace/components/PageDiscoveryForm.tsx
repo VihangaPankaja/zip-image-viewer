@@ -9,9 +9,12 @@ import {
 } from "./DiscoveryCrawlControls";
 import type { PageDiscovery } from "../../../../../shared/contracts";
 import type { DownloadOptions } from "../../../types/download";
+import { discoverySizeLabel, discoverySizeRange } from "../discoverySizeRange";
 import { matchesDiscoveryPattern } from "../discoveryPatterns";
 import { DISCOVERY_SELECTION_LIMIT, usePageDiscovery } from "../usePageDiscovery";
 import { CandidatePatterns } from "./CandidatePatterns";
+import { DiscoveryPagination } from "./DiscoveryPagination";
+import { DiscoverySizeOptions } from "./DiscoverySizeOptions";
 
 type Props = {
   defaultOptions: DownloadOptions;
@@ -68,7 +71,8 @@ function CandidateRow({
         </span>
         <span className="discovery-meta">
           {item.kind === "file" ? "File candidate" : "Page / unconfirmed"} · {item.type} ·{" "}
-          {item.confidence} confidence · Size unknown
+          {item.confidence} confidence ·{" "}
+          {discoverySizeLabel(discovery.size.results.get(item.url) ?? item.sizeBytes)}
         </span>
       </span>
     </label>
@@ -79,11 +83,13 @@ function CandidateFilters({
   discovery,
   types,
   matches,
+  nameMatches,
   busy,
 }: {
   discovery: Discovery;
   types: string[];
   matches: Candidate[];
+  nameMatches: Candidate[];
   busy: boolean;
 }) {
   const missing = matches.filter((item) => !discovery.selected.has(item.url));
@@ -122,6 +128,7 @@ function CandidateFilters({
         </label>
       </div>
       <CandidatePatterns discovery={discovery} busy={busy} />
+      <DiscoverySizeOptions size={discovery.size} candidates={nameMatches} busy={busy} />
       <div className="discovery-filter-actions">
         <button
           className="ghost-button"
@@ -151,52 +158,21 @@ function CandidateFilters({
   );
 }
 
-function CandidatePagination({
-  discovery,
-  total,
-  busy,
-}: {
-  discovery: Discovery;
-  total: number;
-  busy: boolean;
-}) {
-  if (total <= PAGE_SIZE) return null;
-  const start = discovery.page * PAGE_SIZE;
-  return (
-    <nav className="discovery-pagination" aria-label="Link pages">
-      <button
-        className="ghost-button"
-        type="button"
-        disabled={!discovery.page || busy}
-        onClick={() => discovery.setPage(discovery.page - 1)}
-      >
-        Previous links
-      </button>
-      <span>
-        {start + 1}–{Math.min(start + PAGE_SIZE, total)} of {total}
-      </span>
-      <button
-        className="ghost-button"
-        type="button"
-        disabled={start + PAGE_SIZE >= total || busy}
-        onClick={() => discovery.setPage(discovery.page + 1)}
-      >
-        Next links
-      </button>
-    </nav>
-  );
-}
-
 function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolean }) {
   const data = discovery.inspection.data;
   if (!data) return null;
-  const matches = matchingCandidates(data.items, discovery.filters);
+  const nameMatches = matchingCandidates(data.items, discovery.filters);
+  const range = discoverySizeRange(discovery.size.range);
+  const matches = nameMatches.filter((item) =>
+    range.matches(discovery.size.results.get(item.url) ?? item.sizeBytes),
+  );
   const types = [
     ...new Set(data.items.filter((item) => item.kind === "file").map((item) => item.type)),
   ].sort();
-  const visible = Object.values(discovery.filters).some((value) => value.trim())
-    ? matches
-    : data.items;
+  const visible =
+    range.active || Object.values(discovery.filters).some((value) => value.trim())
+      ? matches
+      : data.items;
   const crawl = isCrawlResult(data);
   const ordered = crawl ? [...groupDiscoveryCandidates(visible).values()].flat() : visible;
   const start = discovery.page * PAGE_SIZE;
@@ -221,10 +197,22 @@ function CandidateList({ discovery, busy }: { discovery: Discovery; busy: boolea
         <p>Showing the first 500 links. Inspect a more specific page to find others.</p>
       ) : null}
       {types.length > 0 ? (
-        <CandidateFilters discovery={discovery} types={types} matches={matches} busy={busy} />
+        <CandidateFilters
+          discovery={discovery}
+          types={types}
+          matches={matches}
+          nameMatches={nameMatches}
+          busy={busy}
+        />
       ) : null}
       {crawl ? <DiscoveryCrawlGroups items={pageItems} renderItem={row} /> : pageItems.map(row)}
-      <CandidatePagination discovery={discovery} total={visible.length} busy={busy} />
+      <DiscoveryPagination
+        page={discovery.page}
+        pageSize={PAGE_SIZE}
+        setPage={discovery.setPage}
+        total={visible.length}
+        busy={busy}
+      />
     </section>
   );
 }
@@ -288,7 +276,7 @@ function PageSearch({ discovery, busy }: { discovery: Discovery; busy: boolean }
       <p className="discovery-meta">
         {discovery.crawlDepth
           ? "Only inspects public HTML pages on this site. Files are not downloaded during inspection."
-          : "Inspects one public HTML page. File types are hints; sizes stay unknown until download."}
+          : "Inspects one public HTML page. File types are hints, and size checks are optional."}
       </p>
       {discovery.inspection.isPending ? (
         <button type="button" className="ghost-button" onClick={discovery.cancel}>

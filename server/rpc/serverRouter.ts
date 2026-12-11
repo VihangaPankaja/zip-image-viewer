@@ -13,6 +13,7 @@ import {
   type SessionStorage,
   type ArchiveManifest,
   type PageDiscovery,
+  type DiscoveredFileSizes,
   type PageCrawl,
 } from "../../shared/contracts.js";
 
@@ -22,6 +23,7 @@ export type ServerRpcDependencies = {
   supplyVolumes: (_id: string, _urls: string[]) => Job;
   submitArchivePassword: (_id: string, _password: string) => Job;
   discoverPage: (_url: string, _signal?: AbortSignal) => Promise<PageDiscovery>;
+  discoverSizes: (_urls: readonly string[], _signal?: AbortSignal) => Promise<DiscoveredFileSizes>;
   discoverLinkedPages: (
     _url: string,
     _maxDepth: number,
@@ -154,12 +156,15 @@ function createJobsRouter(deps: ServerRpcDependencies) {
 }
 
 function createDiscoveryRouter(
-  deps: Pick<ServerRpcDependencies, "discoverPage" | "discoverLinkedPages">,
+  deps: Pick<ServerRpcDependencies, "discoverPage" | "discoverLinkedPages" | "discoverSizes">,
 ) {
   const contract = implement(serverContract.discovery);
   return contract.router({
     inspect: contract.inspect.handler(({ input, signal }) =>
       applicationResult(() => deps.discoverPage(input.url, signal)),
+    ),
+    sizes: contract.sizes.handler(({ input, signal }) =>
+      applicationResult(() => deps.discoverSizes(input.urls, signal)),
     ),
     crawl: contract.crawl.handler(({ input, signal }) =>
       applicationResult(() => deps.discoverLinkedPages(input.url, input.maxDepth, signal)),

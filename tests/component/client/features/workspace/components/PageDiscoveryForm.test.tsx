@@ -7,7 +7,10 @@ import { DEFAULT_DOWNLOAD_OPTIONS } from "../../../../../../client/src/lib/appCo
 
 vi.mock("../../../../../../client/src/services/orpcClient", () => ({
   workspaceRpc: {
-    discovery: { inspect: { call: vi.fn(), mutationOptions: () => ({}) } },
+    discovery: {
+      inspect: { call: vi.fn(), mutationOptions: () => ({}) },
+      sizes: { call: vi.fn(), mutationOptions: () => ({}) },
+    },
   },
 }));
 
