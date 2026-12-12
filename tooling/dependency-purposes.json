@@ -1,5 +1,6 @@
 {
   "7zip-bin": "Bundled archive extraction and listing executable",
+  "@fontsource-variable/manrope": "Self-hosted variable font for workspace text and controls",
   "@orpc/client": "Typed RPC requests from the client",
   "@orpc/contract": "Shared RPC endpoint definitions",
   "@orpc/react-query": "RPC integration with TanStack Query",
