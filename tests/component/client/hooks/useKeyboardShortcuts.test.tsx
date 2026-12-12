@@ -27,6 +27,19 @@ describe("useKeyboardShortcuts", () => {
     return { setSelectedPath, video };
   }
 
+  it("keeps navigation available when character shortcuts are disabled", () => {
+    const setSlideshowOpen = vi.fn();
+    const { setSelectedPath } = renderShortcuts({
+      selectedKind: "image",
+      keyboardSettings: { singleKeys: false },
+      setSlideshowOpen,
+    });
+    for (const key of ["f", "ArrowRight", "Enter"])
+      window.dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true }));
+    expect(setSelectedPath).toHaveBeenCalledWith("next.mp4");
+    expect(setSlideshowOpen).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("reserves modified F for the browser and opens an image with unmodified F", () => {
     const setSlideshowOpen = vi.fn();
     renderShortcuts({ selectedKind: "image", setSlideshowOpen });

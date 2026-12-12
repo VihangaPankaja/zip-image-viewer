@@ -35,6 +35,7 @@ export function WorkspaceFiles({ controller }: ViewProps) {
           sessionId={session?.id}
           exportSelection={controller.exportSelection}
           rootNode={selection.sortedTree}
+          thumbnails={selection.currentFolderImageItems}
           selectedPath={selectedPath}
           onSelect={(node) => {
             if (node.type === "file") {
@@ -82,6 +83,7 @@ export function WorkspacePreview({ controller }: ViewProps) {
     );
   return (
     <>
+      {state.error ? <p role="alert">{state.error}</p> : null}
       <WorkspaceArchiveAction controller={controller} />
       <PreviewContent
         {...selection}
@@ -169,6 +171,20 @@ export function WorkspaceMetadata({ controller }: ViewProps) {
           <dt>Path</dt>
           <dd>{selected?.path || "Select a file to inspect its metadata."}</dd>
         </div>
+        {selected?.type === "file" ? (
+          <>
+            <div>
+              <dt>Size</dt>
+              <dd>{formatBytes(selected.size ?? 0)}</dd>
+            </div>
+            {selected.modifiedAt ? (
+              <div>
+                <dt>Modified</dt>
+                <dd>{formatDate(selected.modifiedAt)}</dd>
+              </div>
+            ) : null}
+          </>
+        ) : null}
         {state.activeJob ? (
           <div>
             <dt>Status</dt>
@@ -176,7 +192,7 @@ export function WorkspaceMetadata({ controller }: ViewProps) {
           </div>
         ) : null}
       </dl>
-      {state.error ? <p role="alert">{state.error}</p> : null}
+
       {state.session ? (
         <button
           className="ghost-button"

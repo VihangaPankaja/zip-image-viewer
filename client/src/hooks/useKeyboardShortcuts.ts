@@ -3,6 +3,7 @@ import { getImageNavigationTarget } from "../features/workspace/imageNavigation"
 import { toggleVideoFullscreen } from "../features/player/videoFullscreen";
 
 type KeyboardSettings = {
+  singleKeys?: boolean;
   jumpSeconds?: number;
   rateStep?: number;
 };
@@ -80,6 +81,11 @@ function handleKeyboardShortcut(event: KeyboardEvent, context: UseKeyboardShortc
   const readerNavigation = context.slideshowOpen && target?.matches("[data-image-navigation]");
   if (
     event.defaultPrevented ||
+    event.isComposing ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    (context.keyboardSettings.singleKeys === false && event.key.length === 1) ||
     (document.querySelector("dialog[open]") && !context.slideshowOpen) ||
     (!readerNavigation &&
       !isFullscreenToggleSeek(event, target) &&

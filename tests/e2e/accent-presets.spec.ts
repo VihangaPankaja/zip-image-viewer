@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { measureThemeContrast } from "./helpers/themeContrast";
 import { tapVisibleTarget } from "./touch";
 
-for (const accent of ["teal", "blue", "violet", "amber", "rose"]) {
+for (const accent of ["teal", "blue", "violet", "amber", "rose", "lime"]) {
   test(`${accent} passes text, hover, selection and focus contrast in every palette`, async ({
     page,
   }) => {
@@ -41,7 +41,10 @@ for (const accent of ["teal", "blue", "violet", "amber", "rose"]) {
       localStorage.setItem("zip-image-viewer-dark-surface", "amoled");
       localStorage.setItem("zip-image-viewer-accent", value);
     }, accent);
-    await page.route("**/src/main.tsx", (route) => route.abort());
+    await page.route(
+      (url) => url.pathname === "/src/main.tsx",
+      (route) => route.abort(),
+    );
     await page.goto("/");
     await expect(page.locator("#root")).toBeEmpty();
     await expect(page.locator("html")).toHaveAttribute("data-accent", accent);
@@ -89,7 +92,10 @@ test("missing and invalid accents keep existing theme and surface preferences", 
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
   await page.evaluate(() => localStorage.setItem("zip-image-viewer-accent", "invalid"));
-  await page.route("**/src/main.tsx", (route) => route.abort());
+  await page.route(
+    (url) => url.pathname === "/src/main.tsx",
+    (route) => route.abort(),
+  );
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -122,7 +128,7 @@ test("accent labels work with touch at a narrow viewport", async ({ browser }) =
   const page = await context.newPage();
   await page.goto("/");
   await tapVisibleTarget(page.getByRole("button", { name: "Settings", exact: true }));
-  for (const accent of ["Teal", "Blue", "Violet", "Amber", "Rose"]) {
+  for (const accent of ["Teal", "Blue", "Violet", "Amber", "Rose", "Lime"]) {
     const label = page.locator(".theme-option").filter({ hasText: accent });
     await tapVisibleTarget(label);
     await expect(page.getByRole("radio", { name: accent, exact: true })).toBeChecked();

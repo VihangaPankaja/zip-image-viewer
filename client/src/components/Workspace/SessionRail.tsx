@@ -27,7 +27,6 @@ export function SessionRail({ activeId, onSelect, onOpenDownloads, sessions }: S
     <section className="session-rail" aria-labelledby="sessions-title">
       <div className="session-rail-heading">
         <div>
-          <p className="panel-label">Workspace</p>
           <h2 id="sessions-title">Sessions</h2>
         </div>
         <span className="session-count">{sessions.length}</span>
@@ -59,11 +58,6 @@ export function SessionRail({ activeId, onSelect, onOpenDownloads, sessions }: S
           ))}
         </ol>
       )}
-      {sessions.length > 0 ? (
-        <button className="ghost-button" type="button" onClick={onOpenDownloads}>
-          Manage downloads
-        </button>
-      ) : null}
     </section>
   );
 }

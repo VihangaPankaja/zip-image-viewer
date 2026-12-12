@@ -35,6 +35,9 @@ importers:
       7zip-bin:
         specifier: ^5.2.0
         version: 5.2.0
+      '@fontsource-variable/manrope':
+        specifier: 5.3.2
+        version: 5.3.2
       '@orpc/client':
         specifier: ^1.17.3
         version: 1.17.3
@@ -501,6 +504,9 @@ packages:
     resolution: {integrity: sha512-p/0mW2PXIqZ/esLtqk5k+j3d/O7T15JoJiOSzn7v4kQ+GigF6eJVmk4O2R64saedzI5Wm58p2fTOIuJsj2uerg==}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/manrope@5.3.2':
+    resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4035,6 +4041,8 @@ snapshots:
 
   '@fallow-cli/win32-x64-msvc@3.54.0':
     optional: true
+
+  '@fontsource-variable/manrope@5.3.2': {}
 
   '@img/colour@1.1.0': {}
 

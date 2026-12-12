@@ -9,10 +9,10 @@
   gap: var(--space-2);
   min-height: var(--control-height);
   padding: var(--control-padding);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--workspace-divider);
+  border-radius: 999px;
   color: var(--text);
-  background: transparent;
+  background: var(--workspace-raised);
   text-decoration: none;
   transition:
     background-color var(--transition-fast),
@@ -34,8 +34,9 @@
 }
 
 .primary-button {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: transparent;
+  border-radius: 999px;
+  background: linear-gradient(115deg, var(--accent), var(--accent-end));
   color: var(--accent-contrast);
   font-weight: 650;
 }
@@ -110,7 +111,7 @@ button:disabled,
   max-height: calc(100dvh - 48px);
   padding: 0;
   overflow: auto;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--workspace-divider);
   border-radius: var(--radius-lg);
   background: var(--bg-panel);
   color: var(--text);
@@ -133,7 +134,7 @@ button:disabled,
   margin: calc(-1 * var(--space-6));
   margin-block-end: var(--space-6);
   padding: var(--space-5) var(--space-6);
-  border-block-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--workspace-divider);
   background: var(--bg-panel);
 }
 
@@ -162,7 +163,7 @@ button:disabled,
   min-width: 0;
   margin: 0;
   padding: var(--space-4);
-  border: 1px solid var(--border);
+  border: 1px solid var(--workspace-divider);
   border-radius: var(--radius-md);
   background: var(--bg-inset);
 }
@@ -298,7 +299,7 @@ button:disabled,
   width: max-content;
   max-width: min(240px, 80vw);
   padding: 6px 9px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--workspace-divider);
   border-radius: var(--radius-sm);
   background: var(--bg-panel-strong);
   color: var(--text);
@@ -331,4 +332,67 @@ button:disabled,
   .theme-option:has(:focus-visible) {
     outline-color: CanvasText;
   }
+}
+
+.palette-options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.palette-grid {
+  margin-top: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
+  gap: var(--space-2);
+}
+
+.palette-grid button {
+  display: grid;
+  place-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: var(--bg-panel);
+  border-color: var(--workspace-divider);
+  font-weight: 650;
+}
+
+.palette-grid button:is(:hover, [aria-pressed="true"]) {
+  background: var(--surface-highlight);
+  border-color: var(--accent);
+}
+
+.palette-grid button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+[data-palette="Tide"] {
+  --swatch: var(--tide);
+}
+[data-palette="Iris"] {
+  --swatch: var(--iris);
+}
+[data-palette="Ember"] {
+  --swatch: var(--ember);
+}
+[data-palette="Pearl"] {
+  --swatch: var(--pearl);
+}
+[data-palette="Onyx"] {
+  --swatch: var(--onyx);
+}
+
+.palette-grid span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow:
+    -14px 0 color-mix(in srgb, var(--swatch) 30%, var(--media-black)),
+    14px 0 color-mix(in srgb, var(--swatch) 60%, var(--media-caption-text));
+}
+
+dialog::backdrop {
+  backdrop-filter: blur(6px);
 }

@@ -7,6 +7,14 @@ const THEME_OPTIONS = [
   { value: "dark", label: "Dark", Icon: Moon },
 ] as const;
 
+const presets = [
+  ["Tide", "dark", "charcoal", "teal"],
+  ["Iris", "dark", "charcoal", "violet"],
+  ["Ember", "dark", "charcoal", "amber"],
+  ["Pearl", "light", "charcoal", "blue"],
+  ["Onyx", "dark", "amoled", "lime"],
+] as const;
+
 type AccentSettings = {
   accent: Accent;
   setAccent: (value: Accent) => void;
@@ -19,7 +27,7 @@ function AccentConfiguration(props: AccentSettings) {
       <legend>Accent</legend>
       <p className="settings-hint">Used in both light and dark themes.</p>
       <div className="theme-options accent-choices">
-        {(["teal", "blue", "violet", "amber", "rose"] as const).map((value) => (
+        {(["teal", "blue", "violet", "amber", "rose", "lime"] as const).map((value) => (
           <label className="theme-option" key={value}>
             <input
               type="radio"
@@ -87,6 +95,31 @@ export function AppearanceConfiguration(
         </div>
       </fieldset>
       <AccentConfiguration {...props} />
+      <fieldset className="palette-options">
+        <legend>Color presets</legend>
+        <div className="palette-grid">
+          {presets.map(([name, theme, surface, accent]) => (
+            <button
+              type="button"
+              key={name}
+              data-palette={name}
+              aria-pressed={
+                props.theme === theme &&
+                props.accent === accent &&
+                (theme === "light" || props.darkSurface === surface)
+              }
+              onClick={() => {
+                props.setTheme(theme);
+                if (theme === "dark") props.setDarkSurface(surface);
+                props.setAccent(accent);
+              }}
+            >
+              <span aria-hidden="true" />
+              {name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
     </fieldset>
   );
 }

@@ -48,11 +48,11 @@ for (const width of [320, 375, 768, 1440]) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("body")).toHaveCSS(
         "color",
-        theme === "light" ? "rgb(25, 44, 56)" : "rgb(242, 242, 243)",
+        theme === "light" ? "rgb(25, 43, 68)" : "rgb(238, 249, 248)",
       );
-      await expect(page.getByRole("heading", { name: "Transfer desk" })).toHaveCSS(
+      await expect(page.getByRole("heading", { name: "ZIP Image Viewer" })).toHaveCSS(
         "color",
-        theme === "light" ? "rgb(25, 44, 56)" : "rgb(242, 242, 243)",
+        theme === "light" ? "rgb(25, 43, 68)" : "rgb(238, 249, 248)",
       );
       await expectNoHorizontalOverflow(page);
       await page.screenshot({

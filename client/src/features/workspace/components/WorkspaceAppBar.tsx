@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { Archive, CircleHelp, Download, FolderTree, HardDrive, Plus, Settings } from "lucide-react";
+import { Layers, CircleHelp, Download, FolderTree, HardDrive, Plus, Settings } from "lucide-react";
 
 export type WorkspaceView = "downloads" | "explore";
 const workspaceTabs = [
@@ -53,11 +53,10 @@ export function WorkspaceAppBar({
     <div className="workspace-appbar">
       <div className="workspace-brand" aria-label="ZIP Image Viewer">
         <span className="workspace-brand-mark" aria-hidden="true">
-          <Archive size={17} strokeWidth={1.8} />
+          <Layers size={30} strokeWidth={1.8} />
         </span>
         <div>
-          <p className="panel-label">ZIP Image Viewer</p>
-          <h1>Transfer desk</h1>
+          <h1>ZIP Image Viewer</h1>
         </div>
       </div>
       <div className="workspace-tabs" role="tablist" aria-label="Workspace">
@@ -71,6 +70,7 @@ export function WorkspaceAppBar({
             className={activeView === view ? "active" : ""}
             type="button"
             role="tab"
+            title={label}
             aria-selected={activeView === view}
             aria-controls={`workspace-tabpanel-${view}`}
             tabIndex={activeView === view ? 0 : -1}
@@ -78,7 +78,7 @@ export function WorkspaceAppBar({
             onKeyDown={(event) => navigateTabs(event, view)}
           >
             <Icon size={16} aria-hidden="true" />
-            {label}
+            <span>{label}</span>
           </button>
         ))}
       </div>

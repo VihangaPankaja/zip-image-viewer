@@ -18,14 +18,14 @@ Media backdrop and caption tokens keep their colors in both themes.
 - Keep Light, Charcoal and AMOLED readable. System appearance follows the OS;
   `data-dark-surface` selects the saved dark palette. Dialogs and popovers inherit
   the root tokens. Use `--focus` for focus outlines.
-- `data-accent` selects Teal, Blue, Violet, Amber or Rose independently of mode and
+- `data-accent` selects Teal, Blue, Violet, Amber, Rose or Lime independently of mode and
   dark surfaces. Use the shared accent, hover, contrast and selection tokens;
   keep success and error colors independent of the accent.
 - Pair status color with text. Use a visible focus outline.
 - Use the existing spacing scale, borders and radii.
 - Use the shared control minimum: 36px for desktop pointers and 44px on touch
   or phone layouts. Give icon-only controls accessible names.
-- Use local system fonts. Keep metadata secondary to filenames and actions.
+- Use locally bundled Manrope with system fallbacks. Keep metadata secondary to filenames and actions.
 
 ## Layout
 

@@ -2,7 +2,7 @@ import { DEFAULT_DOWNLOAD_OPTIONS } from "../../lib/appConstants";
 import { clampNumber, normalizeDownloadOptions } from "../../lib/downloadOptions";
 import type { DownloadOptions } from "../../types/download";
 
-export type KeyboardSettings = { jumpSeconds: number; rateStep: number };
+export type KeyboardSettings = { singleKeys?: boolean; jumpSeconds: number; rateStep: number };
 export type ExplorerColumns = {
   type: boolean;
   size: boolean;
@@ -50,6 +50,7 @@ export function readKeyboardSettings(): KeyboardSettings {
   const jump = value?.jumpSeconds;
   const rate = value?.rateStep;
   return {
+    ...(value?.singleKeys === false ? { singleKeys: false } : {}),
     jumpSeconds: clampNumber(
       typeof jump === "string" || typeof jump === "number" ? jump : 5,
       1,

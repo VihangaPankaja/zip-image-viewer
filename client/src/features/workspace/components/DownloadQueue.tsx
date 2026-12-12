@@ -1,3 +1,4 @@
+import { queueGroup, QueueFilters } from "./QueueFilters";
 import { DownloadListStatus, DownloadReorderError } from "./DownloadListStatus";
 import { TorrentReviewAction } from "./TorrentFileDialog";
 import { ArchiveReviewAction } from "./ArchiveFileDialog";
@@ -6,7 +7,7 @@ import { ArchiveVolumesAction } from "./ArchiveVolumesAction";
 import { DownloadRetryAction, DownloadRetryReport } from "./DownloadRetryActions";
 import { useMemo, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
-import { formatEta, formatSpeed, formatTransferBytes } from "../../../lib/formatterUtils";
+import { DownloadTelemetry } from "./DownloadTelemetry";
 import { downloadTitle, type QueueRetryActions } from "../useQueueRetryActions";
 
 type DownloadManagerProps = {
@@ -133,83 +134,6 @@ function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps
   );
 }
 
-function DownloadTelemetry({ job }: { job: Job }) {
-  const extraction = job.extraction;
-  if (extraction)
-    return (
-      <dl className="download-telemetry">
-        <div>
-          <dt>Verified entries</dt>
-          <dd>
-            {extraction.completedEntries} / {extraction.totalEntries ?? "unknown"} files
-          </dd>
-        </div>
-        <div>
-          <dt>Expanded</dt>
-          <dd>
-            {formatTransferBytes(extraction.expandedBytes)} /{" "}
-            {extraction.totalExpandedBytes === null
-              ? "unknown"
-              : formatTransferBytes(extraction.totalExpandedBytes)}
-          </dd>
-        </div>
-        {extraction.currentEntry ? (
-          <div className="download-current-entry">
-            <dt>Current entry</dt>
-            <dd>{extraction.currentEntry}</dd>
-          </div>
-        ) : null}
-      </dl>
-    );
-  return (
-    <dl className="download-telemetry">
-      <div>
-        <dt>{job.sourceKind === "local" ? "Uploaded to server" : "Transferred"}</dt>
-        <dd>
-          {formatTransferBytes(job.downloadedBytes)} /{" "}
-          {job.reportedSize ? formatTransferBytes(job.reportedSize) : "—"}
-        </dd>
-      </div>
-      <div>
-        <dt>Speed</dt>
-        <dd>{formatSpeed(job.downloadSpeedBytesPerSec)}</dd>
-      </div>
-      <div>
-        <dt>ETA</dt>
-        <dd>{job.etaSeconds == null ? "—" : formatEta(job.etaSeconds)}</dd>
-      </div>
-      <div>
-        <dt>Retries</dt>
-        <dd>
-          {job.retryCount} / {job.maxRetries === -1 ? "∞" : job.maxRetries}
-        </dd>
-      </div>
-      {job.sourceKind === "http" ? (
-        <div>
-          <dt>HTTP threads</dt>
-          <dd>
-            {job.threadMode} · {String(job.threadCount)}
-          </dd>
-        </div>
-      ) : null}
-      {job.sourceKind === "torrent" ? (
-        <>
-          <div>
-            <dt>Peers</dt>
-            <dd>{job.peerCount}</dd>
-          </div>
-          <div>
-            <dt>Uploaded</dt>
-            <dd>
-              {formatTransferBytes(job.uploadedBytes)} · {formatSpeed(job.uploadSpeedBytesPerSec)}
-            </dd>
-          </div>
-        </>
-      ) : null}
-    </dl>
-  );
-}
-
 function DownloadRow({
   job,
   index,
@@ -286,6 +210,10 @@ export function DownloadManager(props: DownloadManagerProps) {
     [props.jobs],
   );
   const ids = jobs.map(({ id }) => id);
+  const [filter, setFilter] = useState("All");
+  const visible = jobs
+    .map((job, index) => ({ job, index }))
+    .filter(({ job }) => filter === "All" || queueGroup(job.status) === filter);
   const { retry } = props;
   const [draggedId, setDraggedId] = useState("");
   const [reorderError, setReorderError] = useState("");
@@ -315,6 +243,12 @@ export function DownloadManager(props: DownloadManagerProps) {
         </div>
         <DownloadRetryAction retry={retry} />
       </header>
+      <QueueFilters
+        total={jobs.length}
+        count={visible.length}
+        filter={filter}
+        setFilter={setFilter}
+      />
       <DownloadRetryReport retry={retry} />
       <DownloadReorderError error={reorderError} />
       <DownloadListStatus
@@ -325,7 +259,7 @@ export function DownloadManager(props: DownloadManagerProps) {
       />
       {jobs.length ? (
         <ol className="download-list">
-          {jobs.map((job, index) => (
+          {visible.map(({ job, index }) => (
             <DownloadRow
               key={job.id}
               {...props}

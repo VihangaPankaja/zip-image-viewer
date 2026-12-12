@@ -8,7 +8,7 @@ test("manages downloads and opens the Explore workspace", async ({ page }, testI
   });
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Transfer desk" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ZIP Image Viewer" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Downloads" })).toHaveAttribute(
     "aria-selected",
     "true",

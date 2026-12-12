@@ -19,6 +19,11 @@ export function WorkspaceHelp({ onClose }: { onClose: () => void }) {
         <div className="workspace-help">
           <h3>Navigation</h3>
           <p>
+            Use F6 or Shift+F6 to move between workspace regions. Tab and Shift+Tab move through
+            controls. Use the arrow keys on workspace tabs. Press A to add downloads, / to search an
+            open archive, or ? for help. Turn off single-key shortcuts in Settings.
+          </p>
+          <p>
             Browser Back and Forward restore the selected session, file and filters. Archive
             breadcrumbs return to the parent file. Downloads keeps the current preview available.
           </p>

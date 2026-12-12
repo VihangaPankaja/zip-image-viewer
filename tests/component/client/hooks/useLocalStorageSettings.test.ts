@@ -113,7 +113,7 @@ it("keeps settings usable when browser storage is unavailable", () => {
   expect(settings.result.current.accentSaveError).toBe(true);
 });
 
-it.each(["teal", "blue", "violet", "amber", "rose"] as const)(
+it.each(["teal", "blue", "violet", "amber", "rose", "lime"] as const)(
   "restores %s independently of existing mode and surface settings",
   (accent) => {
     localStorage.setItem("zip-image-viewer-theme", "dark");

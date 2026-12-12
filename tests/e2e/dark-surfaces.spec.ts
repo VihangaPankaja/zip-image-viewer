@@ -16,7 +16,7 @@ for (const width of [390, 820, 1440, 2560]) {
       await expect(page.locator("html")).toHaveAttribute("data-dark-surface", surface);
       await expect(page.locator("body")).toHaveCSS(
         "background-color",
-        surface === "amoled" ? "rgb(5, 5, 5)" : "rgb(17, 18, 20)",
+        surface === "amoled" ? "rgb(0, 0, 0)" : "rgb(11, 19, 24)",
       );
       const ratios = await measureThemeContrast(page);
       for (const { pair, ratio, minimum } of ratios)
@@ -41,7 +41,7 @@ for (const width of [390, 820, 1440, 2560]) {
       await dialog.getByRole("combobox", { name: "Default sort", exact: true }).focus();
       await expect(dialog.getByRole("combobox", { name: "Default sort", exact: true })).toHaveCSS(
         "background-color",
-        surface === "amoled" ? "rgb(11, 11, 12)" : "rgb(24, 25, 27)",
+        surface === "amoled" ? "rgb(11, 11, 12)" : "rgb(16, 27, 33)",
       );
       await page.keyboard.press("Escape");
       await page.emulateMedia({ forcedColors: "active" });
@@ -68,17 +68,17 @@ test("dark surfaces persist across mode changes, reload and OS changes", async (
   const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
   await dialog.getByText("AMOLED", { exact: true }).click();
   await dialog.getByText("Light", { exact: true }).click();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(240, 244, 246)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(233, 239, 246)");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveAttribute("data-dark-surface", "amoled");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await dialog.getByText("System", { exact: true }).click();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(5, 5, 5)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(5, 5, 5)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
 test("startup applies saved surface before React loads", async ({ page }) => {
@@ -86,7 +86,10 @@ test("startup applies saved surface before React loads", async ({ page }) => {
     localStorage.setItem("zip-image-viewer-theme", "dark");
     localStorage.setItem("zip-image-viewer-dark-surface", "amoled");
   });
-  await page.route("**/src/main.tsx", (route) => route.abort());
+  await page.route(
+    (url) => url.pathname === "/src/main.tsx",
+    (route) => route.abort(),
+  );
   await page.goto("/");
   await expect(page.locator("#root")).toBeEmpty();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -108,5 +111,5 @@ test("dark surface controls remain usable when storage is blocked", async ({ pag
   await expect(page.locator("html")).toHaveAttribute("data-dark-surface", "charcoal");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByText("AMOLED", { exact: true }).click();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(5, 5, 5)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
