@@ -44,6 +44,8 @@ export function WorkspaceFiles({ controller }: ViewProps) {
             }
           }}
           filters={{
+            sort: controller.state.sortMode,
+            onSort: controller.state.setSortMode,
             search: controller.state.search,
             mediaType: controller.state.mediaType,
             onSearch: (value) => controller.state.setSearch(value.slice(0, 200)),

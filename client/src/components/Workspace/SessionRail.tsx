@@ -1,3 +1,5 @@
+import { useRef, useState } from "react";
+import { FolderArchive, ChevronsUpDown } from "lucide-react";
 import type { LivePreview } from "../../features/workspace/workspaceRail";
 
 type SessionRailState = "downloading" | "ready";
@@ -12,6 +14,7 @@ export type SessionRailItem = {
 
 type SessionRailProps = {
   activeId: string;
+  total?: string;
   onSelect: (id: string) => void;
   onOpenDownloads: () => void;
   sessions: readonly SessionRailItem[];
@@ -22,9 +25,41 @@ const stateLabels: Record<SessionRailState, string> = {
   ready: "Ready",
 };
 
-export function SessionRail({ activeId, onSelect, onOpenDownloads, sessions }: SessionRailProps) {
+export function SessionRail({
+  total,
+  activeId,
+  onSelect,
+  onOpenDownloads,
+  sessions,
+}: SessionRailProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const current = sessions.find((item) => item.id === activeId && item.state === "ready");
   return (
     <section className="session-rail" aria-labelledby="sessions-title">
+      {current ? (
+        <button
+          ref={trigger}
+          className="session-switch"
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          title="Switch session"
+        >
+          <FolderArchive aria-hidden="true" size={20} />
+          <span>
+            <strong>
+              <span className="visually-hidden">Switch session, </span>
+              {current.label}
+            </strong>
+            <small>
+              {current.detail}
+              {total ? " · " + total : ""}
+            </small>
+          </span>
+          <ChevronsUpDown aria-hidden="true" size={17} />
+        </button>
+      ) : null}
       <div className="session-rail-heading">
         <div>
           <h2 id="sessions-title">Sessions</h2>
@@ -47,7 +82,11 @@ export function SessionRail({ activeId, onSelect, onOpenDownloads, sessions }: S
                 type="button"
                 aria-current={session.id === activeId ? "true" : undefined}
                 title={session.label}
-                onClick={() => onSelect(session.id)}
+                onClick={() => {
+                  if (expanded) trigger.current?.focus();
+                  setExpanded(false);
+                  onSelect(session.id);
+                }}
               >
                 <span className={`session-state state-${session.state}`}>
                   {stateLabels[session.state]}

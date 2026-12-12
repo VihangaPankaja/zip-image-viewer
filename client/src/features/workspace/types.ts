@@ -44,6 +44,7 @@ type VideoHlsStatus = {
 };
 
 export type ImagePreviewProps = {
+  setSlideshowOpen?: (value: boolean) => void;
   currentFolderImageItems: ThumbnailItem[];
   currentFolderImages: string[];
   currentImageIndex: number;

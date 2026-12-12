@@ -1,8 +1,10 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { formatTransferBytes } from "../lib/formatterUtils";
+
 import { ChevronRight } from "lucide-react";
 import { TreeItemIcon } from "./TreeItemIcon";
 import { classifyNodeKind } from "../lib/mimeTypeSystem";
-import { MediaTypeFilter } from "./MediaTypeFilter";
+import { ExplorerTools } from "./ExplorerTools";
 import {
   handleTreeKeyDown,
   useTreeNavigation,
@@ -16,16 +18,20 @@ export type ExplorerNode = {
   path: string;
   type: "file" | "directory";
   extension?: string;
+  size?: number;
   children?: ExplorerNode[];
 };
 
 export type TreeExplorerProps = {
+  selectionAction?: ReactNode;
   thumbnails?: readonly { path: string; thumbnailUrl: string }[];
   selection?: { paths: ReadonlySet<string>; toggle: (_node: ExplorerNode) => void };
   rootNode: ExplorerNode | null;
   selectedPath: string;
   onSelect: (_node: ExplorerNode) => void;
   filters?: {
+    sort?: string;
+    onSort?: (value: string) => void;
     search: string;
     mediaType: string;
     onSearch: (value: string) => void;
@@ -42,6 +48,9 @@ type TreeItemProps = {
   selection: TreeExplorerProps["selection"];
 };
 
+function nodeKind(node: ExplorerNode) {
+  return node.type === "directory" ? "Folder" : node.extension || "file";
+}
 function TreeItem({ row, index, selectedPath, navigation, thumbnail, selection }: TreeItemProps) {
   const isExpanded = navigation.expanded.has(row.id);
   const isSelected = selection ? selection.paths.has(row.id) : row.id === selectedPath;
@@ -51,14 +60,15 @@ function TreeItem({ row, index, selectedPath, navigation, thumbnail, selection }
     else if (row.hasChildren) navigation.toggleExpanded(row.id);
     else navigation.onSelect(row.node);
   }
+  const size = row.node.size === undefined ? undefined : formatTransferBytes(row.node.size);
+  const sizeId = useId();
   return (
     <Item
-      ref={(element: HTMLElement | null) => {
-        navigation.setItemRef(index, element);
-      }}
+      aria-describedby={size ? sizeId : undefined}
+      ref={(element: HTMLElement | null) => navigation.setItemRef(index, element)}
       type={selection ? undefined : "button"}
       role="treeitem"
-      aria-label={`${row.node.name} ${row.node.type === "directory" ? "Folder" : row.node.extension || "file"}`}
+      aria-label={`${row.node.name} ${nodeKind(row.node)}`}
       aria-level={row.depth + 1}
       data-row-index={index}
       aria-posinset={row.position}
@@ -68,7 +78,7 @@ function TreeItem({ row, index, selectedPath, navigation, thumbnail, selection }
       aria-selected={isSelected}
       tabIndex={index === navigation.activeIndex ? 0 : -1}
       className={`tree-item ${isSelected ? "selected" : ""}`}
-      style={{ paddingInlineStart: `${6 + Math.min(row.depth, 6) * 10}px` }}
+      style={{ paddingInlineStart: `${6 + Math.max(0, Math.min(row.depth, 6) - 1) * 10}px` }}
       onFocus={() => navigation.setActiveIndex(index)}
       onClick={activate}
     >
@@ -108,8 +118,14 @@ function TreeItem({ row, index, selectedPath, navigation, thumbnail, selection }
         />
       </span>
       <span className="tree-item-label">{row.node.name}</span>{" "}
-      <span className="tree-item-meta">
-        {row.node.type === "directory" ? "Folder" : row.node.extension || "file"}
+      <span className="tree-item-meta" aria-hidden="true" data-size={size}>
+        {size ? (
+          <span className="visually-hidden" id={sizeId}>
+            {size}
+          </span>
+        ) : (
+          nodeKind(row.node)
+        )}
       </span>
     </Item>
   );
@@ -165,6 +181,7 @@ export function TreeExplorer({
   onSelect,
   filters,
   thumbnails,
+  selectionAction,
   selection,
 }: TreeExplorerProps) {
   const { density, setDensity, mediaType, search, query, filteredRoot, onSearch, onMediaType } =
@@ -201,6 +218,8 @@ export function TreeExplorer({
         onSearch={onSearch}
         mediaType={mediaType}
         onMediaType={onMediaType}
+        action={selectionAction}
+        filters={filters}
         density={density}
         onDensity={setDensity}
       />
@@ -270,61 +289,6 @@ function TreeWindow({
     </div>
   );
 }
-function ExplorerTools({
-  search,
-  onSearch,
-  mediaType,
-  onMediaType,
-  density,
-  onDensity,
-}: {
-  search: string;
-  onSearch: (search: string) => void;
-  mediaType: string;
-  onMediaType: (mediaType: string) => void;
-  density: string;
-  onDensity: (density: string) => void;
-}) {
-  const densityId = useId();
-  return (
-    <div className="explorer-tools">
-      <label className="explorer-search">
-        <span className="visually-hidden">Search explorer files</span>
-        <input
-          placeholder="Search files"
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowDown") return;
-            const item = event.currentTarget
-              .closest(".explorer-tools")
-              ?.parentElement?.querySelector<HTMLElement>(
-                '.tree-shell[tabindex="0"], .tree-item[tabindex="0"]',
-              );
-            if (item) {
-              event.preventDefault();
-              item.focus();
-            }
-          }}
-          type="search"
-          value={search}
-          onChange={(event) => onSearch(event.currentTarget.value)}
-        />
-      </label>
-      <MediaTypeFilter value={mediaType} onChange={onMediaType} />
-      <label className="explorer-density" htmlFor={densityId}>
-        Row density
-        <select
-          id={densityId}
-          value={density}
-          onChange={(event) => onDensity(event.currentTarget.value)}
-        >
-          <option value="compact">Compact</option>
-          <option value="comfortable">Comfortable</option>
-        </select>
-      </label>
-    </div>
-  );
-}
-
 function renderTreeItems(
   rows: FlatTreeItem[],
   start: number,

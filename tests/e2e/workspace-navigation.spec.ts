@@ -86,6 +86,7 @@ test("history restores file, session and filters; failed previews recover withou
   expect(trees).toBe(beforeBack);
   await page.goForward();
   await expect(page.getByText("Content of b.txt", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Switch session,/ }).click();
   await sessions.getByRole("button", { name: /Second library/ }).click();
   await expect(page.getByText("Content of a.txt", { exact: true })).toBeVisible();
   await page.goBack();
@@ -135,6 +136,7 @@ test("Back, Forward and reload preserve an early torrent video instead of the pr
   const sessions = page.getByRole("list", { name: "Sessions", exact: true });
   await sessions.getByRole("button", { name: /Ready Coastal collection/ }).click();
   await expect(page.getByText("Ready text", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Switch session,/ }).click();
   await sessions.getByRole("button", { name: torrent.torrentFiles[0].path }).click();
   const live = page.getByLabel("Early video preview", { exact: true });
   await expect(live).toHaveCount(1);

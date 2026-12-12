@@ -64,7 +64,11 @@ creation in other formats are outside this matrix.
 
 ## Download selected files and folders
 
-Open a ready session, choose **Select files**, then select file or folder rows.
+In **Explore**, choose the current session name to switch archives. On a phone,
+open **Files** and choose **Show sessions**. Search the file list, then use the
+controls below the search field to filter, sort or change row density.
+
+Choose **Select files** (the checklist icon), then select file or folder rows.
 Folders include all their contents, including files hidden by search or media
 filters. Use the folder arrow to expand or collapse while selecting. Arrow keys
 browse the tree; Space or Enter toggles the focused entry. Choose **Done selecting**

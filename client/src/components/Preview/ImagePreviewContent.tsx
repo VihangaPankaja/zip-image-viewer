@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import { CustomDropdown } from "../Common/CustomDropdown";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Play,
+  Maximize,
+  SlidersHorizontal,
+} from "lucide-react";
+
 import type { ImagePreviewProps } from "../../features/workspace/types";
 import { ImageThumbnails } from "./ImageThumbnails";
 import { PreviewImage } from "./PreviewImage";
@@ -62,17 +70,58 @@ function ImagePreviewToolbar({
           <Plus />
         </button>
       </div>
-      <CustomDropdown
-        id="preview-quality"
-        label="Preview quality"
-        value={props.previewQuality}
-        options={props.previewQualityOptions}
-        onChange={(value) => props.setPreviewQuality(String(value))}
-      />
+      <ImageOptions {...props} />
     </div>
   );
 }
 
+function ImageOptions(props: ImagePreviewProps) {
+  return (
+    <div className="image-view-options">
+      <label className="tree-tool" title="Preview quality">
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        <select
+          aria-label="Preview quality"
+          value={props.previewQuality}
+          onChange={(event) => props.setPreviewQuality(event.currentTarget.value)}
+        >
+          {props.previewQualityOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {props.setSlideshowOpen ? (
+        <button
+          type="button"
+          title="Slideshow"
+          aria-label="Slideshow"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            props.setSlideshowOpen?.(true);
+          }}
+        >
+          <Play size={17} />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        title="Maximize preview"
+        aria-label="Maximize preview"
+        onClick={(event) =>
+          void (
+            event.currentTarget.closest(".preview-panel") as {
+              requestFullscreen?: () => Promise<void>;
+            } | null
+          )?.requestFullscreen?.()
+        }
+      >
+        <Maximize size={17} />
+      </button>
+    </div>
+  );
+}
 function ZoomableImage(props: ImagePreviewProps) {
   const [scale, setScale] = useState({ path: props.selectedPath, value: 1 });
   const zoom = scale.path === props.selectedPath ? scale.value : 1;

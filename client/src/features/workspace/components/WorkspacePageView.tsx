@@ -1,6 +1,7 @@
+import { WorkspaceStatus, SidebarActions, sizeOfTree } from "./WorkspaceStatus";
 import { WorkspaceFiles, WorkspacePreview, WorkspaceMetadata } from "./WorkspacePanels";
 import { WorkspaceSettings } from "./WorkspaceSettings";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SessionStorageDialog } from "./SessionStorageDialog";
 import { SessionRail } from "../../../components/Workspace/SessionRail";
 import { formatBytes, formatDate } from "../../../lib/formatterUtils";
@@ -62,7 +63,8 @@ export function WorkspacePageView({ controller }: ViewProps) {
                 <WorkspaceBreadcrumbs controller={controller} />
               ) : null}
             </header>
-            <WorkspaceTabPanels controller={controller} />
+            <WorkspaceTabPanels controller={controller} onStorage={() => setStorageOpen(true)} />
+            {state.activeView === "explore" ? <WorkspaceStatus controller={controller} /> : null}
           </section>
         </main>
         <WorkspaceSettings controller={controller} />
@@ -85,7 +87,7 @@ export function WorkspacePageView({ controller }: ViewProps) {
   );
 }
 
-function WorkspaceTabPanels({ controller }: ViewProps) {
+function WorkspaceTabPanels({ controller, onStorage }: ViewProps & { onStorage: () => void }) {
   const { state } = controller;
   const file = controller.media.selection.selectedNode;
   return (
@@ -110,6 +112,12 @@ function WorkspaceTabPanels({ controller }: ViewProps) {
           mobilePane={state.mobilePane}
           onMobilePaneChange={state.setMobilePane}
           onOpenDownloads={() => state.setActiveView("downloads")}
+          footer={
+            <SidebarActions
+              onStorage={state.session && !state.parents.length ? onStorage : undefined}
+              onHelp={() => state.setHelpOpen(true)}
+            />
+          }
           sessions={<WorkspaceSessions controller={controller} />}
           files={<WorkspaceFiles controller={controller} />}
           preview={<WorkspacePreview controller={controller} />}
@@ -170,6 +178,8 @@ function WorkspaceHeader({ controller, onOpenStorage }: ViewProps & { onOpenStor
 
 function WorkspaceSessions({ controller }: ViewProps) {
   const { actions, railItems, state } = controller;
+  const tree = controller.media.selection.sortedTree;
+  const size = useMemo(() => sizeOfTree(tree), [tree]);
   return (
     <SessionRail
       activeId={
@@ -182,6 +192,7 @@ function WorkspaceSessions({ controller }: ViewProps) {
           : state.parents[0]?.sessionId || state.session?.id || ""
       }
       sessions={railItems}
+      total={size && !state.parents.length ? formatBytes(size) : undefined}
       onSelect={actions.selectPreview}
       onOpenDownloads={() => state.setActiveView("downloads")}
     />

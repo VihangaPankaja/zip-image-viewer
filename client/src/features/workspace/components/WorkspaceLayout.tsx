@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Download, Folder, PanelsTopLeft } from "lucide-react";
+import { Info, ArrowLeft, Download, Folder, PanelsTopLeft } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 
 type WorkspaceLayoutProps = {
@@ -7,6 +7,7 @@ type WorkspaceLayoutProps = {
   onMobilePaneChange: (pane: "files" | "preview") => void;
   onOpenDownloads: () => void;
   files: ReactNode;
+  footer?: ReactNode;
   metadata: ReactNode;
   fileSummary?: string;
   preview: ReactNode;
@@ -56,6 +57,7 @@ export function WorkspaceLayout({
   onOpenDownloads,
   files,
   metadata,
+  footer,
   fileSummary,
   preview,
   sessions,
@@ -65,7 +67,7 @@ export function WorkspaceLayout({
   return (
     <>
       <Group className="workspace-panel-group" orientation="horizontal">
-        <Panel defaultSize="320px" minSize="260px" maxSize="480px">
+        <Panel defaultSize="286px" minSize="260px" maxSize="480px">
           <section
             ref={filesRef}
             tabIndex={-1}
@@ -94,6 +96,7 @@ export function WorkspaceLayout({
               {sessions}
             </div>
             <div className="unified-workspace-files">{files}</div>
+            {footer}
           </section>
         </Panel>
         <Separator aria-label="Resize file sidebar" className="workspace-resize-handle" />
@@ -167,7 +170,9 @@ function FileDetails({ summary, children }: { summary?: string; children: ReactN
   return (
     <details className="unified-workspace-metadata">
       <summary>
-        File details<span className="file-summary">{summary}</span>
+        <Info aria-hidden="true" size={17} />
+        <span>File details</span>
+        <span className="file-summary">{summary}</span>
       </summary>
       {children}
     </details>

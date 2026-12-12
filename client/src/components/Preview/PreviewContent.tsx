@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from "react";
-import { FileImage, FolderOpen, Maximize, Play, Download, ExternalLink } from "lucide-react";
+import { FileImage, FolderOpen, Maximize, Download, ExternalLink } from "lucide-react";
 import { ImagePreviewContent } from "./ImagePreviewContent";
 import { TextPreviewContent } from "./TextPreviewContent";
 import { VideoPreviewContent } from "./VideoPreviewContent";
@@ -38,10 +38,9 @@ function PreviewHeader({
   selectedKind,
   selectedFileUrl,
   setExplorerModalOpen,
-  setSlideshowOpen,
 }: Pick<
   PreviewContentProps,
-  "selectedNode" | "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen" | "setSlideshowOpen"
+  "selectedNode" | "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen"
 > & { selectedFile: PreviewFileNode | null }) {
   return (
     <div className="panel-header">
@@ -55,7 +54,6 @@ function PreviewHeader({
           selectedKind={selectedKind}
           selectedFileUrl={selectedFileUrl}
           setExplorerModalOpen={setExplorerModalOpen}
-          setSlideshowOpen={setSlideshowOpen}
         />
       ) : null}
     </div>
@@ -66,11 +64,7 @@ function PreviewActions({
   selectedKind,
   selectedFileUrl,
   setExplorerModalOpen,
-  setSlideshowOpen,
-}: Pick<
-  PreviewContentProps,
-  "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen" | "setSlideshowOpen"
->) {
+}: Pick<PreviewContentProps, "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen">) {
   const audio = useAudioPlayer();
   return (
     <div className="panel-actions preview-actions">
@@ -86,7 +80,7 @@ function PreviewActions({
         <FolderOpen aria-hidden="true" size={18} />
         <span className="visually-hidden">Open explorer</span>
       </button>
-      {selectedKind !== "binary" && selectedKind !== "directory" ? (
+      {selectedKind !== "image" && selectedKind !== "binary" && selectedKind !== "directory" ? (
         <button
           className="ghost-button"
           type="button"
@@ -106,20 +100,6 @@ function PreviewActions({
         >
           <Maximize aria-hidden="true" size={18} />
           <span className="visually-hidden">Maximize preview</span>
-        </button>
-      ) : null}
-      {selectedKind === "image" ? (
-        <button
-          className="ghost-button"
-          type="button"
-          title="Slideshow"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setSlideshowOpen(true);
-          }}
-        >
-          <Play aria-hidden="true" size={18} />
-          <span className="visually-hidden">Slideshow</span>
         </button>
       ) : null}
       <OriginalLinks selectedFileUrl={selectedFileUrl} />

@@ -22,6 +22,12 @@ test("workspace shortcuts respect inputs, modal focus and the saved opt-out", as
   await page.keyboard.press("Enter");
   const search = page.getByRole("searchbox", { name: "Search explorer files" });
   await expect(search).toBeVisible();
+  const switcher = page.getByRole("button", { name: /Switch session, Coastal collection/ });
+  await switcher.focus();
+  await page.keyboard.press("Enter");
+  await expect(session).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(session).toBeHidden();
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
   await page.keyboard.type("coast");
