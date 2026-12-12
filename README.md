@@ -14,27 +14,40 @@ computer. Your server handles the transfer, extraction and video processing.
 Your device receives the preview or stream instead of saving the entire download
 first. You can still save originals when you want them.
 
-![The desktop Explorer opens a photo from an extracted ZIP, with sessions, file search, and archive contents on the left.](docs/images/archive-explorer.webp)
+[![ZIP Image Viewer in the Tide theme, with Cosmic Cliffs open beside the archive tree and a strip of nearby images.](docs/images/archive-explorer.webp)](docs/images/archive-explorer.webp)
 
-_Desktop Explorer with [Cosmic Cliffs](https://esawebb.org/images/weic2205a/).
-Image credit: NASA, ESA, CSA, and STScI ([CC BY 4.0](https://esawebb.org/copyright/))._
+## Explore the workspace
 
-## What you can do
+| Feature                                                                                                                                                                                               | Preview                                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **[Manage downloads](docs/guides/downloads.md)**<br>Paste links, add a magnet, or drop files from your device. Filter the queue to find transfers that need attention.                                | [<img src="docs/images/downloads.webp" width="420" alt="Download queue with transfer progress, speed, remaining time and pause controls" />](docs/images/downloads.webp)   |
+| **[Choose files](docs/guides/archives.md)**<br>Inspect ZIP contents before extracting, open nested archives, or export selected files together. For torrents, choose files and adjust their priority. | [<img src="docs/images/selection.webp" width="280" alt="File tree in selection mode with two images selected for download" />](docs/images/selection.webp)                 |
+| **[Browse images](docs/guides/playback.md)**<br>Jump between thumbnails, zoom in for detail, or open the slideshow to read a comic. Preview PDFs, text, code and audio in the same workspace.         | [<img src="docs/images/mobile-reader.webp" width="245" alt="Phone preview with zoom controls and a row of image thumbnails" />](docs/images/mobile-reader.webp)            |
+| **[Stream video](docs/guides/playback.md)**<br>Play the original or let FFmpeg remux or transcode it for the browser. Seek with thumbnails and choose available audio tracks or captions.             | [<img src="docs/images/mobile-video.webp" width="220" alt="Carina Nebula video paused on a phone with playback and fullscreen controls" />](docs/images/mobile-video.webp) |
+| **[Choose a theme](docs/guides/settings.md)**<br>Apply a preset or follow the device theme. Adjust the dark surface, accent and file density independently.                                           | [<img src="docs/images/presets.webp" width="420" alt="Tide, Iris, Ember, Pearl and Onyx color presets" />](docs/images/presets.webp)                                       |
 
-| Feature                          | How it works                                                                                                                                                                                                                    |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Browse archives**              | See what’s inside a ZIP after it finishes downloading on the server, then extract just the files you select. Open supported nested or password-protected archives.                                                              |
-| **Play video in the browser**    | Play compatible files directly. For other supported media, the server can remux or transcode on the fly with FFmpeg and stream adaptive HLS. Find a scene with thumbnail seeking and choose available audio tracks or captions. |
-| **Choose torrent files**         | Select and prioritize individual files. Some compatible torrent videos can play while they’re still downloading if the necessary pieces are available; other formats need to finish first.                                      |
-| **Preview more than images**     | Read PDFs, text, and code; browse images and comic pages; or listen to audio without leaving the workspace.                                                                                                                     |
-| **Keep a library on the server** | Use persistent storage to keep downloads across restarts and manage original files and derived previews.                                                                                                                        |
+Use **F6** and **Shift+F6** to move between regions. Press **/** to search an
+open archive, **A** to add downloads, or **?** to see the shortcuts. The
+character shortcuts can be disabled in Settings.
 
-### Watch on a phone
+[Persistent storage](docs/guides/storage.md) keeps downloads across restarts
+and lets you manage originals, extracted files and cached previews.
 
-<img src="docs/images/mobile-video.webp" width="390" alt="Mobile Preview playing the Carina Nebula video, with play, seek, volume and fullscreen controls." />
+<details>
+<summary>Screenshot credits</summary>
 
-_Mobile Preview with the actual 480p transcode of [Pan of the Carina Nebula](https://esawebb.org/videos/weic2205b/).
-Video credit: NASA, ESA, CSA, and STScI. Music in the original video: Mylonite, Breath of my Soul ([CC BY 4.0](https://esawebb.org/copyright/))._
+The screenshots use sample files and simulated transfer progress.
+[Cosmic Cliffs](https://esawebb.org/images/weic2205a/),
+[Webb’s First Deep Field](https://esawebb.org/images/weic2209a/),
+[Stephan’s Quintet](https://esawebb.org/images/weic2208a/) and
+[Pan of the Carina Nebula](https://esawebb.org/videos/weic2205b/) are credited
+to NASA, ESA, CSA and STScI. The [Pillars of Creation](https://esawebb.org/images/weic2216a/)
+also credits J. DePasquale, A. Koekemoer and A. Pagan (STScI).
+The [Southern Ring Nebula](https://esawebb.org/images/weic2207a/) also credits
+the Webb ERO Production Team. Video music by Mylonite, _Breath of my Soul_.
+[CC BY 4.0](https://esawebb.org/copyright/).
+
+</details>
 
 ## Run in Docker
 
