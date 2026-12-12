@@ -299,16 +299,24 @@ function cycleWorkspace(event: KeyboardEvent) {
   const current = regions.findIndex((region) => region.contains(document.activeElement));
   for (let offset = 1; offset <= regions.length; offset++) {
     const next = regions[(current + offset) % regions.length];
-    const target = next.matches("[tabindex]")
-      ? next
-      : next.querySelector<HTMLElement>(
-          'button:not(:disabled,[tabindex="-1"]),input:not(:disabled,[type="hidden"]),[tabindex="0"]',
-        );
-    if (!target) continue;
-    target.focus();
-    if (document.activeElement === target) {
+    if (focusWorkspaceRegion(next)) {
       event.preventDefault();
       return;
     }
   }
+}
+
+function focusWorkspaceRegion(region: HTMLElement) {
+  if (region.matches("[tabindex]")) {
+    region.focus();
+    if (document.activeElement === region) return true;
+  }
+  for (const target of region.querySelectorAll<HTMLElement>(
+    'button:not(:disabled,[tabindex="-1"]),input:not(:disabled,[type="hidden"],[tabindex="-1"]),[tabindex="0"]',
+  )) {
+    if (!target.getClientRects().length) continue;
+    target.focus();
+    if (document.activeElement === target) return true;
+  }
+  return false;
 }

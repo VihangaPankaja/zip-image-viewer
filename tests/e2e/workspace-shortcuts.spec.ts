@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { installReviewFixtures } from "../review/fixtures";
+import { installReviewFixtures, prepareMedia } from "../review/fixtures";
+
+test.beforeAll(async () => {
+  await prepareMedia();
+});
 
 test("workspace shortcuts respect inputs, modal focus and the saved opt-out", async ({ page }) => {
   await installReviewFixtures(page);
@@ -44,6 +48,26 @@ test("workspace shortcuts respect inputs, modal focus and the saved opt-out", as
   await explore.focus();
   await page.keyboard.press("a");
   await expect(dialog).toHaveCount(0);
+});
+
+test("F6 reaches expanded sessions after selecting a session on narrow screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installReviewFixtures(page);
+  await page.goto("/");
+  const explore = page.getByRole("tab", { name: "Explore" });
+  await explore.click();
+  await page.getByRole("button", { name: "Show sessions" }).click();
+  const session = page.getByRole("button", { name: /Ready Coastal collection/ });
+  await session.click();
+  await expect(page.getByRole("searchbox", { name: "Search explorer files" })).toBeVisible();
+  await explore.focus();
+  await page.keyboard.press("F6");
+  await expect(session).toBeFocused();
+  await page.keyboard.press("F6");
+  await page.keyboard.press("Shift+F6");
+  await expect(session).toBeFocused();
 });
 
 test("color presets apply together and persist on reload", async ({ page }) => {
