@@ -127,6 +127,12 @@
   padding: var(--space-2) var(--space-1);
 }
 
+@media (any-pointer: coarse) and (width > 760px) {
+  .workspace-appbar {
+    padding-block: var(--space-1);
+  }
+}
+
 .workspace-brand,
 .workspace-appbar-actions,
 .workspace-tabs {
@@ -1261,11 +1267,14 @@
   }
 
   .workspace-mobile-view {
+    position: relative;
     min-width: 0;
   }
 
   .workspace-pane-control {
     position: absolute;
+    top: 50%;
+    left: 50%;
     width: 1px;
     height: 1px;
     clip-path: inset(50%);

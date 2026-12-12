@@ -25,7 +25,8 @@ export function useTreeWindow(root: ExplorerNode | null, density: string) {
         if (resizedFocusIndex.current !== null) {
           const focusedTop = resizedFocusIndex.current * height;
           if (focusedTop < top) top = focusedTop;
-          else if (focusedTop + height > top + viewport) top = focusedTop + height - viewport;
+          // Leave room for fractional scroll rounding at non-integer browser scales.
+          else if (focusedTop + height >= top + viewport) top = focusedTop + height - viewport + 1;
         }
         resizedScrollTop.current = top;
         setScrollTop(top);
