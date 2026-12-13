@@ -14,7 +14,7 @@ import { DEFAULT_DOWNLOAD_OPTIONS } from "../lib/appConstants";
 export type DarkSurface = "charcoal" | "amoled";
 
 export type ThemePreference = "system" | "light" | "dark";
-export type Accent = "teal" | "blue" | "violet" | "amber" | "rose";
+export type Accent = "teal" | "blue" | "violet" | "amber" | "rose" | "lime";
 
 export function useLocalStorageSettings() {
   const [theme, setTheme] = useState<ThemePreference>(() => {
@@ -27,7 +27,11 @@ export function useLocalStorageSettings() {
   );
   const [accent, setAccent] = useState<Accent>(() => {
     const stored = readStoredSetting("zip-image-viewer-accent");
-    return stored === "blue" || stored === "violet" || stored === "amber" || stored === "rose"
+    return stored === "blue" ||
+      stored === "violet" ||
+      stored === "amber" ||
+      stored === "rose" ||
+      stored === "lime"
       ? stored
       : "teal";
   });

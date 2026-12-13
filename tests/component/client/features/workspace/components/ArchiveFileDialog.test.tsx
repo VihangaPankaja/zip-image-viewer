@@ -42,15 +42,32 @@ function setup(archive = manifest, status = "awaiting_selection") {
     updatedAt: 1,
     archive,
   });
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <ArchiveReviewAction job={job} />
-    </QueryClientProvider>,
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = (current: typeof job) => (
+    <QueryClientProvider client={client}>
+      <ArchiveReviewAction job={current} />
+    </QueryClientProvider>
   );
-  return { job, user: userEvent.setup() };
+  const { rerender } = render(view(job));
+  return { job, user: userEvent.setup(), update: (next: typeof job) => rerender(view(next)) };
 }
+
+it("refreshes an open ZIP list when extraction finishes", async () => {
+  const initial = { ...manifest, fileCount: 1, entries: manifest.entries.slice(0, 1) };
+  api.get.mockResolvedValue(initial);
+  const { user, job, update } = setup(initial, "extracting");
+  await user.click(screen.getByRole("button", { name: "View ZIP contents" }));
+  await screen.findByRole("checkbox", { name: "album/file-0.txt" });
+  const archive = {
+    ...initial,
+    extractedCount: 1,
+    entries: initial.entries.map((entry) => ({ ...entry, extracted: true })),
+  };
+  api.get.mockResolvedValue(archive);
+  update({ ...job, status: "ready", archive });
+  expect(await screen.findByRole("list", { name: "ZIP files" })).toBeVisible();
+  expect(screen.getByText("album/file-0.txt")).toBeVisible();
+});
 
 it("bounds ten thousand choices, selects folders across pages and submits only the chosen file after filtering", async () => {
   const { user, job } = setup();

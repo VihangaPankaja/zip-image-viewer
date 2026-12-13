@@ -1,5 +1,5 @@
 import React, { useSyncExternalStore } from "react";
-import { FileImage } from "lucide-react";
+import { FileImage, FolderOpen, Maximize, Download, ExternalLink } from "lucide-react";
 import { ImagePreviewContent } from "./ImagePreviewContent";
 import { TextPreviewContent } from "./TextPreviewContent";
 import { VideoPreviewContent } from "./VideoPreviewContent";
@@ -38,15 +38,14 @@ function PreviewHeader({
   selectedKind,
   selectedFileUrl,
   setExplorerModalOpen,
-  setSlideshowOpen,
 }: Pick<
   PreviewContentProps,
-  "selectedNode" | "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen" | "setSlideshowOpen"
+  "selectedNode" | "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen"
 > & { selectedFile: PreviewFileNode | null }) {
   return (
     <div className="panel-header">
       <div className="panel-title-group">
-        <h2 title={selectedNode?.name || "Select a file"}>
+        <h2 aria-live="polite" title={selectedNode?.name || "Select a file"}>
           {selectedNode?.name || "Select a file"}
         </h2>
       </div>
@@ -55,7 +54,6 @@ function PreviewHeader({
           selectedKind={selectedKind}
           selectedFileUrl={selectedFileUrl}
           setExplorerModalOpen={setExplorerModalOpen}
-          setSlideshowOpen={setSlideshowOpen}
         />
       ) : null}
     </div>
@@ -66,25 +64,23 @@ function PreviewActions({
   selectedKind,
   selectedFileUrl,
   setExplorerModalOpen,
-  setSlideshowOpen,
-}: Pick<
-  PreviewContentProps,
-  "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen" | "setSlideshowOpen"
->) {
+}: Pick<PreviewContentProps, "selectedKind" | "selectedFileUrl" | "setExplorerModalOpen">) {
   const audio = useAudioPlayer();
   return (
-    <div className="panel-actions">
+    <div className="panel-actions preview-actions">
       <button
         className="ghost-button"
+        title="Open explorer"
         type="button"
         onClick={(event) => {
           event.currentTarget.focus();
           setExplorerModalOpen(true);
         }}
       >
-        Open explorer
+        <FolderOpen aria-hidden="true" size={18} />
+        <span className="visually-hidden">Open explorer</span>
       </button>
-      {selectedKind !== "binary" && selectedKind !== "directory" ? (
+      {selectedKind !== "image" && selectedKind !== "binary" && selectedKind !== "directory" ? (
         <button
           className="ghost-button"
           type="button"
@@ -92,7 +88,7 @@ function PreviewActions({
           title={
             selectedKind === "audio" && audio?.native
               ? "Use custom audio controls to maximize preview"
-              : undefined
+              : "Maximize preview"
           }
           onClick={(event) =>
             void (
@@ -102,33 +98,39 @@ function PreviewActions({
             )?.requestFullscreen?.()
           }
         >
-          Maximize preview
+          <Maximize aria-hidden="true" size={18} />
+          <span className="visually-hidden">Maximize preview</span>
         </button>
       ) : null}
-      {selectedKind === "image" ? (
-        <button
-          className="ghost-button"
-          type="button"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setSlideshowOpen(true);
-          }}
-        >
-          Slideshow
-        </button>
-      ) : null}
-      <a className="ghost-button inline-link" href={selectedFileUrl} download>
-        Download original
+      <OriginalLinks selectedFileUrl={selectedFileUrl} />
+    </div>
+  );
+}
+
+function OriginalLinks({ selectedFileUrl }: { selectedFileUrl: string }) {
+  return (
+    <>
+      {" "}
+      <a
+        className="ghost-button inline-link"
+        title="Download original"
+        href={selectedFileUrl}
+        download
+      >
+        <Download aria-hidden="true" size={18} />
+        <span className="visually-hidden">Download original</span>
       </a>
       <a
         className="ghost-button inline-link"
         href={selectedFileUrl}
+        title="Open raw"
         target="_blank"
         rel="noreferrer"
       >
-        Open raw
+        <ExternalLink aria-hidden="true" size={18} />
+        <span className="visually-hidden">Open raw</span>
       </a>
-    </div>
+    </>
   );
 }
 

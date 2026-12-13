@@ -37,6 +37,7 @@ function percentiles(samples: number[]) {
 async function resetPlayer(page: Page) {
   await page.reload();
   await page.getByRole("tab", { name: "Explore" }).click();
+  await page.getByRole("button", { name: /Switch session,/ }).click();
   await page
     .getByRole("list", { name: "Sessions", exact: true })
     .getByRole("button", { name: "multilingual.mkv" })

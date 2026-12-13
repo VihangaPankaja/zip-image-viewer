@@ -9,7 +9,7 @@ export function MediaTypeFilter({
 }) {
   return (
     <label className="media-type-filter">
-      Media type
+      <span>Media type</span>
       <select
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}

@@ -111,6 +111,7 @@ test("a newly opened ready session stays usable while the sessions list catches 
   await expect.poll(() => requests).toBeGreaterThan(2);
   await expect(page.getByRole("heading", { name: "01-coast.png", exact: true })).toBeVisible();
   const rail = page.getByRole("region", { name: "Sessions", exact: true });
+  await rail.getByRole("button", { name: /Switch session,/ }).click();
   await expect(
     rail.getByRole("list", { name: "Sessions", exact: true }).getByRole("button"),
   ).toHaveCount(1);
@@ -296,6 +297,7 @@ test("a failed session switch clears files, metadata and storage ownership", asy
       .click();
     await expect(page.getByRole("treeitem", { name: /01-coast.png/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Storage", exact: true })).toBeVisible();
+    await rail.getByRole("button", { name: /Switch session,/ }).click();
     await rail
       .getByRole("list", { name: "Sessions", exact: true })
       .getByRole("button", { name: /^Ready Unavailable collection \d+ files$/ })

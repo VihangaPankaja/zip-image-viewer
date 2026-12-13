@@ -50,11 +50,12 @@ for (const width of [390, 1440]) {
       for (const theme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await page.evaluate(async () => {
-          await Promise.all(
-            document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
-          );
-        });
+        const selection = page.locator(".selection-explorer");
+        await expect
+          .poll(() =>
+            selection.evaluate((element) => element.getAnimations({ subtree: true }).length),
+          )
+          .toBe(0);
         expect(
           (await new AxeBuilder({ page }).include(".selection-explorer").analyze()).violations,
         ).toEqual([]);

@@ -254,7 +254,12 @@ function ArchiveChoices(props: { manifest: ArchiveManifest; job: Job; onClose: (
 function ArchiveFileDialog({ job, onClose }: { job: Job; onClose: () => void }) {
   const dialog = useModalDialog();
   const manifest = useQuery(
-    workspaceRpc.archives.get.queryOptions({ input: { id: job.id }, retry: false }),
+    workspaceRpc.archives.get.queryOptions({
+      input: { id: job.id },
+      // Extraction can finish while the manifest is already open.
+      queryKey: ["archive-manifest", job.id, job.archive?.fingerprint, job.archive?.extractedCount],
+      retry: false,
+    }),
   );
   const current = manifest.data ?? job.archive;
   const readOnly =

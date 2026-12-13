@@ -3,7 +3,7 @@
   gap: var(--space-4);
   min-width: 0;
   padding: var(--space-4);
-  border: 1px solid var(--border);
+  border: 1px solid var(--workspace-divider);
   border-radius: var(--radius-md);
   background: var(--bg-inset);
 }
@@ -36,9 +36,9 @@
   width: 72px;
   height: 72px;
   place-items: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--workspace-divider);
   border-radius: var(--radius-sm);
-  background: var(--surface-highlight);
+  background: linear-gradient(140deg, var(--surface-highlight), var(--bg-panel));
   object-fit: cover;
   color: var(--accent-strong);
 }

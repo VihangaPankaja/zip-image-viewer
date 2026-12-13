@@ -5,13 +5,12 @@
   gap: var(--space-3);
   min-height: 0;
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--space-3);
   background: var(--bg-panel);
 }
 
 .preview-panel > .panel-header {
-  padding-block-end: var(--space-4);
-  border-block-end: 1px solid var(--border);
+  padding-block-end: 0;
   flex-wrap: wrap;
 }
 
@@ -80,12 +79,12 @@
   min-height: clamp(300px, 58vh, 760px);
   place-items: center;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--bg-inset);
+  background: var(--media-backdrop);
 }
 
-.image-frame > img {
+.image-frame img {
   width: 100%;
   height: 100%;
   max-height: 72vh;
@@ -535,8 +534,7 @@
 
   .preview-panel .panel-actions {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: space-between;
   }
 
   .preview-toolbar .custom-dropdown-shell {
@@ -558,5 +556,133 @@
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.preview-actions :is(button, a) {
+  width: var(--control-height);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+.preview-actions :is(button, a):hover {
+  background: var(--surface-highlight);
+  color: var(--accent);
+}
+
+.image-stage {
+  grid-template-rows: minmax(200px, 1fr) auto auto;
+  gap: var(--space-2);
+}
+
+.image-stage .image-frame {
+  display: block;
+  min-height: 0;
+  overflow: auto;
+  outline-offset: -3px;
+}
+
+.image-stage .image-frame img {
+  display: block;
+  max-height: none;
+}
+
+.image-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.image-controls > div {
+  display: flex;
+  align-items: center;
+  background: var(--bg-inset);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--control-font-size);
+}
+
+.image-controls button {
+  display: grid;
+  place-items: center;
+  min-width: var(--control-height);
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+}
+
+.image-controls button:hover:enabled {
+  color: var(--accent);
+  background: var(--surface-highlight);
+}
+
+.image-controls .custom-dropdown-shell select {
+  width: auto;
+  max-width: 100%;
+}
+
+.image-controls .custom-dropdown-shell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.image-stage .thumbnail-strip-shell {
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+
+.image-stage .thumbnail-strip-header {
+  padding: 0 var(--space-2);
+  font-size: var(--control-font-size);
+  color: var(--text-muted);
+}
+
+.image-stage .thumbnail-strip {
+  grid-auto-columns: 78px;
+  justify-content: safe center;
+  padding: var(--space-1);
+}
+
+.image-stage .thumbnail-card {
+  position: relative;
+  width: 78px;
+  grid-template-rows: 48px;
+  padding: 3px;
+  border: 2px solid transparent;
+  background: transparent;
+}
+
+.image-stage .thumbnail-card.active {
+  border-color: var(--accent);
+}
+
+.image-stage .thumbnail-card img {
+  height: 48px;
+  border-radius: var(--space-2);
+}
+
+.image-stage .thumbnail-card span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+
+@media (width <= 760px), (width <= 960px) and (height <= 500px) {
+  .image-stage {
+    grid-template-rows: auto auto auto;
+  }
+  .image-stage .image-frame {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+  }
+  .image-controls .custom-dropdown-shell {
+    justify-content: space-between;
+    width: 100%;
   }
 }

@@ -88,6 +88,11 @@ describe("DownloadManager", () => {
           onRetryFailed={vi.fn()}
         />,
       );
+      const filter = screen.getByRole("combobox", { name: "Filter downloads" });
+      await user.selectOptions(filter, "Ready");
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(screen.getByText("0 of 1 downloads")).toBeVisible();
+      await user.selectOptions(filter, "Active");
       expect(screen.getByText("1 / 3 files")).toBeVisible();
       expect(screen.getByText("album/a-very-long-filename.txt")).toBeVisible();
       expect(screen.queryByText("Speed")).not.toBeInTheDocument();

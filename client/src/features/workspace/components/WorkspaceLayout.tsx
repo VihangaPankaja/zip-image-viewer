@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Info, ArrowLeft, Download, Folder, PanelsTopLeft } from "lucide-react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 
 type WorkspaceLayoutProps = {
@@ -6,7 +7,9 @@ type WorkspaceLayoutProps = {
   onMobilePaneChange: (pane: "files" | "preview") => void;
   onOpenDownloads: () => void;
   files: ReactNode;
+  footer?: ReactNode;
   metadata: ReactNode;
+  fileSummary?: string;
   preview: ReactNode;
   sessions: ReactNode;
 };
@@ -54,6 +57,8 @@ export function WorkspaceLayout({
   onOpenDownloads,
   files,
   metadata,
+  footer,
+  fileSummary,
   preview,
   sessions,
 }: WorkspaceLayoutProps) {
@@ -62,7 +67,7 @@ export function WorkspaceLayout({
   return (
     <>
       <Group className="workspace-panel-group" orientation="horizontal">
-        <Panel defaultSize="320px" minSize="260px" maxSize="480px">
+        <Panel defaultSize="286px" minSize="260px" maxSize="480px">
           <section
             ref={filesRef}
             tabIndex={-1}
@@ -91,9 +96,10 @@ export function WorkspaceLayout({
               {sessions}
             </div>
             <div className="unified-workspace-files">{files}</div>
+            {footer}
           </section>
         </Panel>
-        <Separator className="workspace-resize-handle" />
+        <Separator aria-label="Resize file sidebar" className="workspace-resize-handle" />
         <Panel defaultSize="70" minSize="40">
           <section
             ref={previewRef}
@@ -106,12 +112,11 @@ export function WorkspaceLayout({
               type="button"
               onClick={() => onMobilePaneChange("files")}
             >
-              Back to files
+              <ArrowLeft size={18} aria-hidden="true" />
+              <span className="back-label">Back to files</span>
             </button>
             {preview}
-            <aside className="unified-workspace-metadata" aria-label="Metadata panel">
-              {metadata}
-            </aside>
+            <FileDetails summary={fileSummary}>{metadata}</FileDetails>
           </section>
         </Panel>
       </Group>
@@ -132,6 +137,7 @@ function WorkspaceMobileNavigation({
   return (
     <nav className="workspace-mobile-nav" aria-label="Workspace views">
       <button type="button" onClick={onOpenDownloads}>
+        <Download size={16} aria-hidden="true" />
         Downloads
       </button>
       {mobileViews.map((view) => (
@@ -146,10 +152,29 @@ function WorkspaceMobileNavigation({
             onChange={() => onMobilePaneChange(view.id)}
           />
           <label htmlFor={`workspace-pane-${view.id}`} data-pane={view.id}>
+            {view.id === "files" ? (
+              <Folder size={16} aria-hidden="true" />
+            ) : (
+              <PanelsTopLeft size={16} aria-hidden="true" />
+            )}
             {view.label}
           </label>
         </div>
       ))}
     </nav>
+  );
+}
+
+function FileDetails({ summary, children }: { summary?: string; children: ReactNode }) {
+  if (summary === undefined) return <div className="unified-workspace-metadata">{children}</div>;
+  return (
+    <details className="unified-workspace-metadata">
+      <summary>
+        <Info aria-hidden="true" size={17} />
+        <span>File details</span>
+        <span className="file-summary">{summary}</span>
+      </summary>
+      {children}
+    </details>
   );
 }

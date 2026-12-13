@@ -1,5 +1,9 @@
 # Downloads and archives
 
+Use **Filter downloads** to show active, paused, ready or cancelled transfers.
+**Needs attention** includes errors and items waiting for confirmation, files,
+passwords or missing volumes. Filtered rows keep their position in the full queue.
+
 ## Add a download
 
 1. Open **Add downloads** and paste public HTTP links or magnets, one per line.
@@ -137,7 +141,7 @@ visible. Arrow keys move through files; selecting a file opens its preview.
 
 Choose **Compact** or **Comfortable** row density beside the media filter. Touch
 targets stay at least 44px in either mode. Long names truncate to one line; hover
-for the full path or select a file to read its path in **Details**. File-type
+for the full path or select a file to read its path in **File details**. File-type
 badges appear on hover, keyboard focus or selection, and stay visible on touch.
 
 Drag the desktop sidebar separator, or focus it and use arrow keys, Home or End,
@@ -209,7 +213,11 @@ explorer filters. The address can also restore an available session after a
 reload. It contains session IDs, paths and filters, so share it only when you
 intend to share those names. Opening an address never adds a download.
 
-**Help and shortcuts** lists navigation and playback keys. Escape closes a
+Press **F6** or **Shift+F6** to move between visible workspace regions. Tab and
+Shift+Tab move through controls. Use Left and Right to switch workspace tabs.
+Press **A** to add downloads or **/** to search the open archive. Down Arrow
+moves from search into the file tree. Press **?** for **Help and shortcuts**.
+These character commands stay out of text fields and dialogs. Escape closes a
 dialog and returns focus to its opener. Failed previews offer a retry, and
 **Download original** saves the selected file without preview conversion.
 

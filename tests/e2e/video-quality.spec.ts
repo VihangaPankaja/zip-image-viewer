@@ -324,6 +324,7 @@ test("switches HLS quality and resumes real playback after reopening", async ({
     const reopen = async () => {
       await page.reload();
       await page.getByRole("tab", { name: "Explore" }).click();
+      await page.getByRole("button", { name: /Switch session,/ }).click();
       await page
         .getByRole("list", { name: "Sessions", exact: true })
         .getByRole("button", { name: filePath })

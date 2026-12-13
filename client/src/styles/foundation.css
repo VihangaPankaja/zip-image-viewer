@@ -23,7 +23,13 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 500;
+  background-image: radial-gradient(
+    ellipse at 5% 0%,
+    color-mix(in srgb, var(--accent) 8%, transparent),
+    transparent 52%
+  );
   line-height: 1.5;
   text-rendering: optimizelegibility;
 }
@@ -130,8 +136,23 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
 }
 
 ::selection {
@@ -152,7 +173,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 650;
+  font-weight: 740;
   letter-spacing: -0.025em;
 }
 
@@ -164,7 +185,7 @@ h3 {
 .workspace {
   max-width: 1800px;
   margin-inline: auto;
-  padding-inline: clamp(12px, 2vw, 32px);
+  padding-inline: clamp(10px, 1vw, 18px);
 }
 
 .panel-label {

@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
+    "@fontsource-variable/manrope": "5.3.2",
     "@orpc/client": "^1.17.3",
     "@orpc/contract": "^1.17.3",
     "@orpc/react-query": "^1.17.3",

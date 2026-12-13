@@ -6,7 +6,12 @@ be opened or downloaded.
 
 ## Image albums and comics
 
-Open an image in **Explore** and choose **Slideshow** or press unmodified **F**
+In **Explore**, use the previous and next buttons to browse images in the folder.
+Zoom in to see more detail, then tab to the image and use the arrow keys to pan.
+Choose **Fit** to show the whole image again. Collapse **Folder thumbnails** to
+make more room for the preview.
+
+Open an image and choose **Slideshow** or press unmodified **F**
 with focus outside form controls. The reader follows the
 folder's natural filename order, so `page2.jpg` comes before `page10.jpg`.
 Use the arrow keys or the Previous and Next buttons to turn pages. Home and End

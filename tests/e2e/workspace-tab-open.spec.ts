@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { setCssViewport } from "./helpers/viewport";
 import { tapVisibleTarget } from "./touch";
@@ -46,14 +47,16 @@ test("opening the same ready single file always shows its preview at 360px", asy
   const page = await context.newPage();
   try {
     await page.goto("/");
+    // Earlier browser projects can leave completed imports in the shared queue.
+    const name = `shoreline-${randomUUID()}.txt`;
     await page.getByLabel("Choose local files", { exact: true }).setInputFiles({
-      name: "shoreline-field-notes.txt",
+      name,
       mimeType: "text/plain",
       buffer: Buffer.from("Field notes: the shoreline survey is ready."),
     });
     const open = page
       .locator(".download-row")
-      .filter({ hasText: "shoreline-field-notes.txt" })
+      .filter({ hasText: name })
       .getByRole("button", { name: "Open", exact: true });
     await tapVisibleTarget(open);
     await expect(

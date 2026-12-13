@@ -1,3 +1,4 @@
+import { KeyboardConfiguration } from "./KeyboardConfiguration";
 import { BrowserPreferencesReset } from "./BrowserPreferencesReset";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useModalDialog } from "../hooks/useModalDialog";
@@ -74,10 +75,6 @@ type PreviewConfigurationProps = Pick<
   | "sortOptions"
   | "videoTranscodeQuality"
   | "videoTranscodeQualityOptions"
->;
-type KeyboardConfigurationProps = Pick<
-  GlobalSettingsSheetProps,
-  "clampNumber" | "keyboardSettings" | "setKeyboardSettings"
 >;
 type ToggleConfigurationProps = Pick<
   GlobalSettingsSheetProps,
@@ -237,52 +234,6 @@ function PreviewConfiguration(props: PreviewConfigurationProps) {
         options={props.videoTranscodeQualityOptions}
         onChange={(value) => props.setVideoTranscodeQuality(String(value))}
       />
-    </fieldset>
-  );
-}
-
-function KeyboardConfiguration(props: KeyboardConfigurationProps) {
-  const { keyboardSettings, setKeyboardSettings } = props;
-  return (
-    <fieldset className="settings-group">
-      <legend>Keyboard shortcuts</legend>
-      <label className="input-shell">
-        <span className="input-label">Seek jump seconds</span>
-        <input
-          type="number"
-          min="1"
-          max="30"
-          value={keyboardSettings.jumpSeconds}
-          onChange={(event) =>
-            setKeyboardSettings((current) => ({
-              ...current,
-              jumpSeconds: props.clampNumber(event.target.value, 1, 30, 5),
-            }))
-          }
-        />
-      </label>
-      <label className="input-shell">
-        <span className="input-label">Speed step</span>
-        <input
-          key={keyboardSettings.rateStep}
-          type="number"
-          min="0.05"
-          max="1"
-          step="0.05"
-          defaultValue={keyboardSettings.rateStep}
-          onBlur={(event) => {
-            // Leave partial input (such as "0.") alone until editing ends.
-            const input = event.currentTarget;
-            const value = input.valueAsNumber;
-            const rateStep = Number.isFinite(value)
-              ? Math.max(Number(input.min), Math.min(Number(input.max), value))
-              : keyboardSettings.rateStep;
-            input.value = String(rateStep);
-            if (rateStep !== keyboardSettings.rateStep)
-              setKeyboardSettings((current) => ({ ...current, rateStep }));
-          }}
-        />
-      </label>
     </fieldset>
   );
 }
