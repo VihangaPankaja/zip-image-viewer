@@ -9,6 +9,13 @@ export const DISCOVERY_SELECTION_LIMIT = 50;
 
 const emptyFilters = { name: "", type: "", include: "", exclude: "" };
 
+function toggleSelection(previous: Set<string>, target: string): Set<string> {
+  const next = new Set(previous);
+  if (next.has(target)) next.delete(target);
+  else if (next.size < DISCOVERY_SELECTION_LIMIT) next.add(target);
+  return next;
+}
+
 export function usePageDiscovery() {
   const [url, setUrlValue] = useState("");
   const [crawlDepth, setCrawlDepth] = useState<CrawlDepth>(0);
@@ -61,13 +68,7 @@ export function usePageDiscovery() {
     reset();
     inspection.mutate({ url: url.trim(), maxDepth: crawlDepth });
   };
-  const toggle = (target: string) =>
-    setSelected((previous) => {
-      const next = new Set(previous);
-      if (next.has(target)) next.delete(target);
-      else if (next.size < DISCOVERY_SELECTION_LIMIT) next.add(target);
-      return next;
-    });
+  const toggle = (target: string) => setSelected((previous) => toggleSelection(previous, target));
   const selectMatches = (urls: string[]) =>
     setSelected((previous) => {
       const next = new Set([...previous, ...urls]);
