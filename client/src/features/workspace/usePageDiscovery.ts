@@ -1,1 +1,97 @@
-aW1wb3J0IHsgdXNlRWZmZWN0LCB1c2VSZWYsIHVzZVN0YXRlIH0gZnJvbSAicmVhY3QiOwppbXBvcnQgeyB1c2VNdXRhdGlvbiB9IGZyb20gIkB0YW5zdGFjay9yZWFjdC1xdWVyeSI7CmltcG9ydCB7IHBhZ2VDcmF3bFNjaGVtYSwgcGFnZURpc2NvdmVyeVNjaGVtYSB9IGZyb20gIi4uLy4uLy4uLy4uL3NoYXJlZC9jb250cmFjdHMiOwppbXBvcnQgeyB3b3Jrc3BhY2VScGMgfSBmcm9tICIuLi8uLi9zZXJ2aWNlcy9vcnBjQ2xpZW50IjsKCmltcG9ydCB7IHVzZURpc2NvdmVyeVNpemVzIH0gZnJvbSAiLi91c2VEaXNjb3ZlcnlTaXplcyI7CgpleHBvcnQgY29uc3QgRElTQ09WRVJZX1NFTEVDVElPTl9MSU1JVCA9IDUwOwoKY29uc3QgZW1wdHlGaWx0ZXJzID0geyBuYW1lOiAiIiwgdHlwZTogIiIsIGluY2x1ZGU6ICIiLCBleGNsdWRlOiAiIiB9OwoKZXhwb3J0IGZ1bmN0aW9uIHVzZVBhZ2VEaXNjb3ZlcnkoKSB7CiAgY29uc3QgW3VybCwgc2V0VXJsVmFsdWVdID0gdXNlU3RhdGUoIiIpOwogIGNvbnN0IFtjcmF3bERlcHRoLCBzZXRDcmF3bERlcHRoXSA9IHVzZVN0YXRlPENyYXdsRGVwdGg+KDApOwogIGNvbnN0IFtzZWxlY3RlZCwgc2V0U2VsZWN0ZWRdID0gdXNlU3RhdGU8U2V0PHN0cmluZz4+KG5ldyBTZXQoKSk7CiAgY29uc3QgW3BhZ2UsIHNldFBhZ2VdID0gdXNlU3RhdGUoMCk7CiAgY29uc3Qgc2l6ZSA9IHVzZURpc2NvdmVyeVNpemVzKCgpID0+IHNldFBhZ2UoMCkpOwogIGNvbnN0IFtmaWx0ZXJzLCBzZXRGaWx0ZXJzXSA9IHVzZVN0YXRlKGVtcHR5RmlsdGVycyk7CiAgY29uc3QgY29udHJvbGxlciA9IHVzZVJlZjxBYm9ydENvbnRyb2xsZXIgfCBudWxsPihudWxsKTsKICBjb25zdCBpbnNwZWN0aW9uID0gdXNlTXV0YXRpb24oewogICAgLi4ud29ya3NwYWNlUnBjLmRpc2NvdmVyeS5pbnNwZWN0Lm11dGF0aW9uT3B0aW9ucygpLAogICAgbXV0YXRpb25GbjogYXN5bmMgKGlucHV0OiB7IHVybDogc3RyaW5nOyBtYXhEZXB0aDogQ3Jhd2xEZXB0aCB9KSA9PiB7CiAgICAgIGNvbnRyb2xsZXIuY3VycmVudD8uYWJvcnQoKTsKICAgICAgY29uc3QgcmVxdWVzdCA9IG5ldyBBYm9ydENvbnRyb2xsZXIoKTsKICAgICAgY29udHJvbGxlci5jdXJyZW50ID0gcmVxdWVzdDsKICAgICAgaWYgKGlucHV0Lm1heERlcHRoKSB7CiAgICAgICAgY29uc3QgcmVzdWx0ID0gYXdhaXQgd29ya3NwYWNlUnBjLmRpc2NvdmVyeS5jcmF3bC5jYWxsKAogICAgICAgICAgeyB1cmw6IGlucHV0LnVybCwgbWF4RGVwdGg6IGlucHV0Lm1heERlcHRoIH0sCiAgICAgICAgICB7IHNpZ25hbDogcmVxdWVzdC5zaWduYWwgfSwKICAgICAgICApOwogICAgICAgIHJlcXVlc3Quc2lnbmFsLnRocm93SWZBYm9ydGVkKCk7CiAgICAgICAgcmV0dXJuIHBhZ2VDcmF3bFNjaGVtYS5wYXJzZShyZXN1bHQpOwogICAgICB9CiAgICAgIGNvbnN0IHJlc3VsdCA9IGF3YWl0IHdvcmtzcGFjZVJwYy5kaXNjb3ZlcnkuaW5zcGVjdC5jYWxsKAogICAgICAgIHsgdXJsOiBpbnB1dC51cmwgfSwKICAgICAgICB7IHNpZ25hbDogcmVxdWVzdC5zaWduYWwgfSwKICAgICAgKTsKICAgICAgcmVxdWVzdC5zaWduYWwudGhyb3dJZkFib3J0ZWQoKTsKICAgICAgcmV0dXJuIHBhZ2VEaXNjb3ZlcnlTY2hlbWEucGFyc2UocmVzdWx0KTsKICAgIH0sCiAgfSk7CiAgdXNlRWZmZWN0KCgpID0+ICgpID0+IGNvbnRyb2xsZXIuY3VycmVudD8uYWJvcnQoKSwgW10pOwogIGNvbnN0IGNsZWFyU2VsZWN0aW9uID0gKCkgPT4gc2V0U2VsZWN0ZWQobmV3IFNldDxzdHJpbmc+KCkpOwogIGNvbnN0IHJlc2V0ID0gKCkgPT4gewogICAgY29udHJvbGxlci5jdXJyZW50Py5hYm9ydCgpOwogICAgaW5zcGVjdGlvbi5yZXNldCgpOwogICAgY2xlYXJTZWxlY3Rpb24oKTsKICAgIHNldFBhZ2UoMCk7CiAgICBzZXRGaWx0ZXJzKGVtcHR5RmlsdGVycyk7CiAgICBzaXplLnJlc2V0KCk7CiAgfTsKICBjb25zdCBzZXRVcmwgPSAodmFsdWU6IHN0cmluZykgPT4gewogICAgc2V0VXJsVmFsdWUodmFsdWUpOwogICAgaWYgKHZhbHVlLnRyaW0oKSAhPT0gdXJsLnRyaW0oKSkgcmVzZXQoKTsKICB9OwogIGNvbnN0IHVwZGF0ZUZpbHRlciA9IChrZXk6IGtleW9mIHR5cGVvZiBlbXB0eUZpbHRlcnMsIHZhbHVlOiBzdHJpbmcpID0+IHsKICAgIHNldEZpbHRlcnMoKHByZXZpb3VzKSA9PiAoeyAuLi5wcmV2aW91cywgW2tleV06IHZhbHVlIH0pKTsKICAgIHNldFBhZ2UoMCk7CiAgfTsKICBjb25zdCBpbnNwZWN0ID0gKCkgPT4gewogICAgcmVzZXQoKTsKICAgIGluc3BlY3Rpb24ubXV0YXRlKHsgdXJsOiB1cmwudHJpbSgpLCBtYXhEZXB0aDogY3Jhd2xEZXB0aCB9KTsKICB9OwogIGNvbnN0IHRvZ2dsZSA9ICh0YXJnZXQ6IHN0cmluZykgPT4KICAgIHNldFNlbGVjdGVkKChwcmV2aW91cykgPT4gewogICAgICBjb25zdCBuZXh0ID0gbmV3IFNldChwcmV2aW91cyk7CiAgICAgIGlmIChuZXh0Lmhhcyh0YXJnZXQpKSBuZXh0LmRlbGV0ZSh0YXJnZXQpOwogICAgICBlbHNlIGlmIChuZXh0LnNpemUgPCBESVNDT1ZFUllfU0VMRUNUSU9OX0xJTUlUKSBuZXh0LmFkZCh0YXJnZXQpOwogICAgICByZXR1cm4gbmV4dDsKICAgIH0pOwogIGNvbnN0IHNlbGVjdE1hdGNoZXMgPSAodXJsczogc3RyaW5nW10pID0+CiAgICBzZXRTZWxlY3RlZCgocHJldmlvdXMpID0+IHsKICAgICAgY29uc3QgbmV4dCA9IG5ldyBTZXQoWy4uLnByZXZpb3VzLCAuLi51cmxzXSk7CiAgICAgIHJldHVybiBuZXh0LnNpemUgPD0gRElTQ09WRVJZX1NFTEVDVElPTl9MSU1JVCA/IG5leHQgOiBwcmV2aW91czsKICAgIH0pOwogIHJldHVybiB7CiAgICBzaXplLAogICAgZmlsdGVycywKICAgIHVwZGF0ZUZpbHRlciwKICAgIHNlbGVjdE1hdGNoZXMsCiAgICBjbGVhclNlbGVjdGlvbiwKICAgIHVybCwKICAgIHNldFVybCwKICAgIGNyYXdsRGVwdGgsCiAgICBzZXRDcmF3bERlcHRoLAogICAgc2VsZWN0ZWQsCiAgICBwYWdlLAogICAgc2V0UGFnZSwKICAgIGluc3BlY3Rpb24sCiAgICBpbnNwZWN0LAogICAgdG9nZ2xlLAogICAgcmVzZXQsCiAgICBjYW5jZWw6ICgpID0+IGNvbnRyb2xsZXIuY3VycmVudD8uYWJvcnQoKSwKICB9Owp9CgpleHBvcnQgdHlwZSBDcmF3bERlcHRoID0gMCB8IDEgfCAyOwo=
+import { useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { pageCrawlSchema, pageDiscoverySchema } from "../../../../shared/contracts";
+import { workspaceRpc } from "../../services/orpcClient";
+
+import { useDiscoverySizes } from "./useDiscoverySizes";
+
+export const DISCOVERY_SELECTION_LIMIT = 50;
+
+const emptyFilters = { name: "", type: "", include: "", exclude: "" };
+
+export function usePageDiscovery() {
+  const [url, setUrlValue] = useState("");
+  const [crawlDepth, setCrawlDepth] = useState<CrawlDepth>(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(0);
+  const size = useDiscoverySizes(() => setPage(0));
+  const [filters, setFilters] = useState(emptyFilters);
+  const controller = useRef<AbortController | null>(null);
+  const inspection = useMutation({
+    ...workspaceRpc.discovery.inspect.mutationOptions(),
+    mutationFn: async (input: { url: string; maxDepth: CrawlDepth }) => {
+      controller.current?.abort();
+      const request = new AbortController();
+      controller.current = request;
+      if (input.maxDepth) {
+        const result = await workspaceRpc.discovery.crawl.call(
+          { url: input.url, maxDepth: input.maxDepth },
+          { signal: request.signal },
+        );
+        request.signal.throwIfAborted();
+        return pageCrawlSchema.parse(result);
+      }
+      const result = await workspaceRpc.discovery.inspect.call(
+        { url: input.url },
+        { signal: request.signal },
+      );
+      request.signal.throwIfAborted();
+      return pageDiscoverySchema.parse(result);
+    },
+  });
+  useEffect(() => () => controller.current?.abort(), []);
+  const clearSelection = () => setSelected(new Set<string>());
+  const reset = () => {
+    controller.current?.abort();
+    inspection.reset();
+    clearSelection();
+    setPage(0);
+    setFilters(emptyFilters);
+    size.reset();
+  };
+  const setUrl = (value: string) => {
+    setUrlValue(value);
+    if (value.trim() !== url.trim()) reset();
+  };
+  const updateFilter = (key: keyof typeof emptyFilters, value: string) => {
+    setFilters((previous) => ({ ...previous, [key]: value }));
+    setPage(0);
+  };
+  const inspect = () => {
+    reset();
+    inspection.mutate({ url: url.trim(), maxDepth: crawlDepth });
+  };
+  const toggle = (target: string) =>
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(target)) next.delete(target);
+      else if (next.size < DISCOVERY_SELECTION_LIMIT) next.add(target);
+      return next;
+    });
+  const selectMatches = (urls: string[]) =>
+    setSelected((previous) => {
+      const next = new Set([...previous, ...urls]);
+      return next.size <= DISCOVERY_SELECTION_LIMIT ? next : previous;
+    });
+  return {
+    size,
+    filters,
+    updateFilter,
+    selectMatches,
+    clearSelection,
+    url,
+    setUrl,
+    crawlDepth,
+    setCrawlDepth,
+    selected,
+    page,
+    setPage,
+    inspection,
+    inspect,
+    toggle,
+    reset,
+    cancel: () => controller.current?.abort(),
+  };
+}
+
+export type CrawlDepth = 0 | 1 | 2;
