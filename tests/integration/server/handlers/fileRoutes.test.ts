@@ -258,6 +258,12 @@ it("labels malformed text, binary content and empty files", async () => {
   const { app, dir, endpoint } = await setup();
   for (const [name, bytes, expected] of [
     ["bad.txt", Buffer.from([0x61, 0xff]), { replacementCharacters: true, binary: false }],
+    ["literal.txt", Buffer.from("a�"), { text: "a�", replacementCharacters: false }],
+    [
+      "mixed.txt",
+      Buffer.from([0xef, 0xbf, 0xbd, 0xff]),
+      { text: "��", replacementCharacters: true },
+    ],
     ["binary.txt", Buffer.from([0, 1, 2, 3]), { binary: true }],
     ["empty.txt", Buffer.alloc(0), { text: "", totalBytes: 0, nextOffset: 0 }],
     ["bom.txt", Buffer.from([0xef, 0xbb, 0xbf, 0x61]), { text: "a", encoding: "utf-8" }],
