@@ -38,8 +38,8 @@ workflow run number distinguishes builds and the attempt number distinguishes
 retries. These are Docker build versions; they do not create plain SemVer
 releases or require version-bump commits on master.
 
-The container job writes the generated version into its disposable build context
-before building. The image's package version and OCI version label therefore
+The container job passes the generated version to the final runtime stage so
+dependency installs can stay cached. The image's package version and OCI version label
 match its build-version tag. It verifies and publishes the same candidate,
 checks the published digest against the build output, and records its version,
 source commit and digest reference in the Actions job summary. It does not
