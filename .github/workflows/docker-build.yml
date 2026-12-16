@@ -149,6 +149,9 @@ jobs:
           EXPECTED_VERSION: ${{ steps.app-version.outputs.version }}
         run: |
           docker run --rm --entrypoint sh ${{ env.IMAGE_NAME }}:latest -ec '
+            for package in react react-dom pdfjs-dist hls.js lucide-react; do
+              test ! -e "/app/node_modules/$package"
+            done
             test -w /app/sessions && test ! -w /app && test ! -w /app/build/server/index.js &&
             test ! -w /app/node_modules && test "$(node -p "require(\"./package.json\").version")" = "$1"
           ' sh "$EXPECTED_VERSION"
