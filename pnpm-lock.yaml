@@ -109,7 +109,7 @@ importers:
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.66.0-alpha-2026-12-06)
       '@playwright/test':
-        specifier: 1.66.0-alpha-2026-12-06
+        specifier: 1.66.0
         version: 1.66.0-alpha-2026-12-06
       '@testing-library/jest-dom':
         specifier: ^8.0.0
