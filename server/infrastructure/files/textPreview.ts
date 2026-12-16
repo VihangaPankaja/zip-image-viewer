@@ -109,9 +109,17 @@ export async function readTextPreview(
       encoding,
       previous,
     );
-    const text = new TextDecoder(encoding, { ignoreBOM: offset !== 0 }).decode(
-      bytes.subarray(start, end),
-    );
+    const range = bytes.subarray(start, end);
+    const text = new TextDecoder(encoding, { ignoreBOM: offset !== 0 }).decode(range);
+    let replacementCharacters = false;
+    if (text.includes("\ufffd")) {
+      try {
+        new TextDecoder(encoding, { fatal: true }).decode(range);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        replacementCharacters = true;
+      }
+    }
     let controls = 0;
     for (const char of text)
       if (char < " " && char !== "\n" && char !== "\r" && char !== "\t") controls++;
@@ -122,7 +130,7 @@ export async function readTextPreview(
       totalBytes: size,
       encoding,
       binary: text.includes("\0") || controls > Math.max(2, text.length / 100),
-      replacementCharacters: text.includes("\ufffd"),
+      replacementCharacters,
     };
   } finally {
     await file.close();

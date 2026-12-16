@@ -107,8 +107,11 @@ test("Docker build versions distinguish pushes and reruns and preserve manual ap
   assert.throws(() => imageVersion("3.31.1", "1".repeat(120), "1"), /128/);
 });
 
-test("Docker workflow writes the generated version into its disposable build context and outputs", async () => {
+test("Docker workflow passes the version to the runtime without changing install inputs", async () => {
   const workflow = await readFile(".github/workflows/docker-build.yml", "utf8");
+  assert.ok(
+    workflow.includes("build-args: IMAGE_VERSION=${{ steps.app-version.outputs.version }}"),
+  );
   const step = workflow.split("- name: Prepare image version")[1]?.split("\n      - name:")[0];
   const script = step?.match(/node --input-type=module <<'EOF'\r?\n([\s\S]*?)\r?\n\s+EOF/)?.[1];
   assert.ok(script, "Version preparation must execute the tested Node helper");
@@ -136,7 +139,7 @@ test("Docker workflow writes the generated version into its disposable build con
     });
     assert.deepEqual(JSON.parse(await readFile(path.join(directory, "package.json"), "utf8")), {
       name: "fixture",
-      version: "3.31.1-build.251.2",
+      version: "3.31.1",
       private: true,
     });
     assert.equal(await readFile(output, "utf8"), "version=3.31.1-build.251.2\n");

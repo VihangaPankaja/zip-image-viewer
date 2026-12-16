@@ -159,3 +159,23 @@ it("keeps text, navigation and focus after a failed chunk and retries Next", asy
     vi.unstubAllGlobals();
   }
 });
+
+it("keeps wrapping across chunks but resets for another file", () => {
+  const first = preview("first", 300000);
+  if (!first.chunk) throw new Error("Missing test chunk");
+  const next = { ...first, chunk: { ...first.chunk, text: "second", offset: 5, nextOffset: 11 } };
+  const { rerender } = render(
+    <TextPreviewContent key="first-file" {...base} textPreview={first} />,
+  );
+  const wrap = () => screen.getByRole("checkbox", { name: "Wrap lines" });
+  const search = () => screen.getByRole("searchbox");
+  fireEvent.click(wrap());
+  fireEvent.change(search(), { target: { value: "first" } });
+  rerender(<TextPreviewContent key="first-file" {...base} textPreview={next} />);
+  expect(wrap()).toBeChecked();
+  expect(search()).toHaveValue("");
+  rerender(<TextPreviewContent key="first-file" {...base} textPreview={first} />);
+  expect(wrap()).toBeChecked();
+  rerender(<TextPreviewContent key="second-file" {...base} textPreview={first} />);
+  expect(wrap()).not.toBeChecked();
+});
