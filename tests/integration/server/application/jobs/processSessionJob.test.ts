@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -27,6 +27,39 @@ afterEach(async () => {
 });
 
 describe("createProcessSessionJob", () => {
+  it("publishes a standalone HTTP file with a file-specific ready message", async () => {
+    const workspace = await mkdtemp(path.join(os.tmpdir(), "direct-job-"));
+    workspaces.push(workspace);
+    const sessionStore = new Map<string, Session>();
+    const manager = createJobManager(new Map(), vi.fn());
+    const job = manager.createJob("https://example.com/notes.txt");
+    job.workspaceDir = workspace;
+    mocks.downloadSessionSource.mockImplementation(async (active: SessionJob) => {
+      await writeFile(active.zipPath, "Standalone notes");
+      return "complete";
+    });
+
+    await createProcessSessionJob({
+      sessionStore,
+      torrentAdapter: { download: vi.fn(), close: vi.fn() },
+      emitJob: manager.emitJob,
+      closeJob: manager.closeJob,
+      download: vi.fn(),
+      detectEncryption: vi.fn(),
+      extractWith7zip: vi.fn(),
+      listExtractedEntries: vi.fn(),
+      logEvent: vi.fn(),
+    })(job);
+
+    expect(job.status, job.error).toBe("ready");
+    expect(job.message).toBe("File is ready to preview.");
+    const session = sessionStore.get(job.sessionId);
+    if (!session) throw new Error("Missing standalone file session");
+    expect(await readFile(path.join(session.extractDir, "direct", "notes.txt"), "utf8")).toBe(
+      "Standalone notes",
+    );
+  });
+
   it("keeps a transient checkpoint storage failure visible when pause has already aborted the transport", async () => {
     const workspace = await mkdtemp(path.join(os.tmpdir(), "http-pause-full-"));
     workspaces.push(workspace);

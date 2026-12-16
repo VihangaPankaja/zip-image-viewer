@@ -20,6 +20,7 @@ export function TextPreviewContent({
   textPreview,
 }: TextPreviewContentProps) {
   const { chunk, error, loading, loadOffset } = textPreview;
+  const [wrap, setWrap] = useState(false);
   return (
     <div className="text-preview" aria-busy={loading}>
       <div className="preview-toolbar">
@@ -64,6 +65,8 @@ export function TextPreviewContent({
               key={`${selectedNode.path}:${chunk.offset}`}
               chunk={chunk}
               extension={selectedNode.extension ?? ""}
+              wrap={wrap}
+              setWrap={setWrap}
             />
           )}
         </>
@@ -73,8 +76,17 @@ export function TextPreviewContent({
 }
 
 type Chunk = NonNullable<TextPreviewState["chunk"]>;
-function TextChunkView({ chunk, extension }: { chunk: Chunk; extension: string }) {
-  const [wrap, setWrap] = useState(false);
+function TextChunkView({
+  chunk,
+  extension,
+  wrap,
+  setWrap,
+}: {
+  chunk: Chunk;
+  extension: string;
+  wrap: boolean;
+  setWrap: (value: boolean) => void;
+}) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState("raw");
   const [formatted, setFormatted] = useState<{ text: string; message: string } | null>(null);
