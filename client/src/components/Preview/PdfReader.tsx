@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
 import { CustomDropdown } from "../Common/CustomDropdown";
 
@@ -98,13 +98,33 @@ function PdfPageNavigation({
   busy: boolean;
   onNavigate: (page: number) => void;
 }) {
+  const previous = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const focusAfterNavigation = useRef<"previous" | "next" | null>(null);
+
+  useLayoutEffect(() => {
+    const direction = focusAfterNavigation.current;
+    focusAfterNavigation.current = null;
+    if (direction === "previous") previous.current?.focus();
+    if (direction === "next") next.current?.focus();
+  }, [page]);
+
+  function navigate(target: number, control: HTMLButtonElement) {
+    if (control.ownerDocument.activeElement === control) {
+      if (target === 1) focusAfterNavigation.current = "next";
+      if (target === count) focusAfterNavigation.current = "previous";
+    }
+    onNavigate(target);
+  }
+
   return (
     <nav className="pdf-page-controls" aria-label="PDF pages">
       <button
         type="button"
         className="ghost-button"
+        ref={previous}
         disabled={page === 1 || busy}
-        onClick={() => onNavigate(page - 1)}
+        onClick={(event) => navigate(page - 1, event.currentTarget)}
       >
         Previous page
       </button>
@@ -114,8 +134,9 @@ function PdfPageNavigation({
       <button
         type="button"
         className="ghost-button"
+        ref={next}
         disabled={page === count || busy}
-        onClick={() => onNavigate(page + 1)}
+        onClick={(event) => navigate(page + 1, event.currentTarget)}
       >
         Next page
       </button>
