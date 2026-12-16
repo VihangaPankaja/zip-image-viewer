@@ -104,6 +104,13 @@ for (const width of [390, 1440]) {
       const text = page
         .locator(".download-row")
         .filter({ has: page.getByText("notes.txt", { exact: true }) });
+      await expect(text.getByText("File is ready to preview.", { exact: true })).toBeVisible();
+      const archive = page
+        .locator(".download-row")
+        .filter({ has: page.getByText("collection.zip", { exact: true }) });
+      await expect(
+        archive.getByText("Selected ZIP files are ready to browse.", { exact: true }),
+      ).toBeVisible();
       await text.getByRole("button", { name: "Open", exact: true }).click();
       if (width === 390)
         await tapVisibleTarget(page.locator('label[for="workspace-pane-preview"]'));

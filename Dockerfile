@@ -38,6 +38,9 @@ RUN apt-get update \
   && apt-get install --yes --no-install-recommends \
     tini ca-certificates libstdc++6 libatomic1 ffmpeg zlib1g login.defs passwd libzstd1 \
     openssl libssl3t64 openssl-provider-legacy libc6 libc-bin libdbus-1-3 \
+  && for package in login.defs passwd; do \
+       dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge '1:4.17.5-0+deb13u1' || exit 1; \
+     done \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --system app \
   && useradd --system --gid app --home-dir /app app

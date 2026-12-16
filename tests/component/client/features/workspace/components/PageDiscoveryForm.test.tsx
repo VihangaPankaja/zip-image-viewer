@@ -156,3 +156,29 @@ it("combines include and exclude patterns without changing what is queued until 
   ]);
   inspect.mockRestore();
 });
+
+it("cannot add stale selections after editing the inspected URL", async () => {
+  const nextUrl = "https://example.com/second";
+  const fresh = { ...result.items[0], name: "Fresh.zip", url: nextUrl + "/fresh.zip" };
+  const inspect = vi
+    .mocked(workspaceRpc.discovery.inspect.call)
+    .mockResolvedValueOnce(result)
+    .mockResolvedValueOnce({ ...result, sourcePage: nextUrl, items: [fresh] });
+  const { user, submit } = await inspectPage();
+  await user.click(await screen.findByRole("checkbox", { name: "Photos.zip" }));
+  const url = screen.getByRole("textbox", { name: "Page URL" });
+  await user.clear(url);
+  await user.type(url, nextUrl);
+
+  const add = screen.getByRole("button", { name: "Add selected" });
+  expect(add).toBeDisabled();
+  expect(screen.queryByRole("checkbox", { name: "Photos.zip" })).not.toBeInTheDocument();
+  await user.click(add);
+  expect(submit).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Inspect page" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Fresh.zip" }));
+  await user.click(add);
+  expect(submit).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ url: fresh.url })]);
+  inspect.mockRestore();
+});

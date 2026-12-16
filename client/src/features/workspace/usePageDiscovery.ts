@@ -9,8 +9,15 @@ export const DISCOVERY_SELECTION_LIMIT = 50;
 
 const emptyFilters = { name: "", type: "", include: "", exclude: "" };
 
+function toggleSelection(previous: Set<string>, target: string): Set<string> {
+  const next = new Set(previous);
+  if (next.has(target)) next.delete(target);
+  else if (next.size < DISCOVERY_SELECTION_LIMIT) next.add(target);
+  return next;
+}
+
 export function usePageDiscovery() {
-  const [url, setUrl] = useState("");
+  const [url, setUrlValue] = useState("");
   const [crawlDepth, setCrawlDepth] = useState<CrawlDepth>(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(0);
@@ -42,11 +49,16 @@ export function usePageDiscovery() {
   useEffect(() => () => controller.current?.abort(), []);
   const clearSelection = () => setSelected(new Set<string>());
   const reset = () => {
+    controller.current?.abort();
     inspection.reset();
     clearSelection();
     setPage(0);
     setFilters(emptyFilters);
     size.reset();
+  };
+  const setUrl = (value: string) => {
+    setUrlValue(value);
+    if (value.trim() !== url.trim()) reset();
   };
   const updateFilter = (key: keyof typeof emptyFilters, value: string) => {
     setFilters((previous) => ({ ...previous, [key]: value }));
@@ -56,13 +68,7 @@ export function usePageDiscovery() {
     reset();
     inspection.mutate({ url: url.trim(), maxDepth: crawlDepth });
   };
-  const toggle = (target: string) =>
-    setSelected((previous) => {
-      const next = new Set(previous);
-      if (next.has(target)) next.delete(target);
-      else if (next.size < DISCOVERY_SELECTION_LIMIT) next.add(target);
-      return next;
-    });
+  const toggle = (target: string) => setSelected((previous) => toggleSelection(previous, target));
   const selectMatches = (urls: string[]) =>
     setSelected((previous) => {
       const next = new Set([...previous, ...urls]);
