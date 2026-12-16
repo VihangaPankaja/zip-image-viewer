@@ -14,7 +14,7 @@ import {
   downloadOptionsToSettings,
 } from "../downloads/downloadOptions.js";
 import { downloadSessionSource, type DownloadSourceDependencies } from "./downloadSessionSource.js";
-import { extractSessionSource } from "./extractSessionSource.js";
+import { extractSessionSourceWithKind } from "./extractSessionSource.js";
 import { ArchiveSelectionRequired, prepareZipArchive } from "./archiveSelection.js";
 import { stageExtraction } from "../../infrastructure/archive/stagedExtraction.js";
 import { takeArchivePassword, waitForArchivePassword } from "./archivePasswords.js";
@@ -30,7 +30,7 @@ import {
 import { verifyLocalSource } from "../../infrastructure/downloads/localUpload.js";
 
 type ProcessorDependencies = DownloadSourceDependencies &
-  Parameters<typeof extractSessionSource>[3] & {
+  Parameters<typeof extractSessionSourceWithKind>[3] & {
     prepareRetainedSession?: (_session: Session) => void;
     torrentAdapter: TorrentAdapter;
     sessionStore: Map<string, Session>;
@@ -67,7 +67,7 @@ export function createSession(
   workspaceDir: string,
   extractDir: string,
   sourceName: string,
-  entries: Awaited<ReturnType<typeof extractSessionSource>>,
+  entries: ExtractedEntry[],
 ): Session {
   const archiveName = path.basename(sourceName) || "download";
   const rootName = archiveName.replace(/\.(zip|cbz|rar|cbr|7z|tar|gz|tgz)$/i, "") || archiveName;
@@ -238,12 +238,12 @@ async function publishHttpSource(
 ) {
   const { workspaceDir, extractDir, zipPath } = job;
   if (!(await prepareZipArchive(job, zipPath, deps.emitJob))) return;
-  const entries = await stageExtraction(
+  const { entries, isArchive } = await stageExtraction(
     extractDir,
     async (staging) => {
-      const extracted = await extractSessionSource(job, zipPath, staging, deps);
+      const extracted = await extractSessionSourceWithKind(job, zipPath, staging, deps);
       job.abortController?.signal.throwIfAborted();
-      admit(extracted);
+      admit(extracted.entries);
       return extracted;
     },
     job.abortController?.signal,
@@ -260,7 +260,11 @@ async function publishHttpSource(
           stats: session.stats,
         })
       : session,
-    job.archive ? "Selected ZIP files are ready to browse." : "Archive is ready to browse.",
+    job.archive
+      ? "Selected ZIP files are ready to browse."
+      : isArchive
+        ? "Archive is ready to browse."
+        : "File is ready to preview.",
     deps,
   );
 }

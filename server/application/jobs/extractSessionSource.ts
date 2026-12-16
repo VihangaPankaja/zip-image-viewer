@@ -13,6 +13,8 @@ import { ArchivePasswordRequired } from "../../infrastructure/archive/archivePas
 import { inspectZip } from "../../infrastructure/archive/zipManifest.js";
 import { resolveArchiveVolumes } from "../../infrastructure/archive/archiveVolumes.js";
 
+type ExtractedSource = { entries: ExtractedEntry[]; isArchive: boolean };
+
 type ExtractDependencies = {
   password?: string;
   emitJob: (_job: SessionJob, _patch: Partial<SessionJob>) => void;
@@ -58,6 +60,15 @@ export async function extractSessionSource(
   extractDir: string,
   deps: ExtractDependencies,
 ): Promise<ExtractedEntry[]> {
+  return (await extractSessionSourceWithKind(job, archivePath, extractDir, deps)).entries;
+}
+
+export async function extractSessionSourceWithKind(
+  job: SessionJob,
+  archivePath: string,
+  extractDir: string,
+  deps: ExtractDependencies,
+): Promise<ExtractedSource> {
   const started = Date.now();
   try {
     return await extractSource(job, archivePath, extractDir, deps);
@@ -71,7 +82,7 @@ async function extractSource(
   archivePath: string,
   extractDir: string,
   deps: ExtractDependencies,
-): Promise<ExtractedEntry[]> {
+): Promise<ExtractedSource> {
   job.abortController?.signal.throwIfAborted();
   archivePath = (await resolveArchiveVolumes(archivePath)).filename;
   const detected = await fileTypeFromFile(archivePath).catch(() => undefined);
@@ -79,17 +90,20 @@ async function extractSource(
   job.abortController?.signal.throwIfAborted();
   const kind = classifyDetectedType(archivePath, detected);
   if (kind !== "archive")
-    return [
-      await moveDirectMedia(
-        archivePath,
-        extractDir,
-        !!job.storageRoot,
-        job.localSource?.name ??
-          (job.sourceKind === "http"
-            ? path.basename(new URL(job.url).pathname) || "download.bin"
-            : path.basename(archivePath)),
-      ),
-    ];
+    return {
+      isArchive: false,
+      entries: [
+        await moveDirectMedia(
+          archivePath,
+          extractDir,
+          !!job.storageRoot,
+          job.localSource?.name ??
+            (job.sourceKind === "http"
+              ? path.basename(new URL(job.url).pathname) || "download.bin"
+              : path.basename(archivePath)),
+        ),
+      ],
+    };
   startArchiveInspection(job, deps.emitJob, "checking");
   const encrypted = await deps.detectEncryption(archivePath, job.abortController?.signal);
   if (encrypted) {
@@ -114,18 +128,21 @@ async function extractSource(
       password: deps.password,
       filePaths,
     });
-    return deps.listExtractedEntries(extractDir);
+    return { isArchive: true, entries: await deps.listExtractedEntries(extractDir) };
   }
   if (!isZip) {
     await deps.extractWith7zip(archivePath, extractDir, job.abortController?.signal, progress);
     job.abortController?.signal.throwIfAborted();
-    return deps.listExtractedEntries(extractDir);
+    return { isArchive: true, entries: await deps.listExtractedEntries(extractDir) };
   }
-  return extractZip(
-    archivePath,
-    extractDir,
-    job.zipSelection,
-    progress,
-    job.abortController?.signal,
-  );
+  return {
+    isArchive: true,
+    entries: await extractZip(
+      archivePath,
+      extractDir,
+      job.zipSelection,
+      progress,
+      job.abortController?.signal,
+    ),
+  };
 }
