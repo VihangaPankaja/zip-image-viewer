@@ -6,9 +6,12 @@ COPY --chown=vp:vp patches ./patches
 
 FROM base AS build
 RUN vp install --frozen-lockfile
-COPY --chown=vp:vp . .
-RUN vp run build
 RUN cp "$(vp env which node | head -1)" /tmp/node
+COPY --chown=vp:vp tsconfig*.json vite.config.ts ./
+COPY --chown=vp:vp client ./client
+COPY --chown=vp:vp server ./server
+COPY --chown=vp:vp shared ./shared
+RUN vp run build
 
 FROM base AS production-dependencies
 RUN vp install --prod --frozen-lockfile \
@@ -43,7 +46,8 @@ RUN apt-get update \
      done \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --system app \
-  && useradd --system --gid app --home-dir /app app
+  && useradd --system --gid app --home-dir /app app \
+  && install -d -o app -g app /app/sessions
 COPY --from=archive-tool /usr/local/bin/7za /usr/local/bin/7za
 COPY --from=archive-tool /usr/local/share/doc/7zip /usr/local/share/doc/7zip
 COPY tooling/7zip.cdx.json /usr/local/share/doc/7zip/7zip.cdx.json
@@ -52,7 +56,10 @@ COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY package.json ./
 COPY --from=build /app/build ./build
 COPY --from=build /app/dist ./dist
-RUN mkdir -p /app/sessions && chown -R app:app /app
+ARG IMAGE_VERSION
+RUN if [ -n "$IMAGE_VERSION" ]; then \
+      node -e 'const pkg = require("./package.json"); pkg.version = process.env.IMAGE_VERSION; require("node:fs").writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")'; \
+    fi
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
