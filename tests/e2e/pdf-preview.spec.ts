@@ -95,6 +95,20 @@ test("PDF preview renders and searches archive files, with bounded and locked st
 
     await pdf.getByRole("button", { name: "Next page" }).press("Enter");
     await expect(pdf.getByRole("img", { name: "PDF page 2 of 3" })).toBeVisible();
+    const next = pdf.getByRole("button", { name: "Next page" });
+    const previous = pdf.getByRole("button", { name: "Previous page" });
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectRenderedPdfPage(page, 3);
+    await expect(previous).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectRenderedPdfPage(page, 2);
+    await expect(previous).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectRenderedPdfPage(page, 1);
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectRenderedPdfPage(page, 2);
     const search = pdf.getByRole("searchbox", { name: "Find text in PDF" });
     await search.fill("interrupted import");
     await search.press("Enter");

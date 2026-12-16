@@ -67,6 +67,10 @@ function VolumeUrlsForm({ job }: { job: Job }) {
 
 function VolumesDialog({ job, onClose }: { job: Job; onClose: () => void }) {
   const dialog = useModalDialog();
+  useEffect(() => {
+    // The child form mounts before showModal, so focus it once the dialog is open.
+    dialog.current?.querySelector<HTMLTextAreaElement>("textarea:not(:disabled)")?.focus();
+  }, [dialog]);
   return (
     <dialog
       ref={dialog}
