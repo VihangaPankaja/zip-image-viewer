@@ -74,7 +74,7 @@ jobs:
       - name: Validate GitHub Actions workflows
         # This maintained fork validates GitHub's concurrency.queue without suppressions.
         uses: docker://ghcr.io/kjanat/actionlint:1.17.0
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
           run-install: false
@@ -114,7 +114,7 @@ jobs:
             os: macos-15-intel
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
           run-install: false
@@ -163,7 +163,7 @@ jobs:
             workers: 1
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
+      - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true
           run-install: false
