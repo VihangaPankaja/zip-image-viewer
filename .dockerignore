@@ -10,3 +10,15 @@ playwright-report
 .vitest
 .vite-hooks/_
 npm-debug.log*
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.log
+.github
+.agents
+.vscode
+.idea
+docs
+tests
