@@ -134,7 +134,8 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.reuse != 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # WebKit's macOS installation is part of the job budget, not the test timeout.
+    timeout-minutes: ${{ matrix.browser == 'webkit' && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:
