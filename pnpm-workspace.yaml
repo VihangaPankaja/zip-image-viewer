@@ -21,7 +21,7 @@ allowBuilds:
 patchedDependencies:
   hls.js@1.7.2: patches/hls.js@1.7.2.patch
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   vitest: 5.1.2
   vite-plus: 1.10.0
   "@vitest/coverage-v8": 5.1.2
