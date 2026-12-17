@@ -1,4 +1,4 @@
-import { createServer, type RequestListener } from "node:http";
+import { createServer, type RequestListener, type ServerResponse } from "node:http";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -370,11 +370,17 @@ it.each([false, true])(
 );
 
 it("rejects an unsolicited 206 in the one permitted fallback without accepting its bytes", async () => {
-  let requests = 0;
+  const requests: string[] = [];
+  const pending: ServerResponse[] = [];
   await withOrigin(
-    (_request, response) => {
-      requests++;
-      response.writeHead(206, { "content-range": "bytes 0-1/99", etag: '"v1"' }).end("XX");
+    (request, response) => {
+      requests.push(request.headers.range ?? "full");
+      pending.push(response);
+      // A rejected segment cancels its sibling, so let both reach the origin first.
+      if (requests.length === 1 && request.headers.range) return;
+      for (const reply of pending.splice(0)) {
+        reply.writeHead(206, { "content-range": "bytes 0-1/99", etag: '"v1"' }).end("XX");
+      }
     },
     async (url, targetPath) => {
       let saved: HttpDownloadState | undefined;
@@ -397,7 +403,8 @@ it("rejects an unsolicited 206 in the one permitted fallback without accepting i
       expect(state.downloadedBytes).toBe(0);
       expect(saved?.completedSha256).toBe("");
       expect(await readFile(targetPath)).toHaveLength(0);
-      expect(requests).toBe(3);
+      expect(requests.slice(0, 2).sort()).toEqual(["bytes=0-0", "bytes=1-1"]);
+      expect(requests.slice(2)).toEqual(["full"]);
     },
   );
 });
