@@ -3,20 +3,29 @@ WORKDIR /app
 ENV VP_GIT_HOOKS=0
 COPY --chown=vp:vp package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version ./
 COPY --chown=vp:vp patches ./patches
+# Docker uses Debian's FFmpeg. Disable only its bundled download in both installs.
+RUN sed -i '/^  - ffmpeg-static$/d; s/^  ffmpeg-static: true$/  ffmpeg-static: false/' pnpm-workspace.yaml
 
-FROM base AS build
+FROM base AS dependencies
 RUN vp install --frozen-lockfile
 RUN cp "$(vp env which node | head -1)" /tmp/node
+
+FROM dependencies AS build
 COPY --chown=vp:vp tsconfig*.json vite.config.ts ./
 COPY --chown=vp:vp client ./client
 COPY --chown=vp:vp server ./server
 COPY --chown=vp:vp shared ./shared
 RUN vp run build
 
+FROM dependencies AS server-manifest
+COPY --chown=vp:vp tooling/server-manifest.mjs ./
+RUN /tmp/node server-manifest.mjs /tmp/server
+
 FROM base AS production-dependencies
+COPY --from=server-manifest --chown=vp:vp /tmp/server/ ./
 RUN vp install --prod --frozen-lockfile \
-  && rm -rf node_modules/7zip-bin/linux node_modules/7zip-bin/mac node_modules/7zip-bin/win \
-  && rm node_modules/ffmpeg-static/ffmpeg
+  && test ! -e node_modules/ffmpeg-static/ffmpeg \
+  && rm -rf node_modules/7zip-bin/linux node_modules/7zip-bin/mac node_modules/7zip-bin/win
 
 FROM debian:trixie-slim AS archive-tool
 RUN apt-get update \
@@ -53,7 +62,7 @@ COPY --from=archive-tool /usr/local/share/doc/7zip /usr/local/share/doc/7zip
 COPY tooling/7zip.cdx.json /usr/local/share/doc/7zip/7zip.cdx.json
 COPY --from=build /tmp/node /usr/local/bin/node
 COPY --from=production-dependencies /app/node_modules ./node_modules
-COPY package.json ./
+COPY --from=production-dependencies /app/package.json ./
 COPY --from=build /app/build ./build
 COPY --from=build /app/dist ./dist
 ARG IMAGE_VERSION

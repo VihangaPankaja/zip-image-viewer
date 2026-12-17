@@ -42,6 +42,7 @@
   "concurrently": "Run client and server development watchers together",
   "fallow": "Dead code, duplication, dependency and architecture checks",
   "fallow-type-aware": "TypeScript semantic analysis companion for Fallow quality checks",
+  "js-yaml": "Read and emit the server-only Docker lockfile",
   "jsdom": "Browser DOM environment for component tests",
   "stylelint": "CSS validity and theme-token checks",
   "stylelint-config-standard": "Shared CSS lint baseline",
