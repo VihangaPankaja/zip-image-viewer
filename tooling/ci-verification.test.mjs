@@ -184,34 +184,42 @@ test("direct pushes, changed merge results and unverified runs fall back to full
   }
 });
 
-function jobs(reuse = false) {
+function jobs(event, reuse = false) {
   return {
     prepare: { result: "success", outputs: { reuse: String(reuse) } },
     checks: { result: reuse ? "skipped" : "success" },
     compatibility: { result: reuse ? "skipped" : "success" },
     dependencies: { result: reuse ? "skipped" : "success" },
     e2e: { result: reuse ? "skipped" : "success" },
-    container: { result: "success" },
+    container: { result: event === "pull_request" ? "success" : "skipped" },
+    release: { result: event === "pull_request" ? "skipped" : "success" },
   };
 }
 
-test("Verification accepts a fully successful run or proven reuse with a verified release image", () => {
-  assert.equal(verificationPassed(jobs()), true);
-  assert.equal(verificationPassed(jobs(true)), true);
-});
-
-test("Verification rejects failures, cancellation, missing jobs and skips without reuse evidence", () => {
-  for (const reuse of [false, true]) {
-    for (const name of Object.keys(jobs())) {
-      for (const result of ["failure", "cancelled", "missing", "skipped"]) {
-        if (reuse && result === "skipped" && !["prepare", "container"].includes(name)) continue;
-        const input = jobs(reuse);
-        input[name].result = result;
-        assert.equal(verificationPassed(input), false, `${reuse} ${name} ${result}`);
+test("Verification requires the event's container and every applicable check", () => {
+  for (const event of ["pull_request", "push", "workflow_dispatch"]) {
+    for (const reuse of [false, true]) {
+      const expected = jobs(event, reuse);
+      if (reuse && event !== "push") {
+        assert.equal(verificationPassed(expected, event), false);
+        continue;
       }
-      const input = jobs(reuse);
-      Reflect.deleteProperty(input, name);
-      assert.equal(verificationPassed(input), false, `missing ${name}`);
+      assert.equal(verificationPassed(expected, event), true);
+      for (const [name, job] of Object.entries(expected)) {
+        for (const result of ["failure", "cancelled", "missing", "skipped", "success"]) {
+          if (result === job.result) continue;
+          const input = jobs(event, reuse);
+          input[name].result = result;
+          assert.equal(
+            verificationPassed(input, event),
+            false,
+            [event, reuse, name, result].join(" "),
+          );
+        }
+        const input = jobs(event, reuse);
+        Reflect.deleteProperty(input, name);
+        assert.equal(verificationPassed(input, event), false, `missing ${name}`);
+      }
     }
   }
 });
