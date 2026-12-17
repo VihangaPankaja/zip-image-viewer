@@ -1,7 +1,9 @@
 # Dependency and release maintenance
 
-Dependabot proposes weekly compatible runtime, development, Actions and Docker
-updates. Major updates remain separate for compatibility review. When enabled
+Dependabot checks runtime, development and Actions dependencies weekly.
+It checks Docker bases on weekdays. Both Debian stages use the same pinned
+image digest. The Vite+ builder also uses a pinned digest.
+Major updates remain separate for compatibility review. When enabled
 in repository settings, security updates use separate runtime/development groups
 and do not wait for the weekly version-update schedule. The npm updater uses the repository's pnpm manifest,
 lockfile and workspace catalogs. Keep Vite+ and its Docker base aligned, and keep
@@ -37,7 +39,9 @@ for review; existing correctness and resource-budget assertions still apply.
 ## Triage vulnerabilities
 
 Quality calls dependency maintenance on PRs and master pushes; it also runs
-weekly and on demand against the locked production dependency graph. Scheduled
+daily and on demand against the locked production dependency graph. CI passes
+the UTC date as `APT_REFRESH` so the runtime stage refreshes Debian packages
+each day while Node installs stay cached. Scheduled
 and manual maintenance calls the reusable container verification workflow, builds
 the current production image, and retains its BuildKit SPDX package/license SBOM plus a
 Grype JSON vulnerability reports. The image gate fails container verification
@@ -70,7 +74,7 @@ The containerd image store retains attestations while the Docker driver builds
 the candidate locally. Every candidate passes real playback/retention and HLS
 checks. Dependency/container, patch, toolchain and CI/tooling PRs also produce
 an SBOM and vulnerability report; optional version-only manifest changes do
-not trigger the audit. All master and weekly/manual maintenance candidates are
+not trigger the audit. All master and daily/manual maintenance candidates are
 audited. Buildx extracts the SBOM from the exact local build record so the
 scanner uses the same inventory attached to the candidate, without generating
 a second SBOM or inspecting the published `latest` tag.

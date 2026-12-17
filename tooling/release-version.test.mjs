@@ -4,6 +4,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
+import { load } from "js-yaml";
 import { test } from "vite-plus/test";
 import { imageVersion, validateAppVersion } from "./release-version.mjs";
 
@@ -109,9 +110,13 @@ test("Docker build versions distinguish pushes and reruns and preserve manual ap
 
 test("Docker workflow passes the version to the runtime without changing install inputs", async () => {
   const workflow = await readFile(".github/workflows/docker-build.yml", "utf8");
-  assert.ok(
-    workflow.includes("build-args: IMAGE_VERSION=${{ steps.app-version.outputs.version }}"),
-  );
+  const steps = load(workflow).jobs["docker-build"].steps;
+  const args = steps.find((step) => step.id === "build").with["build-args"];
+  assert.deepEqual(args.trim().split("\n"), [
+    "IMAGE_VERSION=${{ steps.app-version.outputs.version }}",
+    "APT_REFRESH=${{ steps.app-version.outputs.day }}",
+  ]);
+  assert.ok(steps.find((step) => step.id === "app-version").run.includes("day=$(date -u +%F)"));
   const step = workflow.split("- name: Prepare image version")[1]?.split("\n      - name:")[0];
   const script = step?.match(/node --input-type=module <<'EOF'\r?\n([\s\S]*?)\r?\n\s+EOF/)?.[1];
   assert.ok(script, "Version preparation must execute the tested Node helper");
