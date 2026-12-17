@@ -81,11 +81,14 @@ export async function findVerifiedPullRequest({ github, context, core, tree }) {
   }
 }
 
-export function verificationPassed(jobs) {
+export function verificationPassed(jobs, eventName) {
   const checks = ["checks", "compatibility", "dependencies", "e2e"];
-  const reused = jobs.prepare?.outputs?.reuse === "true";
+  const pr = eventName === "pull_request";
+  const reused = eventName === "push" && jobs.prepare?.outputs?.reuse === "true";
   return (
-    ["prepare", "container"].every((name) => jobs[name]?.result === "success") &&
+    jobs.prepare?.result === "success" &&
+    jobs.container?.result === (pr ? "success" : "skipped") &&
+    jobs.release?.result === (pr ? "skipped" : "success") &&
     (checks.every((name) => jobs[name]?.result === "success") ||
       (reused && checks.every((name) => jobs[name]?.result === "skipped")))
   );
