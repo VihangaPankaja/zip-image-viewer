@@ -33,17 +33,34 @@ function fixture(length = 12) {
     _updateSelections: vi.fn(),
   } as unknown as Torrent;
   const file = { offset: 0 } as Torrent["files"][number];
+  const controller = new AbortController();
   const stream = verifiedTorrentStream(
     torrent,
     file,
     { start: 0, end: length - 1 },
-    new AbortController().signal,
+    controller.signal,
     10,
   );
-  stream.on("error", () => undefined);
   readers.push(stream);
-  return { stream, verified, get, bytes };
+  return { stream, verified, get, bytes, controller };
 }
+
+it("closes a cancelled range probe safely before a consumer attaches", async () => {
+  const { stream, controller, get } = fixture(2);
+  const closed = new Promise<void>((resolve) => stream.once("close", resolve));
+  controller.abort();
+  await closed;
+  expect(stream.destroyed).toBe(true);
+  expect(get).not.toHaveBeenCalled();
+});
+
+it("reports cancellation to a reader waiting for a verified piece", async () => {
+  const { stream, controller, get } = fixture(2);
+  const pending = stream[Symbol.asyncIterator]().next();
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  expect(get).not.toHaveBeenCalled();
+});
 
 it("expires an idle missing-piece read without returning unverified bytes", async () => {
   let now = 0;

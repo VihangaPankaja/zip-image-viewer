@@ -96,8 +96,17 @@ export function verifiedTorrentStream(
     cancellation.abort();
     clearSelection();
   });
-  const abort = () => stream.destroy(new Error("Torrent playback stopped."));
-  combined.addEventListener("abort", abort, { once: true });
-  stream.once("close", () => combined.removeEventListener("abort", abort));
+  const abort = () => {
+    if (stream.destroyed) return;
+    // A browser can abandon a range probe before pipeline attaches or after
+    // it detaches. Keep the abort error observable by any remaining readers.
+    stream.once("error", () => undefined);
+    stream.destroy(new Error("Torrent playback stopped."));
+  };
+  if (signal.aborted) abort();
+  else {
+    signal.addEventListener("abort", abort, { once: true });
+    stream.once("close", () => signal.removeEventListener("abort", abort));
+  }
   return stream;
 }
