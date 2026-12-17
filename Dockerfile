@@ -8,7 +8,8 @@ RUN sed -i '/^  - ffmpeg-static$/d; s/^  ffmpeg-static: true$/  ffmpeg-static: f
 
 FROM base AS dependencies
 RUN vp install --frozen-lockfile
-RUN cp "$(vp env which node | head -1)" /tmp/node
+RUN cp "$(vp env which node | head -1)" /tmp/node \
+  && test "$(/tmp/node --version)" = "v$(tr -d '\r' < .node-version)"
 
 FROM dependencies AS build
 COPY --chown=vp:vp tsconfig*.json vite.config.ts ./
