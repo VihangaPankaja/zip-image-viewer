@@ -53,6 +53,7 @@ jobs:
       - name: Prepare image version
         id: app-version
         run: |
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
           node --input-type=module <<'EOF'
           import { appendFileSync, readFileSync } from 'node:fs';
           import { imageVersion } from './tooling/release-version.mjs';
@@ -78,7 +79,9 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
-          build-args: IMAGE_VERSION=${{ steps.app-version.outputs.version }}
+          build-args: |
+            IMAGE_VERSION=${{ steps.app-version.outputs.version }}
+            APT_REFRESH=${{ steps.app-version.outputs.day }}
           push: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

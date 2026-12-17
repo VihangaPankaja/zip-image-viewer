@@ -1,4 +1,4 @@
-FROM ghcr.io/voidzero-dev/vite-plus:1.11.0 AS base
+FROM ghcr.io/voidzero-dev/vite-plus:1.11.0@sha256:de9062a69cb8f919a906a0aa0d8644add6f245f492308ac3875c74f7446c979f AS base
 WORKDIR /app
 ENV VP_GIT_HOOKS=0
 COPY --chown=vp:vp package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version ./
@@ -8,7 +8,8 @@ RUN sed -i '/^  - ffmpeg-static$/d; s/^  ffmpeg-static: true$/  ffmpeg-static: f
 
 FROM base AS dependencies
 RUN vp install --frozen-lockfile
-RUN cp "$(vp env which node | head -1)" /tmp/node
+RUN cp "$(vp env which node | head -1)" /tmp/node \
+  && test "$(/tmp/node --version)" = "v$(tr -d '\r' < .node-version)"
 
 FROM dependencies AS build
 COPY --chown=vp:vp tsconfig*.json vite.config.ts ./
@@ -27,7 +28,7 @@ RUN vp install --prod --frozen-lockfile \
   && test ! -e node_modules/ffmpeg-static/ffmpeg \
   && rm -rf node_modules/7zip-bin/linux node_modules/7zip-bin/mac node_modules/7zip-bin/win
 
-FROM debian:trixie-slim AS archive-tool
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS archive-tool
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends ca-certificates curl xz-utils \
   && case "$(dpkg --print-architecture)" in \
@@ -42,11 +43,13 @@ RUN apt-get update \
   && install -Dm755 /tmp/7zip/7zz /usr/local/bin/7za \
   && install -Dm644 /tmp/7zip/License.txt /usr/local/share/doc/7zip/License.txt
 
-FROM debian:trixie-slim AS runtime
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production FFMPEG_BIN=/usr/bin/ffmpeg USE_SYSTEM_7ZA=true
-# Refresh FFmpeg and inherited runtime libraries from trixie-security.
+# CI changes this cache key daily without invalidating the Node install stages.
+ARG APT_REFRESH
 RUN apt-get update \
+  && apt-get upgrade --yes --no-install-recommends \
   && apt-get install --yes --no-install-recommends \
     tini ca-certificates libstdc++6 libatomic1 ffmpeg zlib1g login.defs passwd libzstd1 \
     openssl libssl3t64 openssl-provider-legacy libc6 libc-bin libdbus-1-3 \
