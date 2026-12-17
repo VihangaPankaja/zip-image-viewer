@@ -48,7 +48,8 @@ async function stopChild(child: ChildProcess) {
 export async function startTorrentPlaybackFixture({
   serveApp = false,
   frontendOrigin,
-}: { serveApp?: boolean; frontendOrigin?: string } = {}) {
+  withholdSeekPieces = false,
+}: { serveApp?: boolean; frontendOrigin?: string; withholdSeekPieces?: boolean } = {}) {
   if (!ffmpegPath) throw new Error("ffmpeg-static is required for torrent playback tests");
   const directory = await mkdtemp(path.join(tmpdir(), "torrent-playback-"));
   const source = path.join(directory, "source");
@@ -157,6 +158,16 @@ export async function startTorrentPlaybackFixture({
         seed?.seed(source, options, resolve);
       });
       seedPort = seed.torrentPort;
+      if (withholdSeekPieces && !infoHash) {
+        // Leave a gap around 32s of the 40s CBR clip. Native decoders can still
+        // probe the tail. The replacement peer advertises the complete file.
+        const pieces = files[0].bytes.length / torrent.pieceLength;
+        const { bitfield } = torrent as Torrent & {
+          bitfield: { set: (index: number, available: boolean) => void };
+        };
+        for (let i = Math.floor(pieces * 0.65); i < Math.ceil(pieces * 0.9); i++)
+          bitfield.set(i, false);
+      }
       if (infoHash && torrent.infoHash !== infoHash)
         throw new Error("Reconnect changed the private torrent info hash");
       infoHash = torrent.infoHash;

@@ -17,8 +17,11 @@ test("plays and seeks a real incomplete torrent, reconnects a missing seek, and 
   let fixture: TorrentPlaybackFixture | undefined;
   try {
     if (!baseURL) throw new Error("The Vite frontend URL is required");
-    fixture = await startTorrentPlaybackFixture({ frontendOrigin: baseURL });
-    fixture.setUploadLimit(128 * 1024);
+    fixture = await startTorrentPlaybackFixture({
+      frontendOrigin: baseURL,
+      withholdSeekPieces: true,
+    });
+    fixture.setUploadLimit(512 * 1024);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(fixture.origin);
     const id = await fixture.enqueue();
@@ -52,10 +55,18 @@ test("plays and seeks a real incomplete torrent, reconnects a missing seek, and 
       document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"'),
     );
     if (codec) {
-      await expect(video).toBeVisible();
+      await expect(video).toBeVisible({ timeout: 20_000 });
       await video.evaluate(async (element: HTMLVideoElement) => {
         element.muted = true;
-        await element.play();
+        await Promise.race([
+          element.play(),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () => reject(new Error(`Playback stalled at readyState ${element.readyState}`)),
+              20_000,
+            ),
+          ),
+        ]);
       });
       await expect
         .poll(
@@ -200,11 +211,19 @@ test("plays and seeks a real incomplete torrent, reconnects a missing seek, and 
     await expect(open).toBeFocused();
     expect((await fixture.client.jobs.list()).items[0].status).not.toBe("error");
   } finally {
-    if (fixture && testInfo.status !== testInfo.expectedStatus)
+    if (fixture && testInfo.status !== testInfo.expectedStatus) {
+      await testInfo.attach("torrent-transfers", {
+        body: JSON.stringify({
+          requests: fixture.requests,
+          mediaTransfers: fixture.mediaTransfers,
+        }),
+        contentType: "application/json",
+      });
       await testInfo.attach("torrent-server-output", {
         body: fixture.serverOutput(),
         contentType: "text/plain",
       });
+    }
     await page.goto("about:blank").catch(() => undefined);
     await fixture?.close();
   }
