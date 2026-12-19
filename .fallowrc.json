@@ -9,7 +9,6 @@
     "client/src/main.tsx",
     "tests/component/client/setup.ts",
     "tests/benchmarks/scrubberHarness.ts",
-    "tests/bombadil/run.mjs",
     "tests/bombadil/properties.js",
     "tests/bombadil/fixture.js",
     "tooling/ci-verification.mjs",
@@ -20,8 +19,7 @@
     "tests/integration/containerRetentionSmoke.mjs"
   ],
   "ignorePatterns": ["build/**", "dist/**", "coverage/**", "node_modules/**", ".vite-cache/**"],
-  "ignoreBinaries": ["bombadil"],
-  "ignoreDependencies": ["7zip-bin", "ffmpeg-static", "@antithesishq/bombadil"],
+  "ignoreDependencies": ["7zip-bin", "ffmpeg-static"],
   "rules": {
     "unused-files": "error",
     "unused-exports": "error",

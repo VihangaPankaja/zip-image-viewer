@@ -5,16 +5,17 @@ Run commands from the repository root.
 
 ## Daily commands
 
-| Command         | Purpose                                                |
-| --------------- | ------------------------------------------------------ |
-| `vpr dev`       | Start the API and client with reload.                  |
-| `vpr check`     | Check formatting, typed lint and types.                |
-| `vpr lint:css`  | Check app CSS validity and theme-token usage.          |
-| `vpr format`    | Format the repository.                                 |
-| `vpr typecheck` | Check the client, server and test TypeScript projects. |
-| `vpr test`      | Run unit, component and integration tests.             |
-| `vpr quality`   | Run the full non-browser quality gate and build.       |
-| `vpr build`     | Build the client and server.                           |
+| Command             | Purpose                                                |
+| ------------------- | ------------------------------------------------------ |
+| `vpr dev`           | Start the API and client with reload.                  |
+| `vpr check`         | Check formatting, typed lint and types.                |
+| `vpr lint:css`      | Check app CSS validity and theme-token usage.          |
+| `vpr format`        | Format the repository.                                 |
+| `vpr typecheck`     | Check the client, server and test TypeScript projects. |
+| `vpr test`          | Run unit, component and integration tests.             |
+| `vpr test:bombadil` | Run the optional [browser properties](bombadil.md).    |
+| `vpr quality`       | Run the full non-browser quality gate and build.       |
+| `vpr build`         | Build the client and server.                           |
 
 `package.json` lists all scripts. `vpr` runs a project script, so use `vpr dev`
 and `vpr build` for the complete app. The built-in `vp dev` and `vp build` run

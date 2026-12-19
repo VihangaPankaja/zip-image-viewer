@@ -1,5 +1,5 @@
 {
-  const { window, document, HTMLInputElement } = globalThis;
+  const { window, document } = globalThis;
   const root = document.documentElement.dataset;
   const request = window.fetch.bind(window);
   const report = (message) => request("/step/" + encodeURIComponent(message));
@@ -36,7 +36,97 @@
   }
   const zip = { ...job(1, "awaiting_selection", "selecting"), archive };
   const failed = job(2, "error", "error");
-  const calls = [];
+
+  // Capture the user's intent before React handles a click or clears the dialog.
+  const checked = (selector) => Array.from(document.querySelectorAll(selector + ":checked"));
+  const selectedUrls = () =>
+    checked(".discovery-candidate input").map(
+      (input) => input.closest("label").querySelector(".discovery-url").title,
+    );
+  const page = () => document.querySelector('dialog[open] input[type="url"]')?.value;
+  let intent;
+  document.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target;
+      if (target.matches('input[aria-label$=".txt"]')) {
+        root.toggled = "yes";
+        void report("zip-toggle");
+      }
+      const name = target.closest("button")?.textContent.trim();
+      if (!name) return;
+      if (
+        [
+          "Add selected",
+          "Extract selected files",
+          "Inspect page",
+          "Retry failed HTTP downloads (1)",
+          "Review ZIP contents",
+        ].includes(name)
+      )
+        root.settling = name;
+      if (["Explore", "Downloads"].includes(name)) root.requestedTab = name;
+      if (["Explore", "Downloads", "Close"].includes(name)) {
+        root[name.toLowerCase()] = "yes";
+        void report(name);
+      }
+      if (name === "Close") {
+        intent = undefined;
+        root.inspected = "";
+      }
+      if (name === "Extract selected files")
+        intent = {
+          path: "/rpc/archives/select",
+          values: checked('dialog input[aria-label$=".txt"]').map((input) =>
+            input.getAttribute("aria-label").slice(0, -4),
+          ),
+        };
+      if (name === "Add selected")
+        intent = { path: "/rpc/jobs/enqueue", values: selectedUrls(), page: page() };
+    },
+    true,
+  );
+  document.addEventListener(
+    "input",
+    (event) => {
+      if (event.target.type !== "url") return;
+      if (selectedUrls().length && page() !== root.inspected) {
+        root.edited = "yes";
+        void report("edited");
+      }
+      intent = undefined;
+    },
+    true,
+  );
+  function matches(path, values) {
+    const expected = intent;
+    intent = undefined;
+    return (
+      expected?.path === path &&
+      expected.values.length > 0 &&
+      (path === "/rpc/archives/select" ||
+        (expected.page &&
+          expected.page === root.inspected &&
+          values.every((url) => url.startsWith(expected.page)))) &&
+      JSON.stringify(expected.values.sort()) === JSON.stringify(values.slice().sort())
+    );
+  }
+  const results = new window.MutationObserver(() => {
+    if (
+      root.accepted &&
+      document.querySelector(".download-retry-report [role=status]")?.textContent ===
+        "Queued 1 of 1 retries."
+    ) {
+      root.recovered = "yes";
+      void report("recovered");
+      results.disconnect();
+    }
+  });
+  results.observe(document.documentElement, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+  });
   const response = (json) => Response.json({ json });
   window.fetch = async (input, init) => {
     const rpc = new Request(input, init);
@@ -54,18 +144,34 @@
       case "/rpc/archives/get":
         return response({ ...archive, entries });
       case "/rpc/archives/select":
-        calls.push(data);
+        if (
+          data.id !== zip.id ||
+          data.fingerprint !== archive.fingerprint ||
+          !matches(path, data.fileIds)
+        )
+          root.badArchive = "yes";
+        root.extracted = "yes";
+        void report("archive");
         Object.assign(zip, { status: "extracting", phase: "extracting" });
         return response(zip);
       case "/rpc/jobs/retry":
-        calls.push(data);
+        if (
+          data.id !== failed.id ||
+          data.expectedFailureAt !== failed.updatedAt ||
+          failed.status !== "error"
+        )
+          root.badRetry = "yes";
         if (failed.status === "error" && !root.rejected) {
           root.rejected = "yes";
+          void report("rejected");
           return new Response(null, { status: 503 });
         }
+        root.accepted = "yes";
+
         Object.assign(failed, { status: "queued", phase: "queued" });
         return response(failed);
       case "/rpc/discovery/inspect":
+        root.inspected = data.url;
         return response({
           sourcePage: data.url,
           truncated: false,
@@ -80,162 +186,20 @@
           })),
         });
       case "/rpc/jobs/enqueue":
-        calls.push(data);
+        if (
+          !matches(
+            path,
+            data.items.map((item) => item.url),
+          )
+        )
+          root.badEnqueue = "yes";
+        root.enqueued = "yes";
+        void report("enqueue");
         return response({ items: [] });
       default:
         root.failure = "Unexpected request " + path;
-        await report(root.failure);
+        void report(root.failure);
         throw Error("Unexpected request " + path);
-    }
-  };
-
-  const all = (selector) => Array.from(document.querySelectorAll(selector));
-  const button = (name) =>
-    all("button").find((node) => node.textContent.trim() === name && node.checkVisibility());
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 30));
-  function check(ok, message) {
-    if (!ok) throw Error(message);
-  }
-  async function wait(read, label) {
-    for (let i = 0; i < 100; i++) {
-      const value = read();
-      if (value) return value;
-      await pause();
-    }
-    throw Error(
-      "Missing " +
-        label +
-        " in " +
-        (document.querySelector("dialog[open]") ?? document.body).innerText.slice(-500),
-    );
-  }
-  async function click(name) {
-    const node = await wait(() => button(name), name);
-    check(!node.disabled, name + " disabled");
-    node.click();
-    await pause();
-  }
-  async function navigate(view) {
-    await click(view);
-    const tabs = all('[role="tab"][aria-selected="true"]');
-    const panels = all('[role="tabpanel"]:not([hidden])');
-    check(
-      tabs.length === 1 &&
-        tabs[0].textContent.trim() === view &&
-        panels.length === 1 &&
-        panels[0].id === tabs[0].getAttribute("aria-controls") &&
-        panels[0].checkVisibility(),
-      "Tab and panel disagree",
-    );
-  }
-  async function retry() {
-    const label = "Retry failed HTTP downloads (1)";
-    await click(label);
-    await wait(() => document.body.innerText.includes("Could not retry: 2.zip."), "retry error");
-    await navigate("Explore");
-    await navigate("Downloads");
-    await click(label);
-    await wait(() => document.body.innerText.includes("Queued 1 of 1 retries."), "retry success");
-    check(
-      calls.length === 2 &&
-        calls.every((call) => call.id === failed.id && call.expectedFailureAt === 12),
-      "Wrong retry target",
-    );
-  }
-  async function select(choice) {
-    await click("Review ZIP contents");
-    await click("Select none");
-    const submit = "Extract selected files";
-    check(button(submit)?.disabled, "Empty selection accepted");
-    const expected = [];
-    for (let i = 0; i <= choice; i++) {
-      const entry = entries[(choice + i) % 3];
-      document.querySelector('input[aria-label="' + entry.path + '"]').click();
-      expected.push(entry.id);
-      await pause();
-      const checked = entries.filter(
-        (file) => document.querySelector('input[aria-label="' + file.path + '"]').checked,
-      );
-      check(
-        checked.length === expected.length &&
-          checked.every((file) => expected.includes(file.id)) &&
-          document
-            .querySelector('dialog [role="status"]')
-            .textContent.trim()
-            .startsWith(expected.length + " file"),
-        "Selection count mismatch",
-      );
-    }
-    await click(submit);
-    await wait(() => !document.querySelector("dialog[open]"), "selection close");
-    const [call] = calls;
-    check(
-      calls.length === 1 &&
-        call.id === zip.id &&
-        call.fingerprint === archive.fingerprint &&
-        call.fileIds.slice().sort().join() === expected.sort().join(),
-      "Wrong archive submission",
-    );
-  }
-  async function discover(choice) {
-    await click("Add downloads");
-    if (!document.querySelector('dialog input[type="url"]')) await click("From a page");
-    const input = await wait(() => document.querySelector('dialog input[type="url"]'), "page URL");
-    const edit = async (value) => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      await pause();
-    };
-    const options = () => all(".discovery-candidate input:enabled");
-    const inspect = async () => {
-      await click("Inspect page");
-      await wait(() => options().length === 3, "candidates");
-      options()[choice].click();
-      await pause();
-    };
-    const add = "Add selected";
-    await edit("https://pilot.example.com/a/");
-    await inspect();
-    check(button(add) && !button(add).disabled, "No initial selection");
-    const next = "https://pilot.example.com/b" + choice + "/";
-    await edit(next);
-    button(add)?.click();
-    await pause();
-    check(
-      !calls.length && (!button(add) || button(add).disabled),
-      "Stale candidate after URL edit",
-    );
-    await inspect();
-    await click(add);
-    await wait(() => !document.querySelector("dialog[open]"), "enqueue close");
-    check(
-      calls.length === 1 &&
-        calls[0].items.length === 1 &&
-        calls[0].items[0].url === next + entries[choice].id + ".zip",
-      "Wrong discovery submission",
-    );
-  }
-  const pending = [retry, select, discover];
-  let count = 0;
-  window.pilot = async (choice) => {
-    if (root.failure || count >= 12) {
-      await pause();
-      return;
-    }
-    try {
-      await navigate(choice === 1 ? "Downloads" : "Explore");
-      await navigate("Downloads");
-      calls.length = 0;
-      const flow = pending.length ? pending.splice(choice % pending.length, 1)[0] : discover;
-      await report(flow.name + " " + choice);
-      await flow(choice);
-      if (++count === 12 && !root.failure) {
-        root.complete = "yes";
-        await report("complete");
-      }
-    } catch (error) {
-      root.failure = error.message;
-      await report("FAIL " + root.failure);
     }
   };
 }

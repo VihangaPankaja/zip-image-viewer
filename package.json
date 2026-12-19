@@ -39,7 +39,8 @@
     "quality": "vp check && vpr lint:css && vpr test:coverage && vpr fallow:dead && vpr fallow:duplicates && vpr fallow:health && vpr build",
     "prepare": "vp config --no-agent",
     "check": "vp check && vpr lint:css",
-    "test:lint": "vp test tests/integration/toolchainLint.test.ts"
+    "test:lint": "vp test tests/integration/toolchainLint.test.ts",
+    "test:bombadil": "node tests/bombadil/run.mjs"
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
@@ -68,6 +69,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.66.0",
     "@testing-library/jest-dom": "^8.0.0",

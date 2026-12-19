@@ -1,10 +1,13 @@
 import { createServer } from "vite-plus";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, appendFileSync } from "node:fs";
 
-const version = "0.9.0";
-if (execFileSync("bombadil", ["--version"], { encoding: "utf8" }).trim() !== "bombadil " + version)
-  throw Error("Install Bombadil " + version);
+import { chromium } from "@playwright/test";
+import config from "./config.json" with { type: "json" };
+if (process.platform === "win32")
+  throw Error(
+    "Bombadil requires Linux (including WSL) or Apple Silicon macOS. Install dependencies there.",
+  );
 const root = "test-results/bombadil/";
 mkdirSync(root, { recursive: true });
 const dir = mkdtempSync(root + "run-");
@@ -19,7 +22,7 @@ const server = await createServer({
   envDir: false,
   root: "client",
   cacheDir: "../.vite-cache/bombadil",
-  server: { host: "127.0.0.1", port: 48175, strictPort: true, hmr: false, open: false },
+  server: { host: "127.0.0.1", port: config.port, strictPort: true, hmr: false, open: false },
   plugins: [
     {
       name: "pilot",
@@ -58,21 +61,32 @@ try {
     [
       "browser",
       "test",
-      "http://127.0.0.1:48175",
+      "http://127.0.0.1:" + config.port,
       "tests/bombadil/properties.js",
       "--headless",
+      "--width",
+      String(config.width),
+      "--height",
+      String(config.height),
       "--instrument-javascript",
       "inline",
       "--output-path",
       dir + "/trace.bin",
-      ...(replay ? ["--reproduce", replay] : ["--exit-on-violation", "--time-limit", "30s"]),
+      ...(replay
+        ? ["--reproduce", replay]
+        : ["--exit-on-violation", "--time-limit", config.seconds + "s"]),
     ],
-    { timeout: 90000 },
+    {
+      env: { ...process.env, CHROME: process.env.CHROME || chromium.executablePath() },
+      timeout: (config.seconds + 60) * 1000,
+    },
   );
   child.stdout.on("data", log);
   child.stderr.on("data", log);
   const code = await new Promise((resolve) => child.on("close", resolve));
-  if (code !== 0 || !completed.has("complete")) throw Error("Failed or incomplete pilot: " + dir);
+  const missing = config.required.filter((step) => !completed.has(step));
+  if (missing.length) log("Missing coverage: " + missing.join(", ") + "\n");
+  if (code !== 0 || missing.length) throw Error("Failed or incomplete pilot: " + dir);
 } finally {
   await server.close();
 }

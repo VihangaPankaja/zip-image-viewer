@@ -1,0 +1,17 @@
+{
+  "port": 48175,
+  "seconds": 75,
+  "width": 1440,
+  "height": 1100,
+  "required": [
+    "Explore",
+    "Downloads",
+    "zip-toggle",
+    "archive",
+    "rejected",
+    "recovered",
+    "edited",
+    "enqueue",
+    "Close"
+  ]
+}
