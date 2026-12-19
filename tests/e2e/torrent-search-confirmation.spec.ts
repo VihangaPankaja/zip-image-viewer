@@ -14,7 +14,7 @@ for (const width of [360, 1440]) {
     });
     await page.setViewportSize({ width, height: 840 });
     await page.goto("/");
-    await page.getByRole("button", { name: "Review files", exact: true }).click();
+    await page.getByRole("button", { name: /^Review files: .+/ }).click();
     const dialog = page.getByRole("dialog", { name: "Choose files" });
     await dialog.getByRole("button", { name: "Select none" }).click();
     await dialog.getByRole("checkbox", { name: "Coastal collection/03-film.mp4" }).check();
