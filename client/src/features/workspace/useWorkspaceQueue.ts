@@ -1,4 +1,6 @@
+import { safe } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queueConflictMessage } from "../../../../shared/contracts";
 import type {
   Job,
   SessionSummary,
@@ -8,6 +10,17 @@ import type {
 import type { DownloadOptions } from "../../types/download";
 import { workspaceRpc, workspaceRpcClient } from "../../services/orpcClient";
 import { useQueueRetryActions, type FailedHttpRetry } from "./useQueueRetryActions";
+
+async function reorderJobs(jobIds: string[]) {
+  const result = await safe(workspaceRpcClient.jobs.reorder({ jobIds }));
+  if (result.isSuccess) return result.data;
+  if (result.isDefined) {
+    const code = result.error.code;
+    const messages = { CONFLICT: queueConflictMessage } satisfies Record<typeof code, string>;
+    if (Object.hasOwn(messages, code)) throw new Error(messages[code]);
+  }
+  throw result.error;
+}
 
 async function retryFailedHttpDownloads(targets: readonly FailedHttpRetry[]) {
   const failedIds: string[] = [];
@@ -70,7 +83,10 @@ export function useWorkspaceQueue() {
   const selectFilesMutation = useMutation(workspaceRpc.jobs.selectFiles.mutationOptions());
   const retryMutation = useMutation(workspaceRpc.jobs.retry.mutationOptions());
   const removeMutation = useMutation(workspaceRpc.jobs.remove.mutationOptions());
-  const reorderMutation = useMutation(workspaceRpc.jobs.reorder.mutationOptions());
+  const reorderMutation = useMutation({
+    ...workspaceRpc.jobs.reorder.mutationOptions(),
+    mutationFn: ({ jobIds }) => reorderJobs(jobIds),
+  });
   const schedulerQuery = useQuery(
     workspaceRpc.scheduler.get.queryOptions({ refetchInterval: 2_000 }),
   );
