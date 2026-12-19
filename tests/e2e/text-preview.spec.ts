@@ -1,10 +1,57 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { startLocalImportApp } from "../fixtures/localImportApp";
 import { startTextPreviewApp } from "../fixtures/textPreviewApp";
 import { tapVisibleTarget } from "./touch";
 
 test.use({ hasTouch: true });
 test.setTimeout(60000);
+
+for (const width of [1440, 360]) {
+  test(`Find next reveals an unwrapped match at ${width}px`, async ({ page, baseURL }) => {
+    const app = await startLocalImportApp(baseURL ?? "");
+    try {
+      await page.setViewportSize({ width, height: 850 });
+      await page.goto(app.origin);
+      const term = "UNIQUE-MAP-REFERENCE";
+      const text =
+        "Survey notes\n".repeat(100) +
+        "Map detail ".repeat(150) +
+        term +
+        "\nField notes".repeat(40);
+      await page.getByLabel("Choose local files", { exact: true }).setInputFiles({
+        name: "map.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from(text),
+      });
+      await page
+        .locator(".download-row")
+        .filter({ hasText: "map.txt" })
+        .getByRole("button", { name: "Open", exact: true })
+        .click();
+      const wrap = page.getByRole("checkbox", { name: "Wrap lines" });
+      await expect(wrap).not.toBeChecked();
+      await page.getByRole("searchbox", { name: "Search complete file" }).fill(term);
+      const next = page.getByRole("button", { name: "Find next" });
+      if (width === 360) await tapVisibleTarget(next);
+      else await next.press("Enter");
+      const content = page.getByRole("region", { name: "Text content", exact: true });
+      const mark = content.locator("mark");
+      await expect(mark).toHaveText(term);
+      await expect(mark).toBeInViewport({ ratio: 1 });
+      await content.evaluate((element) => {
+        element.scrollLeft = 0;
+      });
+      await expect(mark).not.toBeInViewport();
+      await next.click();
+      await expect(mark).toBeInViewport({ ratio: 1 });
+      await expect(wrap).not.toBeChecked();
+    } finally {
+      await page.goto("about:blank");
+      await app.close();
+    }
+  });
+}
 
 async function openFile(page: Page, name: string) {
   const files = page.getByRole("radio", { name: "Files", exact: true });
