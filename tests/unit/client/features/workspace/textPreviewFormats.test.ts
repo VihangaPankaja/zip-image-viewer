@@ -9,8 +9,19 @@ import {
 describe("bounded text formats", () => {
   it("maps Unicode case-insensitive search to original character offsets", () => {
     const text = "İ".repeat(8) + "\nneedle\nWRONG";
-    expect(findTextRows(text, buildTextRows(text, 4096), "NEEDLE")).toEqual([1]);
-    expect(findTextRows("a.b\naXb", buildTextRows("a.b\naXb", 4096), "a.b")).toEqual([0]);
+    expect(findTextRows(text, buildTextRows(text, 4096), "NEEDLE").matches).toEqual([1]);
+    expect(findTextRows("a.b\naXb", buildTextRows("a.b\naXb", 4096), "a.b").matches).toEqual([0]);
+  });
+  it("clips a match across wrapped rows and counts each start row once", () => {
+    const text = "x\r\n界ABCDEFabcdef";
+    const { matches, highlights } = findTextRows(text, buildTextRows(text, 3, true), "abcdef");
+    expect(matches).toEqual([1, 3]);
+    expect(highlights.get(1)).toEqual([{ start: 1, end: 2 }]);
+    expect(highlights.get(2)).toEqual([{ start: 0, end: 3 }]);
+    expect(highlights.get(3)).toEqual([
+      { start: 0, end: 2 },
+      { start: 2, end: 3 },
+    ]);
   });
   it("wraps tabs and wide characters within visible columns", () => {
     const tabs = buildTextRows("\t".repeat(100), 16, true);

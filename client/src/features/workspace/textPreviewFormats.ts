@@ -177,18 +177,32 @@ export function buildTextRows(text: string, width: number, wrap = false) {
   return rows;
 }
 
+export type TextHighlight = { start: number; end: number };
+
 export function findTextRows(text: string, rows: ReturnType<typeof buildTextRows>, query: string) {
-  if (!query) return [];
   const matches: number[] = [];
+  const highlights = new Map<number, TextHighlight[]>();
+  if (!query) return { matches, highlights };
   let row = 0;
   for (const match of text.matchAll(textSearchPattern(query))) {
     const index = match.index;
     while (row + 1 < rows.length && rows[row + 1].offset <= index) row++;
     if (matches.at(-1) !== row) matches.push(row);
+
+    const end = index + match[0].length;
+    for (let i = row; i < rows.length && rows[i].offset < end; i++) {
+      const { offset, text: line } = rows[i];
+      const start = Math.max(0, index - offset);
+      const stop = Math.min(line.length, end - offset);
+      if (start >= stop) continue;
+      const fragments = highlights.get(i) ?? [];
+      fragments.push({ start, end: stop });
+      highlights.set(i, fragments);
+    }
   }
-  return matches;
+  return { matches, highlights };
 }
 
-export function textSearchPattern(query: string) {
+function textSearchPattern(query: string) {
   return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu");
 }

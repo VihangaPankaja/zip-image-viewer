@@ -2,20 +2,20 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   buildTextRows,
   findTextRows,
-  textSearchPattern,
+  type TextHighlight,
 } from "../../features/workspace/textPreviewFormats";
 
-function SearchText({ text, query }: { text: string; query: string }) {
-  const match = query ? textSearchPattern(query).exec(text) : null;
-  if (!match) return text;
-  const index = match.index;
-  return (
-    <>
-      {text.slice(0, index)}
-      <mark>{match[0]}</mark>
-      {text.slice(index + match[0].length)}
-    </>
-  );
+function SearchText({ text, highlights }: { text: string; highlights?: TextHighlight[] }) {
+  if (!highlights) return text;
+  const parts = [];
+  let cursor = 0;
+  for (const { start, end } of highlights) {
+    if (cursor < start) parts.push(text.slice(cursor, start));
+    parts.push(<mark key={start}>{text.slice(start, end)}</mark>);
+    cursor = end;
+  }
+  parts.push(text.slice(cursor));
+  return parts;
 }
 
 function useTextWindow(text: string, wrap: boolean) {
@@ -63,7 +63,10 @@ export function TextPreviewRows({
   query: string;
 }) {
   const { viewport, rows, start, end, setTop, reveal } = useTextWindow(text, wrap);
-  const matches = useMemo(() => findTextRows(text, rows, query), [text, rows, query]);
+  const { matches, highlights } = useMemo(
+    () => findTextRows(text, rows, query),
+    [text, rows, query],
+  );
   function findNext() {
     const element = viewport.current;
     if (!element || !matches.length) return;
@@ -107,7 +110,7 @@ export function TextPreviewRows({
                   {row.continued ? "↳" : row.line}
                 </span>
                 <span className="text-line-code">
-                  <SearchText text={row.text} query={query} />
+                  <SearchText text={row.text} highlights={highlights.get(start + index)} />
                 </span>
               </div>
             ))}
