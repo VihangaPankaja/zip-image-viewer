@@ -75,12 +75,19 @@ for (const width of [390, 1440]) {
       const cancelButton = cancel.getByRole("button", { name: "Cancel", exact: true });
       await cancelButton.focus();
       await page.keyboard.press("Enter");
-      await expect(cancel).toContainText("Archive loading was cancelled.");
+      await expect(cancel).toContainText("Download cancelled.");
+      const retryCancelled = cancel.getByRole("button", { name: "Retry", exact: true });
+      await expect(retryCancelled).toBeEnabled();
       expect(
         fixture.requests.filter(
           (entry) => entry.path === "/cancel-notes.txt" && entry.method === "GET",
         ),
       ).toHaveLength(1);
+      if (width === 390) await tapVisibleTarget(retryCancelled);
+      else await retryCancelled.click();
+      await expect(cancel.getByRole("button", { name: "Open", exact: true })).toBeVisible({
+        timeout: 15_000,
+      });
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
