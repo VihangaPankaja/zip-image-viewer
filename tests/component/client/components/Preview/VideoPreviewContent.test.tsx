@@ -120,6 +120,12 @@ describe("VideoPreviewContent", () => {
     const setQuality = vi.fn();
     const openDownloads = vi.fn();
     const retry = vi.fn();
+    const rendition = {
+      quality: "720p",
+      availableSegments: 0,
+      expectedSegments: 3,
+      encoderWaitMs: null,
+    };
     const props: VideoPreviewProps = {
       activeJob: null,
       formatBytes: String,
@@ -134,8 +140,10 @@ describe("VideoPreviewContent", () => {
       setSelectedVideoQuality: setQuality,
       videoHeight: null,
       videoHlsStatus: {
+        path: "clip.mp4",
+        durationSeconds: 12,
         status: "queued",
-        renditions: [{ quality: "720p", status: "queued" }],
+        renditions: [{ ...rendition, status: "queued" }],
       },
       videoPlaybackError: "",
       videoPlaybackStatus: "loading",
@@ -152,8 +160,10 @@ describe("VideoPreviewContent", () => {
       <VideoPreviewContent
         {...props}
         videoHlsStatus={{
+          path: "clip.mp4",
+          durationSeconds: 12,
           status: "running",
-          renditions: [{ quality: "720p", status: "running" }],
+          renditions: [{ ...rendition, status: "running" }],
         }}
       />,
     );

@@ -4,6 +4,7 @@ import path from "node:path";
 import express from "express";
 import request from "supertest";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { videoHlsStatusSchema } from "../../../../../shared/contracts.js";
 import type { Session } from "../../../../../server/domain/models.js";
 import { sanitizeEntryPath } from "../../../../../server/infrastructure/runtime/runtimePrimitives.js";
 import {
@@ -108,10 +109,7 @@ it("reports queued encoder time", async () => {
     "/api/sessions/session/video/hls/status?path=private/video.mp4",
   );
   expect(response.status).toBe(200);
-  const body = response.body as {
-    status: string;
-    renditions: { encoderWaitMs: number; status: string }[];
-  };
+  const body = videoHlsStatusSchema.parse(response.body);
   expect(body.status).toBe("queued");
   expect(body.renditions[0].encoderWaitMs).toBe(100);
   expect(body.renditions[0].status).toBe("queued");
