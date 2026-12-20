@@ -17,12 +17,12 @@ for (const width of [390, 1440]) {
       await setCssViewport(page, width, 850);
       await page.emulateMedia({ colorScheme: "dark" });
       await page.goto(app.origin);
-      await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+      await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
       const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
       await review.getByRole("button", { name: "Select none", exact: true }).click();
       await review.getByRole("checkbox", { name: "inside.7z", exact: true }).check();
       await review.getByRole("button", { name: "Extract selected files", exact: true }).click();
-      await page.getByRole("button", { name: "Open", exact: true }).click();
+      await page.getByRole("button", { name: /^Open: .+/ }).click();
       if (width === 390)
         await tapVisibleTarget(page.locator('label[for="workspace-pane-preview"]'));
       await expect(page.getByRole("button", { name: "Open archive", exact: true })).toBeVisible();

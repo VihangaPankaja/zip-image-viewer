@@ -23,12 +23,12 @@ async function openPdfArchive(page: Page, origin: string, archive: Buffer) {
     mimeType: "application/zip",
     buffer: archive,
   });
-  await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+  await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
   await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
   await page
     .locator(".download-row")
     .filter({ hasText: "documents.zip" })
-    .getByRole("button", { name: "Open", exact: true })
+    .getByRole("button", { name: /^Open: .+/ })
     .click();
 }
 

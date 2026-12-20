@@ -32,13 +32,13 @@ for (const width of [390, 1440]) {
         await page.emulateMedia({ colorScheme: "dark" });
         await page.goto(app.origin);
         if (type === "zip") {
-          await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+          await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
           const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
           await review.getByRole("button", { name: "Select none", exact: true }).click();
           await review.getByRole("checkbox", { name: zipSelectionNames[1], exact: true }).check();
           await review.getByRole("button", { name: "Extract selected files", exact: true }).click();
         }
-        const enter = page.getByRole("button", { name: "Enter password", exact: true });
+        const enter = page.getByRole("button", { name: /^Enter password: .+/ });
         await expect(enter).toBeVisible({ timeout: 20_000 });
         await enter.focus();
         await page.keyboard.press("Enter");
@@ -91,9 +91,9 @@ for (const width of [390, 1440]) {
         await app.restart();
         await page.reload();
         await expect(enter).toBeVisible();
-        await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
-        await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Open: .+/ })).toHaveCount(0);
+        await page.getByRole("button", { name: /^Cancel: .+/ }).click();
+        await expect(page.getByRole("button", { name: /^Retry: .+/ })).toBeVisible();
         expect(await readdir(path.join(app.directory, "sessions", app.id))).not.toContain(
           "extracted.staging",
         );
@@ -123,12 +123,12 @@ test("nested encrypted headers prompt for listing and selected extraction withou
   });
   try {
     await page.goto(app.origin);
-    await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+    await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
     const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
     await review.getByRole("button", { name: "Select none", exact: true }).click();
     await review.getByRole("checkbox", { name: "inside.7z", exact: true }).check();
     await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
-    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByRole("button", { name: /^Open: .+/ }).click();
     await page.getByRole("button", { name: "Open archive", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Open archive", exact: true });
     const field = dialog.getByLabel("Archive password", { exact: true });

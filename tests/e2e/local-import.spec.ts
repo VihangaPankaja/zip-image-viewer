@@ -27,6 +27,42 @@ async function dropFiles(page: Page, files: string[]) {
 }
 
 test.use({ hasTouch: true });
+
+test("download actions identify each uploaded file in the accessibility tree", async ({
+  page,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error("Missing frontend URL");
+  const app = await startLocalImportApp(baseURL);
+  try {
+    await page.goto(app.origin);
+    const names = ["Coast Notes.txt", "Forest Notes.txt"];
+    const files = names.map((name) => app.file(name));
+    for (const file of files) await writeFile(file, "Local notes");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByLabel("Choose local files", { exact: true }).press("Enter");
+    await (await chooser).setFiles(files);
+    for (const name of names) {
+      const row = page
+        .locator(".download-row")
+        .filter({ has: page.getByText(name, { exact: true }) });
+      for (const [action, label] of [
+        ["Open", "Open"],
+        ["Delete files", "Delete files"],
+        ["Move earlier", "↑"],
+        ["Move later", "↓"],
+      ] as const) {
+        await expect(
+          row.getByRole("button", { name: `${action}: ${name}`, exact: true }),
+        ).toHaveText(label);
+        expect(await row.ariaSnapshot()).toContain(`button "${action}: ${name}"`);
+      }
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 for (const width of [390, 1440]) {
   test(`local drop and picker import ZIP, image, text and audio at ${width}px`, async ({
     page,
@@ -64,7 +100,7 @@ for (const width of [390, 1440]) {
             (await app.client.jobs.list()).items.filter((job) => job.status === "ready").length,
         )
         .toBe(3);
-      await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+      await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
       await page
         .getByRole("dialog", { name: "Choose ZIP contents" })
         .getByRole("button", { name: "Extract selected files", exact: true })
@@ -111,7 +147,7 @@ for (const width of [390, 1440]) {
       await expect(
         archive.getByText("Selected ZIP files are ready to browse.", { exact: true }),
       ).toBeVisible();
-      await text.getByRole("button", { name: "Open", exact: true }).click();
+      await text.getByRole("button", { name: /^Open: .+/ }).click();
       if (width === 390)
         await tapVisibleTarget(page.locator('label[for="workspace-pane-preview"]'));
       await expect(
@@ -121,7 +157,7 @@ for (const width of [390, 1440]) {
       await page
         .locator(".download-row")
         .filter({ has: page.getByText("image.png", { exact: true }) })
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: /^Open: .+/ })
         .click();
       if (width === 390)
         await tapVisibleTarget(page.locator('label[for="workspace-pane-preview"]'));
@@ -138,7 +174,7 @@ for (const width of [390, 1440]) {
       await page
         .locator(".download-row")
         .filter({ has: page.getByText("audio.wav", { exact: true }) })
-        .getByRole("button", { name: "Open", exact: true })
+        .getByRole("button", { name: /^Open: .+/ })
         .click();
       if (width === 390)
         await tapVisibleTarget(page.locator('label[for="workspace-pane-preview"]'));
@@ -250,13 +286,13 @@ test("archive recovery distinguishes an incomplete ZIP from a checksum mismatch"
     const incomplete = row("incomplete.zip");
     const checksum = row("checksum-mismatch.zip");
     await expect(incomplete).toContainText(/directory is missing or incomplete.*fresh copy/i);
-    await checksum.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+    await checksum.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
     await page
       .getByRole("dialog", { name: "Choose ZIP contents" })
       .getByRole("button", { name: "Extract selected files", exact: true })
       .click();
     await expect(checksum).toContainText(/checksum mismatch.*fresh copy/i);
-    await expect(checksum.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+    await expect(checksum.getByRole("button", { name: /^Open: .+/ })).toHaveCount(0);
     const jobs = (await app.client.jobs.list()).items;
     expect(jobs).toHaveLength(2);
     expect(jobs.find((job) => job.localFile?.name === "incomplete.zip")?.archiveFailure).toBe(

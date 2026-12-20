@@ -18,7 +18,7 @@ for (const width of [360, 1440]) {
       await page.setViewportSize({ width, height: 850 });
       await page.emulateMedia({ colorScheme: "dark" });
       await page.goto(app.origin);
-      await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+      await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
       const dialog = page.getByRole("dialog", { name: "Choose ZIP contents" });
       await expect(
         dialog.getByRole("checkbox", { name: zipSelectionNames[0], exact: true }),
@@ -26,7 +26,7 @@ for (const width of [360, 1440]) {
       await dialog.getByRole("button", { name: "Select none", exact: true }).click();
       await dialog.getByRole("checkbox", { name: zipSelectionNames[1], exact: true }).check();
       await dialog.getByRole("button", { name: "Extract selected files", exact: true }).click();
-      await page.getByRole("button", { name: "Extract more", exact: true }).click();
+      await page.getByRole("button", { name: /^Extract more: .+/ }).click();
       await dialog.getByRole("button", { name: "Select none", exact: true }).click();
       await dialog.getByRole("checkbox", { name: zipSelectionNames[0], exact: true }).check();
       await dialog.getByRole("button", { name: "Extract selected files", exact: true }).click();
@@ -45,14 +45,14 @@ for (const width of [360, 1440]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       ).toBe(true);
-      const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+      const cancel = page.getByRole("button", { name: /^Cancel: .+/ });
       await expect(cancel).toBeInViewport();
       if (width === 360) await tapVisibleTarget(cancel);
       else {
         await cancel.focus();
         await page.keyboard.press("Enter");
       }
-      const retry = page.getByRole("button", { name: "Retry", exact: true });
+      const retry = page.getByRole("button", { name: /^Retry: .+/ });
       await expect(retry).toBeVisible();
       const extracted = path.join(app.directory, "sessions", app.id, "extracted");
       expect(await readdir(path.join(extracted, "album"))).toEqual(["second.txt"]);

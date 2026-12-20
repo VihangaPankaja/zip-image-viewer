@@ -1,3 +1,4 @@
+import { DownloadActionButton } from "./DownloadActionButton";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supplyVolumesInputSchema, type Job } from "../../../../../shared/contracts";
@@ -109,9 +110,9 @@ export function ArchiveVolumesAction({ job }: { job: Job }) {
   return (
     <>
       {job.status === "awaiting_volumes" || open ? (
-        <button type="button" onClick={() => setOpen(true)}>
+        <DownloadActionButton job={job} onClick={() => setOpen(true)}>
           Supply volumes
-        </button>
+        </DownloadActionButton>
       ) : null}
       {open ? <VolumesDialog job={job} onClose={() => setOpen(false)} /> : null}
     </>

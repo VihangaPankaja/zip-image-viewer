@@ -24,8 +24,7 @@ test("keyboard adds a torrent, reviews files, starts selection, seeks and closes
   await page.keyboard.press("Tab");
   await keyboardActivate(page, page.getByRole("button", { name: "Add to queue", exact: true }));
   const review = page.getByRole("button", {
-    name: "Review files",
-    exact: true,
+    name: /^Review files: .+/,
   });
   await expect(review).toBeVisible();
   await keyboardActivate(page, review);
@@ -59,7 +58,7 @@ test("keyboard adds a torrent, reviews files, starts selection, seeks and closes
   await keyboardActivate(page, start);
   await expect(dialog).toHaveCount(0);
   expect(state.selectedFileIds).toEqual(["0"]);
-  await expect(page.getByRole("button", { name: "View files", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: /^View files: .+/ })).toBeFocused();
   await expect(page.locator(".download-row-title").getByRole("status")).toHaveText("downloading");
 
   await keyboardActivate(page, page.getByRole("tab", { name: "Explore", exact: true }));
