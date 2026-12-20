@@ -9,6 +9,7 @@
     "zip-toggle",
     "archive",
     "rejected",
+    "retryable",
     "recovered",
     "edited",
     "enqueue",

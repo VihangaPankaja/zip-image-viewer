@@ -35,7 +35,9 @@ Bombadil chooses the next action from the current state. The generator prioritiz
 unvisited scenarios before opening up repeated navigation and discovery edits.
 After RPC actions the browser waits up to five seconds for the corresponding
 UI state, such as the candidate list or retry report. The time budget bounds the number of actions, which varies by machine. The
-process timeout allows one extra minute. Missing required coverage fails a run
+process timeout allows one extra minute. On timeout or interruption, the
+runner uses the system `ps` command to find and stop the process groups
+started for this run, including during replay. Missing required coverage fails a run
 even if no property failed.
 
 - Exactly one selected workspace tab controls the visible panel.
@@ -44,8 +46,9 @@ even if no property failed.
 - Changing an inspected URL invalidates old candidates. Enqueue must match
   the checked links from the current inspection. Duplicate or unrequested
   submissions fail the request checks.
-- Only the failed job can be retried. The first retry is rejected. Downloads
-  must offer recovery and an accepted retry must produce the success report.
+- Only the failed job can be retried. After the first rejection, Downloads
+  must show the expected file-specific error and an enabled retry button
+  together. A successful retry must then produce the success report.
 - Uncaught exceptions, unhandled rejections and unexpected RPC calls fail the run.
 
 See the [specification language](https://github.com/antithesishq/bombadil/blob/v0.9.0/docs/manual/src/03-specification-language.md)

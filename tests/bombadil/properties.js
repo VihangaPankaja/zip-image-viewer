@@ -93,12 +93,6 @@ const state = extract(({ document }) => {
       input.value === flags.inspected ||
       (!candidates.length && !selected && find("Add selected")?.disabled),
     addEnabled: !input || input.disabled || find("Add selected")?.disabled === (selected === 0),
-    retryable:
-      document.querySelector('.download-retry-report [role="alert"]')?.textContent ===
-        "Could not retry: 2.zip." &&
-      !!retry &&
-      !retry.disabled,
-    downloads: !dialog && panels[0]?.id === "workspace-tabpanel-downloads",
   };
 });
 
@@ -122,10 +116,8 @@ const settle = registerCustomAction("settle", async (document, window) => {
         return !!document.querySelector('dialog[open] input[aria-label$=".txt"]');
       case "Inspect page":
         return !!document.querySelector(".discovery-candidate input:enabled");
-      default:
-        return flags.accepted
-          ? flags.recovered
-          : document.querySelector(".download-retry-report [role=alert]");
+      case "Retry failed HTTP downloads (1)":
+        return flags.accepted ? flags.recovered : flags.retryable;
     }
   };
   while (!ready() && window.performance.now() < end)
@@ -152,13 +144,8 @@ export const enqueueMatchesReviewedFiles = always(() => !state.current.flags.bad
 export const onlyFailedJobRetried = always(() => !state.current.flags.badRetry);
 export const knownRequestsOnly = always(() => !state.current.flags.failure);
 export const retryRecovers = always(
-  now(
-    () =>
-      !!state.current.flags.rejected && !state.current.flags.accepted && state.current.downloads,
-  ).implies(
-    eventually(
-      () => state.current.retryable || !!state.current.flags.accepted || !state.current.downloads,
-    ).within(5, "seconds"),
+  now(() => !!state.current.flags.rejected).implies(
+    eventually(() => !!state.current.flags.retryable).within(5, "seconds"),
   ),
 );
 export const retryQueuesJob = always(

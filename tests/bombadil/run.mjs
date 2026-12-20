@@ -1,9 +1,44 @@
 import { createServer } from "vite-plus";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, appendFileSync } from "node:fs";
 
 import { chromium } from "@playwright/test";
 import config from "./config.json" with { type: "json" };
+
+// Chromium can create another process group inside the launcher's private
+// session. Follow parent links, never process names or unrelated browser PIDs.
+function stopTree(leader) {
+  const groups = new Set([leader]);
+  try {
+    const rows = execFileSync("ps", ["-axo", "pid=,ppid=,pgid="], {
+      encoding: "utf8",
+      timeout: 5000,
+    })
+      .trim()
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/).map(Number));
+    const owned = new Set([leader]);
+    for (const parent of owned) {
+      for (const [pid, ppid, group] of rows) {
+        if (ppid !== parent) continue;
+        owned.add(pid);
+        if (group === pid) groups.add(group);
+      }
+    }
+  } catch (error) {
+    log("Could not enumerate browser process groups: " + error.message + "\n");
+  }
+  for (const group of [...groups].reverse()) {
+    try {
+      process.kill(-group, "SIGKILL");
+    } catch (error) {
+      if (error.code !== "ESRCH")
+        log("Could not stop group " + group + ": " + error.message + "\n");
+    }
+  }
+}
+
 if (process.platform === "win32")
   throw Error(
     "Bombadil requires Linux (including WSL) or Apple Silicon macOS. Install dependencies there.",
@@ -78,15 +113,39 @@ try {
     ],
     {
       env: { ...process.env, CHROME: process.env.CHROME || chromium.executablePath() },
-      timeout: (config.seconds + 60) * 1000,
+      // The npm launcher starts a native driver, which in turn starts Chromium.
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
     },
   );
   child.stdout.on("data", log);
   child.stderr.on("data", log);
-  const code = await new Promise((resolve) => child.on("close", resolve));
+  let stopped = false;
+  const stop = () => {
+    if (!child.pid || stopped) return;
+    stopped = true;
+    stopTree(child.pid);
+  };
+  const deadline = setTimeout(
+    () => {
+      log("Bombadil exceeded the process timeout. Stopping its process tree.\n");
+      stop();
+    },
+    (config.seconds + 60) * 1000,
+  );
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  let code;
+  try {
+    [code] = await once(child, "close");
+  } finally {
+    clearTimeout(deadline);
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+  }
   const missing = config.required.filter((step) => !completed.has(step));
   if (missing.length) log("Missing coverage: " + missing.join(", ") + "\n");
-  if (code !== 0 || missing.length) throw Error("Failed or incomplete pilot: " + dir);
+  if (stopped || code !== 0 || missing.length) throw Error("Failed or incomplete pilot: " + dir);
 } finally {
   await server.close();
 }

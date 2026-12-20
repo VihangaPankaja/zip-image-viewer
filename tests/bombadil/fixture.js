@@ -112,6 +112,18 @@
     );
   }
   const results = new window.MutationObserver(() => {
+    if (root.rejected && !root.retryable && !root.accepted) {
+      const alert = document.querySelector(".download-retry-report [role=alert]");
+      const canRetry = Array.from(document.querySelectorAll("button:enabled")).some(
+        (button) =>
+          button.checkVisibility() &&
+          button.textContent.trim() === "Retry failed HTTP downloads (1)",
+      );
+      if (canRetry && alert?.checkVisibility() && alert.textContent === "Could not retry: 2.zip.") {
+        root.retryable = "yes";
+        void report("retryable");
+      }
+    }
     if (
       root.accepted &&
       document.querySelector(".download-retry-report [role=status]")?.textContent ===
@@ -123,6 +135,7 @@
     }
   });
   results.observe(document.documentElement, {
+    attributeFilter: ["disabled", "hidden"],
     subtree: true,
     childList: true,
     characterData: true,
@@ -166,6 +179,7 @@
           void report("rejected");
           return new Response(null, { status: 503 });
         }
+        if (!root.retryable) root.badRetry = "yes";
         root.accepted = "yes";
 
         Object.assign(failed, { status: "queued", phase: "queued" });
