@@ -19,7 +19,7 @@ vpr test:bombadil
 Use `CHROME` to override the Playwright Chromium executable with a compatible
 local browser. The native Windows CLI is unsupported.
 
-[Project configuration](../../tests/bombadil/config.json) sets the loopback port,
+[`bombadilConfig` in the project configuration](../../vite.config.ts) sets the loopback port,
 viewport, exploration time and required coverage. Leave the port free. The
 [runner](../../tests/bombadil/run.mjs) starts its own Vite client without the app
 proxy or environment files. Each run uses a fresh browser and resets the

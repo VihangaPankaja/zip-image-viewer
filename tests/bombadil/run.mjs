@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, appendFileSync } from "node:fs";
 
 import { chromium } from "@playwright/test";
-import config from "./config.json" with { type: "json" };
+import { bombadilConfig as config } from "../../vite.config.ts";
 
 // Chromium can create another process group inside the launcher's private
 // session. Follow parent links, never process names or unrelated browser PIDs.

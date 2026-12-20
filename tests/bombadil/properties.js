@@ -11,10 +11,11 @@ export {
 } from "@antithesishq/bombadil/browser/defaults/properties";
 
 const state = extract(({ document }) => {
+  const visibility = { visibilityProperty: true, opacityProperty: true };
   const all = (selector) => Array.from(document.querySelectorAll(selector));
   const dialog = document.querySelector("dialog[open]");
   const buttons = Array.from((dialog ?? document).querySelectorAll("button")).filter((el) =>
-    el.checkVisibility(),
+    el.checkVisibility(visibility),
   );
   const find = (name) => buttons.find((el) => el.textContent.trim() === name);
   const tabs = all('[role="tab"][aria-selected="true"]');
@@ -79,7 +80,7 @@ const state = extract(({ document }) => {
       (!flags.requestedTab || tabs[0].textContent.trim() === flags.requestedTab) &&
       panels.length === 1 &&
       panels[0].id === tabs[0].getAttribute("aria-controls") &&
-      panels[0].checkVisibility(),
+      panels[0].checkVisibility(visibility),
     archiveCount:
       !zip.length ||
       !!find("Starting…") ||

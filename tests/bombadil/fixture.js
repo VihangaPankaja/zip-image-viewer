@@ -122,15 +122,20 @@
       JSON.stringify(expected.values.sort()) === JSON.stringify(values.slice().sort())
     );
   }
+  const visibility = { visibilityProperty: true, opacityProperty: true };
   const results = new window.MutationObserver(() => {
     if (root.rejected && !root.retryable && !root.accepted) {
       const alert = document.querySelector(".download-retry-report [role=alert]");
       const canRetry = Array.from(document.querySelectorAll("button:enabled")).some(
         (button) =>
-          button.checkVisibility() &&
+          button.checkVisibility(visibility) &&
           button.textContent.trim() === "Retry failed HTTP downloads (1)",
       );
-      if (canRetry && alert?.checkVisibility() && alert.textContent === "Could not retry: 2.zip.") {
+      if (
+        canRetry &&
+        alert?.checkVisibility(visibility) &&
+        alert.textContent === "Could not retry: 2.zip."
+      ) {
         root.retryable = "yes";
         void report("retryable");
       }
@@ -138,7 +143,7 @@
     const status = document.querySelector(".download-retry-report [role=status]");
     if (
       root.accepted &&
-      status?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      status?.checkVisibility(visibility) &&
       status.textContent === "Queued 1 of 1 retries."
     ) {
       root.recovered = "yes";
