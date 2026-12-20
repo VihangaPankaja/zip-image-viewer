@@ -24,11 +24,7 @@ for (const width of [1440, 360]) {
         mimeType: "text/plain",
         buffer: Buffer.from(text),
       });
-      await page
-        .locator(".download-row")
-        .filter({ hasText: "map.txt" })
-        .getByRole("button", { name: "Open", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Open: map.txt", exact: true }).click();
       const wrap = page.getByRole("checkbox", { name: "Wrap lines" });
       await expect(wrap).not.toBeChecked();
       await page.getByRole("searchbox", { name: "Search complete file" }).fill(term);
@@ -47,7 +43,7 @@ for (const width of [1440, 360]) {
       await expect(mark).toBeInViewport({ ratio: 1 });
       await expect(wrap).not.toBeChecked();
     } finally {
-      await page.goto("about:blank");
+      await page.goto("about:blank").catch(() => undefined);
       await app.close();
     }
   });
