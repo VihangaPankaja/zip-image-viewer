@@ -157,6 +157,33 @@ it("combines include and exclude patterns without changing what is queued until 
   inspect.mockRestore();
 });
 
+it("discards a late response after cancellation and queues only the retry selection", async () => {
+  let finishInspection!: (value: typeof result) => void;
+  const pending = new Promise<typeof result>((resolve) => {
+    finishInspection = resolve;
+  });
+  const fresh = { ...result.items[0], name: "Retry.zip", url: "https://example.com/retry.zip" };
+  const inspect = vi
+    .mocked(workspaceRpc.discovery.inspect.call)
+    .mockImplementationOnce(() => pending)
+    .mockResolvedValueOnce({ ...result, items: [fresh] });
+  const { user, submit } = await inspectPage();
+  await user.click(await screen.findByRole("button", { name: "Cancel inspection" }));
+  // Simulate a transport that delivers the original response despite cancellation.
+  finishInspection(result);
+
+  const retry = await screen.findByRole("button", { name: "Inspect page" });
+  expect(screen.queryByRole("checkbox", { name: "Photos.zip" })).not.toBeInTheDocument();
+  const add = screen.getByRole("button", { name: "Add selected" });
+  expect(add).toBeDisabled();
+  await user.click(retry);
+  await user.click(await screen.findByRole("checkbox", { name: "Retry.zip" }));
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(add);
+  expect(submit).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ url: fresh.url })]);
+  inspect.mockRestore();
+});
+
 it("cannot add stale selections after editing the inspected URL", async () => {
   const nextUrl = "https://example.com/second";
   const fresh = { ...result.items[0], name: "Fresh.zip", url: nextUrl + "/fresh.zip" };

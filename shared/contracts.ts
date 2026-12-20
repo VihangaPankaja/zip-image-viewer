@@ -506,7 +506,9 @@ const removeJobContract = oc
   .input(jobControlInputSchema)
   .output(z.void());
 // Reordering sends the entire queue, which can contain many separate enqueue batches.
+export const queueConflictMessage = "The download queue changed. Try moving the download again.";
 const reorderJobsContract = oc
+  .errors({ CONFLICT: { status: 409, message: queueConflictMessage } })
   .route({ method: "POST", path: "/session-jobs/reorder" })
   .input(z.object({ jobIds: z.array(z.uuid()).min(1) }))
   .output(z.array(jobSchema));

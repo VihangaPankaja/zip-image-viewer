@@ -134,7 +134,13 @@ it.each([
   },
 );
 
-it.each(["resumed URL", "resumed validator", "segmented URL", "segmented validator"])(
+it.each([
+  "resumed URL",
+  "resumed validator",
+  "resumed stale If-Range with HTTP 200",
+  "segmented URL",
+  "segmented validator",
+])(
   "discards changed ranged identity before accepting a fresh full response (%s)",
   async (scenario) => {
     const directory = await mkdtemp(path.join(tmpdir(), "http-response-identity-"));
@@ -145,11 +151,11 @@ it.each(["resumed URL", "resumed validator", "segmented URL", "segmented validat
     const requests: string[] = [];
     const server = createServer((request, response) => {
       requests.push(request.headers.range ?? "full");
-      if (!request.headers.range) {
+      if (request.headers.range) expect(request.headers["if-range"]).toBe('"v1"');
+      if (!request.headers.range || scenario === "resumed stale If-Range with HTTP 200") {
         response.writeHead(200, { etag: '"v2"', "content-length": payload.length }).end(payload);
         return;
       }
-      expect(request.headers["if-range"]).toBe('"v1"');
       const match = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? "");
       const start = Number(match?.[1]);
       const end = Number(match?.[2]);
@@ -200,6 +206,7 @@ it.each(["resumed URL", "resumed validator", "segmented URL", "segmented validat
         checkpoint: segmented ? undefined : { current: retained, save() {} },
       });
       expect(requests.length).toBeGreaterThan(0);
+      if (!segmented) expect(requests[0]).toBe(`bytes=${prefix.length}-${payload.length - 1}`);
       expect(requests.filter((range) => range === "full")).toHaveLength(1);
       expect(state.downloadedBytes).toBe(payload.length);
       expect(await readFile(targetPath)).toEqual(payload);
