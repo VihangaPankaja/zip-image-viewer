@@ -686,11 +686,27 @@ export type SessionSummary = z.infer<typeof sessionSchema>;
 export type SchedulerSettings = z.infer<typeof schedulerSettingsSchema>;
 export type TorrentLimits = z.infer<typeof torrentLimitsSchema>;
 
-export type VideoStoryboard = {
-  intervalSeconds: number;
-  width: number;
-  height: number;
-  columns: number;
-  rows: number;
-  frames: { time: number; sheet: number; x: number; y: number }[];
-};
+export const videoStoryboardSchema = z
+  .object({
+    intervalSeconds: z.number().positive(),
+    width: z.int().positive(),
+    height: z.int().positive(),
+    columns: z.int().positive(),
+    rows: z.int().positive(),
+    frames: z
+      .array(
+        z.object({
+          time: z.number().nonnegative(),
+          sheet: z.int().min(0).max(9),
+          x: z.int().nonnegative(),
+          y: z.int().nonnegative(),
+        }),
+      )
+      .min(1)
+      .max(240),
+  })
+  .refine(({ frames, width, height, columns, rows }) =>
+    frames.every(({ x, y }) => x <= width * (columns - 1) && y <= height * (rows - 1)),
+  );
+
+export type VideoStoryboard = z.infer<typeof videoStoryboardSchema>;
