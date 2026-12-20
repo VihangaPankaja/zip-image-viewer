@@ -187,7 +187,9 @@ export function findTextRows(text: string, rows: ReturnType<typeof buildTextRows
   for (const match of text.matchAll(textSearchPattern(query))) {
     const index = match.index;
     while (row + 1 < rows.length && rows[row + 1].offset <= index) row++;
-    if (matches.at(-1) !== row) matches.push(row);
+    // Keep one hit per starting row, including all of its continuation fragments.
+    if (matches.at(-1) === row) continue;
+    matches.push(row);
 
     const end = index + match[0].length;
     for (let i = row; i < rows.length && rows[i].offset < end; i++) {

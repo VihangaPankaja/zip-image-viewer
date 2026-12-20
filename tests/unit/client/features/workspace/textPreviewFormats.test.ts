@@ -12,6 +12,17 @@ describe("bounded text formats", () => {
     expect(findTextRows(text, buildTextRows(text, 4096), "NEEDLE").matches).toEqual([1]);
     expect(findTextRows("a.b\naXb", buildTextRows("a.b\naXb", 4096), "a.b").matches).toEqual([0]);
   });
+  it("keeps only the first hit per starting row in a dense 128 KiB preview", () => {
+    const text = "a".repeat(128 * 1024);
+    const rows = buildTextRows(text, 4096);
+    const { matches, highlights } = findTextRows(text, rows, "a");
+    expect(matches).toEqual(rows.map((_, index) => index));
+    expect(highlights.size).toBe(32);
+    for (const fragments of highlights.values()) {
+      expect(fragments).toHaveLength(1);
+      expect(fragments[0]).toEqual({ start: 0, end: 1 });
+    }
+  });
   it("clips a match across wrapped rows and counts each start row once", () => {
     const text = "x\r\n界ABCDEFabcdef";
     const { matches, highlights } = findTextRows(text, buildTextRows(text, 3, true), "abcdef");
