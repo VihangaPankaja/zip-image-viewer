@@ -36,6 +36,26 @@ export const cssLintConfig: StylelintConfig = {
   ],
 };
 
+// Consumed only by the opt-in browser property runner.
+export const bombadilConfig = {
+  port: 48175,
+  seconds: 75,
+  width: 1440,
+  height: 1100,
+  required: [
+    "Explore",
+    "Downloads",
+    "zip-toggle",
+    "archive",
+    "rejected",
+    "retryable",
+    "recovered",
+    "edited",
+    "enqueue",
+    "Close",
+  ],
+} as const;
+
 export default defineConfig({
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),

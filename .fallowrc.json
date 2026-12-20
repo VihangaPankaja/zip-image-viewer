@@ -9,6 +9,8 @@
     "client/src/main.tsx",
     "tests/component/client/setup.ts",
     "tests/benchmarks/scrubberHarness.ts",
+    "tests/bombadil/properties.js",
+    "tests/bombadil/fixture.js",
     "tooling/ci-verification.mjs",
     "tooling/release-version.mjs",
     "tests/integration/containerArchiveSmoke.mjs",
