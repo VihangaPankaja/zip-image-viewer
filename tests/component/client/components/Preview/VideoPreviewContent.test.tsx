@@ -120,6 +120,12 @@ describe("VideoPreviewContent", () => {
     const setQuality = vi.fn();
     const openDownloads = vi.fn();
     const retry = vi.fn();
+    const rendition = {
+      quality: "720p",
+      availableSegments: 0,
+      expectedSegments: 3,
+      encoderWaitMs: null,
+    };
     const props: VideoPreviewProps = {
       activeJob: null,
       formatBytes: String,
@@ -134,8 +140,10 @@ describe("VideoPreviewContent", () => {
       setSelectedVideoQuality: setQuality,
       videoHeight: null,
       videoHlsStatus: {
+        path: "clip.mp4",
+        durationSeconds: 12,
         status: "queued",
-        renditions: [{ quality: "720p", status: "queued" }],
+        renditions: [{ ...rendition, status: "queued" }],
       },
       videoPlaybackError: "",
       videoPlaybackStatus: "loading",
@@ -152,8 +160,10 @@ describe("VideoPreviewContent", () => {
       <VideoPreviewContent
         {...props}
         videoHlsStatus={{
+          path: "clip.mp4",
+          durationSeconds: 12,
           status: "running",
-          renditions: [{ quality: "720p", status: "running" }],
+          renditions: [{ ...rendition, status: "running" }],
         }}
       />,
     );
@@ -383,6 +393,58 @@ it("loads the storyboard only on interaction and changes crops without seeking o
     fireEvent.pointerUp(slider);
     expect(video.currentTime).toBe(7);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it.each([
+  { intervalSeconds: 0 },
+  { width: 0 },
+  { frames: [] },
+  { frames: [{ time: 0, sheet: 10, x: 0, y: 0 }] },
+  { frames: [{ time: 0, sheet: 0, x: 1600, y: 0 }] },
+  { frames: [{ time: 0, sheet: 0, x: "0", y: 0 }] },
+])("keeps thumbnail previews and seeking available for invalid storyboard %j", async (invalid) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          intervalSeconds: 5,
+          width: 320,
+          height: 180,
+          columns: 5,
+          rows: 5,
+          frames: [{ time: 0, sheet: 0, x: 0, y: 0 }],
+          ...invalid,
+        }),
+    }),
+  );
+  try {
+    const video = document.createElement("video");
+    Object.defineProperty(video, "duration", { value: 120 });
+    render(
+      <VideoScrubber
+        path="clip.mp4"
+        quality="source"
+        sessionId="session"
+        videoRef={{ current: video }}
+      />,
+    );
+    const slider = screen.getByRole("slider", { name: "Seek video" });
+    fireEvent.input(slider, { target: { value: "5" } });
+    fireEvent.input(slider, { target: { value: "30" } });
+    await waitFor(() =>
+      expect(screen.getByRole("img")).toHaveAttribute(
+        "src",
+        expect.stringContaining("/thumbnail?path=clip.mp4&time=30"),
+      ),
+    );
+    expect(video.currentTime).toBe(0);
+    fireEvent.pointerUp(slider);
+    expect(video.currentTime).toBe(30);
   } finally {
     vi.unstubAllGlobals();
   }

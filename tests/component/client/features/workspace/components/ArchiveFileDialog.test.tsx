@@ -56,7 +56,7 @@ it("refreshes an open ZIP list when extraction finishes", async () => {
   const initial = { ...manifest, fileCount: 1, entries: manifest.entries.slice(0, 1) };
   api.get.mockResolvedValue(initial);
   const { user, job, update } = setup(initial, "extracting");
-  await user.click(screen.getByRole("button", { name: "View ZIP contents" }));
+  await user.click(screen.getByRole("button", { name: /^View ZIP contents: .+/ }));
   await screen.findByRole("checkbox", { name: "album/file-0.txt" });
   const archive = {
     ...initial,
@@ -71,7 +71,7 @@ it("refreshes an open ZIP list when extraction finishes", async () => {
 
 it("bounds ten thousand choices, selects folders across pages and submits only the chosen file after filtering", async () => {
   const { user, job } = setup();
-  await user.click(screen.getByRole("button", { name: "Review ZIP contents" }));
+  await user.click(screen.getByRole("button", { name: /^Review ZIP contents: .+/ }));
   await screen.findByRole("checkbox", { name: "album/file-0.txt" });
   expect(screen.getAllByRole("checkbox")).toHaveLength(101);
   await user.click(screen.getByRole("button", { name: "Select none" }));
@@ -98,7 +98,7 @@ it("recovers inspection and submission failures without losing choices and resto
   api.get.mockRejectedValueOnce(new Error("Source is temporarily unavailable."));
   api.select.mockRejectedValueOnce(new Error("Insufficient storage."));
   const { user } = setup();
-  const opener = screen.getByRole("button", { name: "Review ZIP contents" });
+  const opener = screen.getByRole("button", { name: /^Review ZIP contents: .+/ });
   await user.click(opener);
   expect(await screen.findByRole("alert")).toHaveTextContent("Source is temporarily unavailable.");
   await user.click(screen.getByRole("button", { name: "Retry inspection" }));
@@ -119,7 +119,7 @@ it("selects a folder's matching descendants across nested groups", async () => {
   }));
   api.get.mockResolvedValue({ ...manifest, entries, fileCount: 3 });
   const { user } = setup();
-  await user.click(screen.getByRole("button", { name: "Review ZIP contents" }));
+  await user.click(screen.getByRole("button", { name: /^Review ZIP contents: .+/ }));
   await screen.findByRole("checkbox", { name: "album/one.txt" });
   await user.click(screen.getByRole("button", { name: "Select none" }));
   await user.click(screen.getByRole("checkbox", { name: /^album$/ }));
@@ -139,7 +139,7 @@ it("shows a bounded searchable read-only manifest after extraction completes", a
   };
   api.get.mockResolvedValue(completed);
   const { user } = setup(completed, "ready");
-  const opener = screen.getByRole("button", { name: "View ZIP contents" });
+  const opener = screen.getByRole("button", { name: /^View ZIP contents: .+/ });
   await user.click(opener);
   await screen.findByRole("dialog", { name: "View ZIP contents" });
   expect(await screen.findByText("album/file-0.txt")).toBeVisible();

@@ -13,7 +13,7 @@ test("changes selected torrent file priorities and saves global bandwidth limits
   const job = reviewActiveTorrentJob();
   state.jobs = [job];
   await page.goto("/");
-  const open = page.getByRole("button", { name: "View files", exact: true });
+  const open = page.getByRole("button", { name: /^View files: .+/ });
   await open.waitFor();
   await tapVisibleTarget(open);
   const dialog = page.getByRole("dialog", { name: "Torrent files" });

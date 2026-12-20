@@ -1,4 +1,4 @@
-import type { VideoStoryboard } from "../../../../shared/contracts";
+import { videoStoryboardSchema, type VideoStoryboard } from "../../../../shared/contracts";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 type VideoScrubberProps = {
@@ -28,11 +28,11 @@ function useStoryboard(sessionId: string, path: string) {
     )
       .then(async (response) => {
         if (!response.ok) {
-          setFallbackPosition(null);
+          if (!controller.signal.aborted) setFallbackPosition(null);
           return;
         }
-        const data = (await response.json()) as VideoStoryboard;
-        if (!controller.signal.aborted && data.frames.length) setIndex(data);
+        const data = videoStoryboardSchema.parse(await response.json());
+        if (!controller.signal.aborted) setIndex(data);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFallbackPosition(null);

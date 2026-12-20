@@ -229,7 +229,10 @@ test("mobile playback keeps Downloads within one tap in portrait and landscape",
     await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
     await expect(page.locator(".download-row").first()).toContainText("62%");
     await expect(
-      page.locator(".download-row").first().getByRole("button", { name: "Pause", exact: true }),
+      page
+        .locator(".download-row")
+        .first()
+        .getByRole("button", { name: /^Pause: .+/ }),
     ).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,

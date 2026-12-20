@@ -25,7 +25,7 @@ test("plays and seeks a real incomplete torrent, reconnects a missing seek, and 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(fixture.origin);
     const id = await fixture.enqueue();
-    await page.getByRole("button", { name: "Review files", exact: true }).click();
+    await page.getByRole("button", { name: /^Review files: .+/ }).click();
     const choose = page.getByRole("dialog", {
       name: "Choose files",
       exact: true,
@@ -34,7 +34,7 @@ test("plays and seeks a real incomplete torrent, reconnects a missing seek, and 
     expect(fixture.requests).toEqual([]);
     await choose.getByRole("button", { name: "Start selected download", exact: true }).click();
     await expect(choose).toHaveCount(0);
-    const open = page.getByRole("button", { name: "View files", exact: true });
+    const open = page.getByRole("button", { name: /^View files: .+/ });
     await open.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", {

@@ -100,7 +100,7 @@ describe("DownloadManager", () => {
       const progress = screen.getByRole("progressbar");
       if (totalExpandedBytes === null) expect(progress).not.toHaveAttribute("value");
       else expect(progress).toHaveAttribute("value", "25");
-      const button = screen.getByRole("button", { name: "Cancel" });
+      const button = screen.getByRole("button", { name: "Cancel: photos.zip" });
       button.focus();
       await user.keyboard("{Enter}");
       expect(cancel).toHaveBeenCalledWith("2bf886fc-65bf-4e2f-b973-b607766b3131");
@@ -127,10 +127,10 @@ describe("DownloadManager", () => {
           onRetryFailed={vi.fn()}
         />,
       );
-      await user.click(screen.getByRole("button", { name: "Delete files" }));
+      await user.click(screen.getByRole("button", { name: "Delete files: photos.zip" }));
       expect(remove).not.toHaveBeenCalled();
       confirmation.mockReturnValue(true);
-      await user.click(screen.getByRole("button", { name: "Delete files" }));
+      await user.click(screen.getByRole("button", { name: "Delete files: photos.zip" }));
       expect(remove).toHaveBeenCalledWith("2bf886fc-65bf-4e2f-b973-b607766b3131");
     } finally {
       confirmation.mockRestore();
@@ -158,8 +158,8 @@ describe("DownloadManager", () => {
     );
 
     expect(screen.getAllByText("42%")).toHaveLength(2);
-    await user.click(screen.getAllByRole("button", { name: "Pause" })[0]);
-    await user.click(screen.getAllByRole("button", { name: "Move later" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Pause: photos.zip" })[0]);
+    await user.click(screen.getAllByRole("button", { name: "Move later: photos.zip" })[0]);
 
     expect(onPause).toHaveBeenCalledOnce();
     expect(onReorder).toHaveBeenCalledWith([
@@ -192,7 +192,7 @@ describe("DownloadManager", () => {
         onRetryFailed={vi.fn()}
       />,
     );
-    const first = screen.getAllByRole("button", { name: "Move later" })[0];
+    const first = screen.getAllByRole("button", { name: "Move later: photos.zip" })[0];
     await user.click(first);
     expect(await screen.findByRole("alert")).toHaveTextContent("The download queue changed.");
     await user.click(first);
@@ -238,12 +238,14 @@ describe("DownloadManager", () => {
 
     expect(screen.getByText("Large archive.zip")).toBeVisible();
     expect(screen.getByText(/larger than 1 GiB/)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Confirm & download" }));
+    await user.click(screen.getByRole("button", { name: "Confirm & download: Large archive.zip" }));
     expect(onConfirm).toHaveBeenCalledWith("2bf886fc-65bf-4e2f-b973-b607766b3131");
-    expect(screen.getByRole("button", { name: "Confirming…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Confirming…: Large archive.zip" })).toBeDisabled();
     confirm?.();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Confirm & download" })).toBeEnabled(),
+      expect(
+        screen.getByRole("button", { name: "Confirm & download: Large archive.zip" }),
+      ).toBeEnabled(),
     );
   });
 
@@ -273,10 +275,10 @@ describe("DownloadManager", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Confirm & download" }));
+    await user.click(screen.getByRole("button", { name: "Confirm & download: photos.zip" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Confirmation failed");
-    expect(screen.getByRole("button", { name: "Confirm & download" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Confirm & download: photos.zip" })).toBeEnabled();
   });
 
   it("uses the pathname for HTTP torrent files", () => {
@@ -342,14 +344,14 @@ describe("DownloadManager", () => {
       { id: failed.id, expectedFailureAt: failed.updatedAt },
     ]);
     expect(screen.getByRole("button", { name: "Queuing retries…" })).toBeDisabled();
-    for (const control of screen.getAllByRole("button", { name: /^Retry$/ })) {
+    for (const control of screen.getAllByRole("button", { name: /^Retry: / })) {
       expect(control).toBeDisabled();
       await user.click(control);
     }
     expect(retry).not.toHaveBeenCalled();
     finish();
     expect(await screen.findByText("Queued 1 of 1 retries.")).toBeVisible();
-    expect(screen.getAllByRole("button", { name: /^Retry$/ })[1]).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: /^Retry: / })[1]).toBeEnabled();
   });
 });
 

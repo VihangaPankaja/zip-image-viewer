@@ -37,6 +37,12 @@ type FailureDependencies = {
   closeJob: (_job: SessionJob, _status: SessionJob["status"]) => void;
 };
 
+export function loadingCancellationMessage(job: SessionJob): string {
+  return job.sourceKind === "http" && !job.archive && !job.volumeSources?.length
+    ? "Download cancelled."
+    : "Archive loading was cancelled.";
+}
+
 export function emitFailure(job: SessionJob, error: Error, deps: FailureDependencies): void {
   if (error.name === "AbortError") {
     deps.emitJob(
@@ -48,7 +54,7 @@ export function emitFailure(job: SessionJob, error: Error, deps: FailureDependen
         extraction: job.extraction ? { ...job.extraction, stage: "cancelling" } : undefined,
         message: job.extraction
           ? "Extraction cancelled. Partial output was removed; the source is kept for Retry."
-          : "Archive loading was cancelled.",
+          : loadingCancellationMessage(job),
       },
       "cancelled",
     );
