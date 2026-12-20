@@ -18,7 +18,7 @@ for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 850 });
       await page.emulateMedia({ colorScheme: "dark" });
       await page.goto(app.origin);
-      const review = page.getByRole("button", { name: "Review ZIP contents", exact: true });
+      const review = page.getByRole("button", { name: /^Review ZIP contents: .+/ });
       await expect(review).toBeVisible({ timeout: 20_000 });
       const extracted = path.join(app.directory, "sessions", app.id, "extracted");
       expect(await readdir(extracted)).toEqual([]);
@@ -59,7 +59,7 @@ for (const width of [390, 1440]) {
       await expect(submit).toBeInViewport();
       await submit.click();
       await expect(dialog).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Open: .+/ })).toBeVisible();
       expect(await readdir(extracted)).toEqual(["album"]);
       expect(await readFile(path.join(extracted, zipSelectionNames[0]), "utf8")).toBe(
         "Selected file 0",
@@ -71,7 +71,7 @@ for (const width of [390, 1440]) {
       await app.restart();
       await page.reload();
       expect((await app.client.jobs.list()).items[0].sessionId).toBe(originalSession);
-      const more = page.getByRole("button", { name: "Extract more", exact: true });
+      const more = page.getByRole("button", { name: /^Extract more: .+/ });
       await more.click();
       const search = dialog.getByRole("searchbox", { name: "Search ZIP files" });
       await search.fill("leave-compressed");
@@ -82,7 +82,7 @@ for (const width of [390, 1440]) {
         dialog.getByRole("checkbox", { name: zipSelectionNames[0], exact: true }),
       ).toHaveCount(0);
       await dialog.getByRole("button", { name: "Extract selected files", exact: true }).click();
-      const view = page.getByRole("button", { name: "View ZIP contents", exact: true });
+      const view = page.getByRole("button", { name: /^View ZIP contents: .+/ });
       await view.click();
       const manifest = page.getByRole("dialog", { name: "View ZIP contents", exact: true });
       await expect(

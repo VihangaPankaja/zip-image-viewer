@@ -1,3 +1,4 @@
+import { DownloadActionButton } from "./DownloadActionButton";
 import { ArchiveManifestView, ArchivePagination, archivePageSize } from "./ArchiveManifestView";
 import { ArchiveInspectionFeedback } from "./ArchiveInspectionFeedback";
 import { archiveFiles, changeArchiveSelection } from "../archiveChoices";
@@ -305,8 +306,8 @@ export function ArchiveReviewAction({ job }: { job: Job }) {
   if (!job.archive) return null;
   return (
     <>
-      <button
-        type="button"
+      <DownloadActionButton
+        job={job}
         onClick={(event) => {
           event.currentTarget.focus();
           setOpen(true);
@@ -317,7 +318,7 @@ export function ArchiveReviewAction({ job }: { job: Job }) {
           : job.status === "ready" && job.archive.extractedCount < job.archive.fileCount
             ? "Extract more"
             : "View ZIP contents"}
-      </button>
+      </DownloadActionButton>
       {open ? <ArchiveFileDialog job={job} onClose={() => setOpen(false)} /> : null}
     </>
   );

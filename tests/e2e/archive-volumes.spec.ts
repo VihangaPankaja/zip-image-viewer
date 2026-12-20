@@ -16,7 +16,7 @@ for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 850 });
       await page.emulateMedia({ colorScheme: "dark" });
       await page.goto(app.origin);
-      const action = page.getByRole("button", { name: "Supply volumes", exact: true });
+      const action = page.getByRole("button", { name: /^Supply volumes: .+/ });
       await expect(action).toBeVisible({ timeout: 25_000 });
       await expect(page.locator(".download-row")).toHaveCount(1);
       await action.focus();
@@ -45,7 +45,7 @@ for (const width of [390, 1440]) {
         timeout: 25_000,
       });
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
-      await expect(page.getByRole("button", { name: "Open", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Open: .+/ })).toBeVisible();
       expect([...app.requests.values()]).toEqual(app.names.map(() => 1));
       expect(
         await page.evaluate(

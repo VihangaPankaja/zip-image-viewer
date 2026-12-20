@@ -6,6 +6,7 @@ import ffmpegPath from "ffmpeg-static";
 import sharp from "sharp";
 import request from "supertest";
 import { expect, it, vi } from "vite-plus/test";
+import { videoStoryboardSchema } from "../../shared/contracts.js";
 import type { Session } from "../../server/domain/models.js";
 import { createVideoRuntime } from "../../server/infrastructure/media/videoRuntime.js";
 import { registerVideoThumbnailRoute } from "../../server/handlers/video/thumbnailRoute.js";
@@ -20,6 +21,7 @@ import {
 
 it("bounds long-video sheets and keeps timestamp coordinates before EOF", () => {
   const index = storyboardIndex(36000);
+  expect(videoStoryboardSchema.parse(index)).toEqual(index);
   expect(index.frames).toHaveLength(240);
   expect(index.frames.at(-1)).toEqual({
     time: 35850,

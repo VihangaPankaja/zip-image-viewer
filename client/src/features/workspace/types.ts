@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import type Hls from "hls.js";
-import type { VideoMediaTrack } from "../../../../shared/contracts";
+import type { VideoHlsStatus, VideoMediaTrack } from "../../../../shared/contracts";
 import type { VideoAudioMode, VideoAudioOption } from "../player/useVideoAudioTracks";
 
 export type PreviewNode = {
@@ -31,16 +31,6 @@ type VideoJob = {
   totalTranscodeEntries?: number;
   transcodedEntries?: number;
   videoQuality?: string;
-};
-type VideoHlsStatus = {
-  status: string;
-  renditions: {
-    quality: string;
-    status: string;
-    availableSegments?: number;
-    expectedSegments?: number;
-    encoderWaitMs?: number;
-  }[];
 };
 
 export type ImagePreviewProps = {
