@@ -9,8 +9,30 @@ import {
 describe("bounded text formats", () => {
   it("maps Unicode case-insensitive search to original character offsets", () => {
     const text = "İ".repeat(8) + "\nneedle\nWRONG";
-    expect(findTextRows(text, buildTextRows(text, 4096), "NEEDLE")).toEqual([1]);
-    expect(findTextRows("a.b\naXb", buildTextRows("a.b\naXb", 4096), "a.b")).toEqual([0]);
+    expect(findTextRows(text, buildTextRows(text, 4096), "NEEDLE").matches).toEqual([1]);
+    expect(findTextRows("a.b\naXb", buildTextRows("a.b\naXb", 4096), "a.b").matches).toEqual([0]);
+  });
+  it("keeps only the first hit per starting row in a dense 128 KiB preview", () => {
+    const text = "a".repeat(128 * 1024);
+    const rows = buildTextRows(text, 4096);
+    const { matches, highlights } = findTextRows(text, rows, "a");
+    expect(matches).toEqual(rows.map((_, index) => index));
+    expect(highlights.size).toBe(32);
+    for (const fragments of highlights.values()) {
+      expect(fragments).toHaveLength(1);
+      expect(fragments[0]).toEqual({ start: 0, end: 1, startsMatch: true });
+    }
+  });
+  it("clips a match across wrapped rows and counts each start row once", () => {
+    const text = "x\r\n界ABCDEFabcdef";
+    const { matches, highlights } = findTextRows(text, buildTextRows(text, 3, true), "abcdef");
+    expect(matches).toEqual([1, 3]);
+    expect(highlights.get(1)).toEqual([{ start: 1, end: 2, startsMatch: true }]);
+    expect(highlights.get(2)).toEqual([{ start: 0, end: 3, startsMatch: false }]);
+    expect(highlights.get(3)).toEqual([
+      { start: 0, end: 2, startsMatch: false },
+      { start: 2, end: 3, startsMatch: true },
+    ]);
   });
   it("wraps tabs and wide characters within visible columns", () => {
     const tabs = buildTextRows("\t".repeat(100), 16, true);
