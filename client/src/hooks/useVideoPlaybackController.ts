@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { videoHlsStatusSchema, type VideoHlsStatus } from "../../../shared/contracts";
 import { buildVideoPlaybackUrls } from "../features/player/videoPlaybackModel";
 import { useVideoEventSync } from "../features/player/useVideoEventSync";
 import { useVideoPlaybackState } from "../features/player/useVideoPlaybackState";
@@ -18,17 +19,6 @@ type UseVideoPlaybackControllerParams = {
   session: SessionRef | null;
   selectedNode: VideoNode | null;
   selectedKind: string;
-};
-
-type VideoHlsStatus = {
-  status: string;
-  renditions: {
-    quality: string;
-    status: string;
-    availableSegments?: number;
-    expectedSegments?: number;
-    encoderWaitMs?: number;
-  }[];
 };
 
 function useVideoHlsStatus(
@@ -52,9 +42,11 @@ function useVideoHlsStatus(
     let cancelled = false;
     const url = `/api/sessions/${sessionId}/video/hls/status?${new URLSearchParams({ path })}`;
     const refresh = () => {
-      void fetchJson<VideoHlsStatus>(url).then(
+      void fetchJson<unknown>(url).then(
         (result) => {
-          if (!cancelled) setStatus(result);
+          if (cancelled) return;
+          const parsed = videoHlsStatusSchema.safeParse(result);
+          setStatus(parsed.success ? parsed.data : null);
         },
         () => {
           if (!cancelled) setStatus(null);
