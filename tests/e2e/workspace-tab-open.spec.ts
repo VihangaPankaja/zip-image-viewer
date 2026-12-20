@@ -57,7 +57,7 @@ test("opening the same ready single file always shows its preview at 360px", asy
     const open = page
       .locator(".download-row")
       .filter({ hasText: name })
-      .getByRole("button", { name: "Open", exact: true });
+      .getByRole("button", { name: /^Open: .+/ });
     await tapVisibleTarget(open);
     await expect(
       page.getByText("Field notes: the shoreline survey is ready.", { exact: true }),

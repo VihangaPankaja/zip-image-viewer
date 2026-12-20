@@ -1,3 +1,4 @@
+import { DownloadActionButton } from "./DownloadActionButton";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
@@ -182,15 +183,15 @@ export function TorrentReviewAction({ job, onSubmit, onPriorityChange }: Omit<Pr
   return (
     <>
       {job.torrentFiles.length ? (
-        <button
-          type="button"
+        <DownloadActionButton
+          job={job}
           onClick={(event) => {
             event.currentTarget.focus();
             setReviewing(true);
           }}
         >
           {job.status === "awaiting_selection" ? "Review files" : "View files"}
-        </button>
+        </DownloadActionButton>
       ) : null}
       {reviewing ? (
         <TorrentFileDialog

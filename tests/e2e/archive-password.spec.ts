@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { startZipSelectionApp } from "../fixtures/zipSelectionApp";
+import { startZipSelectionApp, zipSelectionNames } from "../fixtures/zipSelectionApp";
 import { tapVisibleTarget } from "./touch";
 
 test.use({ hasTouch: true });
@@ -32,10 +32,13 @@ for (const width of [390, 1440]) {
         await page.emulateMedia({ colorScheme: "dark" });
         await page.goto(app.origin);
         if (type === "zip") {
-          await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
-          await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
+          await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
+          const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
+          await review.getByRole("button", { name: "Select none", exact: true }).click();
+          await review.getByRole("checkbox", { name: zipSelectionNames[1], exact: true }).check();
+          await review.getByRole("button", { name: "Extract selected files", exact: true }).click();
         }
-        const enter = page.getByRole("button", { name: "Enter password", exact: true });
+        const enter = page.getByRole("button", { name: /^Enter password: .+/ });
         await expect(enter).toBeVisible({ timeout: 20_000 });
         await enter.focus();
         await page.keyboard.press("Enter");
@@ -68,12 +71,14 @@ for (const width of [390, 1440]) {
         await dialog.getByRole("button", { name: "Unlock archive", exact: true }).click();
         await expect(dialog.getByRole("status")).toContainText("ready to browse");
         await dialog.getByRole("button", { name: "Close", exact: true }).click();
-        expect(
-          await readFile(
-            path.join(app.directory, "sessions", app.id, "extracted", "album/second.txt"),
-            "utf8",
-          ),
-        ).toBe("Selected file 1");
+        const extracted = path.join(app.directory, "sessions", app.id, "extracted");
+        expect(await readFile(path.join(extracted, zipSelectionNames[1]), "utf8")).toBe(
+          "Selected file 1",
+        );
+        if (type === "zip") {
+          expect(await readdir(extracted)).toEqual(["album"]);
+          expect(await readdir(path.join(extracted, "album"))).toEqual(["second.txt"]);
+        }
         expect(app.requests).toBe(1);
         expect(urls.join(" ")).not.toContain(password);
         expect(passwordMethods).toEqual(["POST", "POST"]);
@@ -86,9 +91,9 @@ for (const width of [390, 1440]) {
         await app.restart();
         await page.reload();
         await expect(enter).toBeVisible();
-        await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
-        await page.getByRole("button", { name: "Cancel", exact: true }).click();
-        await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Open: .+/ })).toHaveCount(0);
+        await page.getByRole("button", { name: /^Cancel: .+/ }).click();
+        await expect(page.getByRole("button", { name: /^Retry: .+/ })).toBeVisible();
         expect(await readdir(path.join(app.directory, "sessions", app.id))).not.toContain(
           "extracted.staging",
         );
@@ -118,12 +123,12 @@ test("nested encrypted headers prompt for listing and selected extraction withou
   });
   try {
     await page.goto(app.origin);
-    await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+    await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
     const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
     await review.getByRole("button", { name: "Select none", exact: true }).click();
     await review.getByRole("checkbox", { name: "inside.7z", exact: true }).check();
     await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
-    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByRole("button", { name: /^Open: .+/ }).click();
     await page.getByRole("button", { name: "Open archive", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Open archive", exact: true });
     const field = dialog.getByLabel("Archive password", { exact: true });

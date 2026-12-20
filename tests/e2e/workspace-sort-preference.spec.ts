@@ -31,7 +31,7 @@ test("a shared file restores its own sort without changing the recipient's defau
     await from
       .locator(".download-row")
       .filter({ hasText: filename })
-      .getByRole("button", { name: "Open", exact: true })
+      .getByRole("button", { name: /^Open: .+/ })
       .click();
     await expect(
       from.getByText("Ridge route planning for the next survey.", { exact: true }),

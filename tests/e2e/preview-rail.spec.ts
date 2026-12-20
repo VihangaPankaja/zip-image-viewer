@@ -100,7 +100,7 @@ test("a newly opened ready session stays usable while the sessions list catches 
   });
   await page.goto(appOrigin);
   await expect.poll(() => requests).toBe(2);
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: /^Open: .+/ }).click();
   await expect(page.getByRole("heading", { name: "01-coast.png", exact: true })).toBeVisible();
   await expect(page.getByText("This session is no longer available.", { exact: true })).toHaveCount(
     0,

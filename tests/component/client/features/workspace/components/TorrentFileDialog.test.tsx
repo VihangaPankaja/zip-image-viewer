@@ -160,7 +160,7 @@ it("shows live file states without changing selection and combines status, media
   active.torrentFiles[1].selected = true;
   const submit = vi.fn();
   const { rerender } = render(<TorrentReviewAction job={active} onSubmit={submit} />);
-  await user.click(screen.getByRole("button", { name: "View files" }));
+  await user.click(screen.getByRole("button", { name: /^View files: .+/ }));
   const dialog = screen.getByRole("dialog", { name: "Torrent files" });
   const list = within(dialog).getByRole("region", { name: "Torrent files" });
   list.focus();
@@ -251,7 +251,7 @@ it("forwards selected file priority changes and keeps failures visible", async (
   render(
     <TorrentReviewAction job={active} onSubmit={vi.fn()} onPriorityChange={onPriorityChange} />,
   );
-  await user.click(screen.getByRole("button", { name: "View files" }));
+  await user.click(screen.getByRole("button", { name: /^View files: .+/ }));
   expect(screen.getAllByRole("combobox", { name: /^Priority for/ })).toHaveLength(1);
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Priority for film/movie.mp4" }),
@@ -341,7 +341,7 @@ it("restores focus to the review opener after activation that does not focus but
   const active = job();
   active.status = "downloading";
   render(<TorrentReviewAction job={active} onSubmit={vi.fn()} />);
-  const opener = screen.getByRole("button", { name: "View files" });
+  const opener = screen.getByRole("button", { name: /^View files: .+/ });
   fireEvent.click(opener);
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(opener).toHaveFocus());

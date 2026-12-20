@@ -27,7 +27,7 @@ for (const width of [360, 1440]) {
       },
     ];
     await page.goto("/");
-    const view = page.getByRole("button", { name: "View files", exact: true });
+    const view = page.getByRole("button", { name: /^View files: .+/ });
     if (width === 360) await tapVisibleTarget(view);
     else {
       await view.focus();
@@ -132,15 +132,15 @@ test("reopening the current torrent session refreshes its tree after adding file
     }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: /^Open: .+/ }).click();
   await expect(page.getByRole("treeitem", { name: /first.txt/ })).toBeVisible();
   await page.getByRole("tab", { name: "Downloads", exact: true }).click();
-  await page.getByRole("button", { name: "View files", exact: true }).click();
+  await page.getByRole("button", { name: /^View files: .+/ }).click();
   await page.getByRole("button", { name: "Download skipped files", exact: true }).click();
   await page.getByRole("button", { name: "Start selected download", exact: true }).click();
   names = ["first.txt", "added.txt"];
   state.jobs = [{ ...original, status: "ready", phase: "ready", sessionId }];
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: /^Open: .+/ }).click();
   await expect(page.getByRole("tab", { name: "Explore", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
