@@ -149,8 +149,11 @@ function createJobsRouter(deps: ServerRpcDependencies) {
     remove: contract.remove.handler(({ input }) =>
       applicationResult(() => deps.removeJob(input.id)),
     ),
-    reorder: contract.reorder.handler(({ input }) =>
-      applicationResult(() => deps.reorderJobs(input.jobIds)),
+    reorder: contract.reorder.handler(({ input, errors }) =>
+      applicationResult(
+        () => deps.reorderJobs(input.jobIds),
+        () => errors.CONFLICT(),
+      ),
     ),
   });
 }
@@ -191,12 +194,15 @@ function createStorageRouter(deps: ServerRpcDependencies["storage"]) {
 
 async function applicationResult<Result>(
   operation: () => Result | Promise<Result>,
+  conflict?: () => Error,
 ): Promise<Result> {
   try {
     return await operation();
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "DOWNLOAD_FATAL")
       throw new ORPCError("INVALID_INPUT", { status: 400, message: error.message });
+    if (error instanceof ApplicationError && error.code === "CONFLICT" && conflict)
+      throw conflict();
     if (error instanceof ApplicationError)
       throw new ORPCError(error.code, {
         status: error.status,

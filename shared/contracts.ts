@@ -379,6 +379,22 @@ const videoMediaTrackSchema = z.object({
 });
 export type VideoMediaTrack = z.infer<typeof videoMediaTrackSchema>;
 
+export const videoHlsStatusSchema = z.object({
+  path: safeRelativePathSchema,
+  status: z.enum(["idle", "queued", "running", "ready"]),
+  durationSeconds: z.number().nonnegative(),
+  renditions: z.array(
+    z.object({
+      quality: z.string().min(1),
+      status: z.enum(["idle", "queued", "running", "done", "error"]),
+      availableSegments: z.number().int().nonnegative(),
+      expectedSegments: z.number().int().nonnegative(),
+      encoderWaitMs: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+});
+export type VideoHlsStatus = z.infer<typeof videoHlsStatusSchema>;
+
 const videoQualitiesSchema = z.object({
   path: safeRelativePathSchema,
   source: z.object({
@@ -490,7 +506,9 @@ const removeJobContract = oc
   .input(jobControlInputSchema)
   .output(z.void());
 // Reordering sends the entire queue, which can contain many separate enqueue batches.
+export const queueConflictMessage = "The download queue changed. Try moving the download again.";
 const reorderJobsContract = oc
+  .errors({ CONFLICT: { status: 409, message: queueConflictMessage } })
   .route({ method: "POST", path: "/session-jobs/reorder" })
   .input(z.object({ jobIds: z.array(z.uuid()).min(1) }))
   .output(z.array(jobSchema));

@@ -27,7 +27,8 @@ ZIP Image Viewer uses React, Express and TypeScript. Start with the
   that affect displayed content, states or interactions; skip screenshots when
   there is no visible effect. Capture affected areas in dark mode by default;
   include all affected themes, surfaces and accents only for color/theme changes.
-  Embed the screenshots in the PR description using GitHub attachments, then
+  Upload screenshots with GitHub CLI `gh pr edit --attach` or
+  `gh pr create --attach` as described in the screenshot skill, then
   verify that every image renders in the saved description. Local paths and
   comments about captured images do not satisfy this requirement. If upload is
   blocked, keep the UI delivery unfinished and report the exact blocker and

@@ -1,21 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { path7za } from "7zip-bin";
 import { expect, it } from "vite-plus/test";
 import { runCommandCapture } from "../../server/infrastructure/process/commandRunner.js";
-import { startRestartableHttpFixture, selectAllZipFiles } from "../fixtures/httpRestartServer.js";
+import {
+  startHttpRestartServer,
+  stopHttpRestartServer,
+  startRestartableHttpFixture,
+  selectAllZipFiles,
+} from "../fixtures/httpRestartServer.js";
 import { zipBytes } from "../fixtures/zipBytes.js";
 import type { Job } from "../../shared/contracts.js";
 
-async function upload(
-  api: Awaited<ReturnType<typeof startRestartableHttpFixture>>,
-  name: string,
-  contents: Buffer,
-) {
+async function upload(origin: string, name: string, contents: Buffer) {
   const input = { id: randomUUID(), name, size: contents.length };
-  const initialized = await fetch(`${api.apiOrigin()}/api/local-imports`, {
+  const initialized = await fetch(`${origin}/api/local-imports`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
@@ -26,7 +27,7 @@ async function upload(
     size: contents.length,
     complete: false,
   });
-  const sent = await fetch(`${api.apiOrigin()}/api/local-imports/${input.id}/content`, {
+  const sent = await fetch(`${origin}/api/local-imports/${input.id}/content`, {
     method: "PUT",
     headers: { "content-type": "application/octet-stream" },
     body: new Uint8Array(contents),
@@ -42,7 +43,11 @@ it("imports local text and encrypted ZIP through real jobs, selection, password 
     (await api.client.jobs.list()).items.find((job) => job.id === id) as Job;
 
   try {
-    const text = await upload(api, "日本語 notes.txt", Buffer.from("Original local text."));
+    const text = await upload(
+      api.apiOrigin(),
+      "日本語 notes.txt",
+      Buffer.from("Original local text."),
+    );
     await expect.poll(async () => (await getJob(text.id)).status).toBe("ready");
     const first = await getJob(text.id);
     expect(
@@ -59,7 +64,7 @@ it("imports local text and encrypted ZIP through real jobs, selection, password 
       cwd: contents,
       stdin: "local-password\nlocal-password\n",
     });
-    const zipped = await upload(api, "protected.zip", await readFile(archive));
+    const zipped = await upload(api.apiOrigin(), "protected.zip", await readFile(archive));
     await expect.poll(async () => (await getJob(zipped.id)).status).toBe("awaiting_selection");
     await selectAllZipFiles(api.client, zipped.id);
     await expect.poll(async () => (await getJob(zipped.id)).status).toBe("awaiting_password");
@@ -113,7 +118,7 @@ it("requires a new password after restarting a cancelled encrypted ZIP selection
       cwd: contents,
       stdin: "local-password\nlocal-password\n",
     });
-    const { id } = await upload(api, "protected.zip", await readFile(archive));
+    const { id } = await upload(api.apiOrigin(), "protected.zip", await readFile(archive));
     const job = async () => (await api.client.jobs.list()).items.find((item) => item.id === id);
     const status = async () => (await job())?.status;
     await expect.poll(status).toBe("awaiting_selection");
@@ -176,7 +181,7 @@ it("rejects corrupt, escaping, colliding and oversized local ZIPs before publish
       },
     ];
     for (const { name, bytes } of sources) {
-      const input = await upload(api, name, bytes);
+      const input = await upload(api.apiOrigin(), name, bytes);
       await expect
         .poll(
           async () =>
@@ -193,3 +198,38 @@ it("rejects corrupt, escaping, colliding and oversized local ZIPs before publish
     await rm(directory, { recursive: true, force: true });
   }
 }, 30_000);
+
+it("restores a retained import from an offline sessions backup without the original directory", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "local-backup-"));
+  const original = path.join(root, "original");
+  const restored = path.join(root, "restored");
+  const bytes = Buffer.from("Retained notes\r\n");
+  let server: Awaited<ReturnType<typeof startHttpRestartServer>> | undefined;
+  try {
+    await mkdir(original);
+    server = await startHttpRestartServer(original);
+    const { id, name } = await upload(server.origin, "notes.txt", bytes);
+    const { client } = server;
+    await expect.poll(async () => (await client.jobs.list()).items[0]?.status).toBe("ready");
+    const { sessionId } = (await client.jobs.list()).items[0];
+    expect(sessionId).toBeTruthy();
+    await stopHttpRestartServer(server.child);
+
+    await cp(path.join(original, "sessions"), path.join(restored, "sessions"), { recursive: true });
+    await rm(original, { recursive: true });
+
+    server = await startHttpRestartServer(restored);
+    expect((await server.client.jobs.list()).items).toMatchObject([
+      { id, sessionId, status: "ready" },
+    ]);
+    expect(await readFile(path.join(restored, "sessions", id, "source", name))).toEqual(bytes);
+    const response = await fetch(
+      `${server.origin}/api/sessions/${sessionId}/file?path=direct/${name}`,
+    );
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
+  } finally {
+    if (server) await stopHttpRestartServer(server.child);
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90_000);
