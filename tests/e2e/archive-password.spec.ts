@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { startZipSelectionApp } from "../fixtures/zipSelectionApp";
+import { startZipSelectionApp, zipSelectionNames } from "../fixtures/zipSelectionApp";
 import { tapVisibleTarget } from "./touch";
 
 test.use({ hasTouch: true });
@@ -33,7 +33,10 @@ for (const width of [390, 1440]) {
         await page.goto(app.origin);
         if (type === "zip") {
           await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
-          await page.getByRole("button", { name: "Extract selected files", exact: true }).click();
+          const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
+          await review.getByRole("button", { name: "Select none", exact: true }).click();
+          await review.getByRole("checkbox", { name: zipSelectionNames[1], exact: true }).check();
+          await review.getByRole("button", { name: "Extract selected files", exact: true }).click();
         }
         const enter = page.getByRole("button", { name: "Enter password", exact: true });
         await expect(enter).toBeVisible({ timeout: 20_000 });
@@ -68,12 +71,14 @@ for (const width of [390, 1440]) {
         await dialog.getByRole("button", { name: "Unlock archive", exact: true }).click();
         await expect(dialog.getByRole("status")).toContainText("ready to browse");
         await dialog.getByRole("button", { name: "Close", exact: true }).click();
-        expect(
-          await readFile(
-            path.join(app.directory, "sessions", app.id, "extracted", "album/second.txt"),
-            "utf8",
-          ),
-        ).toBe("Selected file 1");
+        const extracted = path.join(app.directory, "sessions", app.id, "extracted");
+        expect(await readFile(path.join(extracted, zipSelectionNames[1]), "utf8")).toBe(
+          "Selected file 1",
+        );
+        if (type === "zip") {
+          expect(await readdir(extracted)).toEqual(["album"]);
+          expect(await readdir(path.join(extracted, "album"))).toEqual(["second.txt"]);
+        }
         expect(app.requests).toBe(1);
         expect(urls.join(" ")).not.toContain(password);
         expect(passwordMethods).toEqual(["POST", "POST"]);
