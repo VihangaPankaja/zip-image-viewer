@@ -62,6 +62,10 @@
       }
       const name = target.closest("button")?.textContent.trim();
       if (!name) return;
+      if (name === "Retry failed HTTP downloads (1)") {
+        if (root.pendingRetry) root.badRetry = "yes";
+        root.pendingRetry = "request";
+      }
       if (name === "Inspect page") {
         requestedPage = page();
         delete root.inspectionPrefix;
@@ -124,7 +128,7 @@
   }
   const visibility = { visibilityProperty: true, opacityProperty: true };
   const results = new window.MutationObserver(() => {
-    if (root.rejected && !root.retryable && !root.accepted) {
+    if (root.pendingRetry === "rejection") {
       const alert = document.querySelector(".download-retry-report [role=alert]");
       const canRetry = Array.from(document.querySelectorAll("button:enabled")).some(
         (button) =>
@@ -137,16 +141,18 @@
         alert.textContent === "Could not retry: 2.zip."
       ) {
         root.retryable = "yes";
+        delete root.pendingRetry;
         void report("retryable");
       }
     }
     const status = document.querySelector(".download-retry-report [role=status]");
     if (
-      root.accepted &&
+      root.pendingRetry === "success" &&
       status?.checkVisibility(visibility) &&
       status.textContent === "Queued 1 of 1 retries."
     ) {
       root.recovered = "yes";
+      delete root.pendingRetry;
       void report("recovered");
       results.disconnect();
     }
@@ -189,17 +195,20 @@
         return response(zip);
       case "/rpc/jobs/retry":
         if (
+          root.pendingRetry !== "request" ||
           data.id !== failed.id ||
           data.expectedFailureAt !== failed.updatedAt ||
           failed.status !== "error"
         )
           root.badRetry = "yes";
         if (failed.status === "error" && !root.rejected) {
+          root.pendingRetry = "rejection";
           root.rejected = "yes";
           void report("rejected");
           return new Response(null, { status: 503 });
         }
         if (!root.retryable) root.badRetry = "yes";
+        root.pendingRetry = "success";
         root.accepted = "yes";
 
         Object.assign(failed, { status: "queued", phase: "queued" });

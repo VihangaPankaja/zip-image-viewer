@@ -19,7 +19,8 @@ const state = extract(({ document }) => {
   );
   const find = (name) => buttons.find((el) => el.textContent.trim() === name);
   const tabs = all('[role="tab"][aria-selected="true"]');
-  const panels = all('[role="tabpanel"]:not([hidden])');
+  const panels = all('[role="tabpanel"]');
+  const activePanels = panels.filter((panel) => !panel.hidden);
   const zip = all('dialog[open] input[aria-label$=".txt"]');
   const candidates = all("dialog[open] .discovery-candidate input");
   const input = dialog?.querySelector('input[type="url"]');
@@ -78,9 +79,9 @@ const state = extract(({ document }) => {
     navigation:
       tabs.length === 1 &&
       (!flags.requestedTab || tabs[0].textContent.trim() === flags.requestedTab) &&
-      panels.length === 1 &&
-      panels[0].id === tabs[0].getAttribute("aria-controls") &&
-      panels[0].checkVisibility(visibility),
+      activePanels.length === 1 &&
+      activePanels[0].id === tabs[0].getAttribute("aria-controls") &&
+      panels.every((panel) => panel.checkVisibility(visibility) === !panel.hidden),
     archiveCount:
       !zip.length ||
       !!find("Starting…") ||
@@ -129,7 +130,7 @@ const settle = registerCustomAction("settle", async (document, window) => {
         );
       }
       case "Retry failed HTTP downloads (1)":
-        return flags.accepted ? flags.recovered : flags.retryable;
+        return !flags.pendingRetry;
     }
   };
   while (!ready() && window.performance.now() < end)
