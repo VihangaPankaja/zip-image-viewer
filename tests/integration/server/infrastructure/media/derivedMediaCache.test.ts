@@ -47,12 +47,19 @@ it("evicts completed preparation output while preventing a manual clear of pendi
   expect(await readFile(path.join(item.extractDir, "original.mp4"), "utf8")).toBe("original");
 });
 
-it("reports separate storage totals and clears derived files without deleting originals", async () => {
+it("reports separate storage totals and clears only the selected session's derived files", async () => {
   const item = await session("storage");
+  const other = await session("other");
+  const otherPreview = path.join(other.workspaceDir, "previews", "image.jpg");
+  await cachedFile(otherPreview, "other preview", 0);
   await cachedFile(path.join(item.workspaceDir, "previews", "image.jpg"), "preview", 0);
   await cachedFile(path.join(item.workspaceDir, "video-quality", "clip.mp4"), "remux", 0);
   const transcodes = new Map<string, VideoTranscodeEntry>();
-  const cache = createDerivedMediaCache(new Map([[item.id, item]]), transcodes, 1_000);
+  const sessions = new Map([
+    [item.id, item],
+    [other.id, other],
+  ]);
+  const cache = createDerivedMediaCache(sessions, transcodes, 1_000);
   expect(await cache.storage(item)).toEqual({
     originalsBytes: 8,
     previewsBytes: 7,
@@ -65,6 +72,7 @@ it("reports separate storage totals and clears derived files without deleting or
     transcodesBytes: 0,
   });
   expect(await readFile(path.join(item.extractDir, "original.mp4"), "utf8")).toBe("original");
+  expect(await readFile(otherPreview, "utf8")).toBe("other preview");
 });
 
 it("counts retained torrent hardlinks once in storage totals", async () => {

@@ -45,6 +45,25 @@ it("escapes content and clearly scopes search to the loaded chunk", () => {
   expect(screen.getByText(/1 matching/i)).toBeInTheDocument();
 });
 
+it("highlights both pieces of one search hit across a long line continuation", () => {
+  const line = "abcdefghij".repeat(409) + "abcFIND-ME-END";
+  const { container } = render(<TextPreviewContent {...base} textPreview={preview(line + "\n")} />);
+  const search = screen.getByRole("searchbox", { name: "Search complete file" });
+  fireEvent.change(search, { target: { value: "find-me-end" } });
+  expect(screen.getByText("1 matching display rows")).toBeInTheDocument();
+  const rows = container.querySelectorAll(".text-line-code");
+  const start = screen.getByText("FIN", { selector: "mark" });
+  const scrollIntoView = vi.fn();
+  start.scrollIntoView = scrollIntoView;
+  fireEvent.click(screen.getByRole("button", { name: "Find next" }));
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "center" });
+  expect(rows[0]).toContainElement(start);
+  expect(rows[1].querySelector("mark")).toHaveTextContent("D-ME-END");
+  expect([...rows].map((row) => row.textContent).join("")).toBe(line);
+  fireEvent.change(search, { target: { value: "" } });
+  expect(container.querySelector("mark")).toBeNull();
+});
+
 it("virtualizes huge line counts and bounds a single displayed row", () => {
   const { container, rerender } = render(
     <TextPreviewContent {...base} textPreview={preview("line\n".repeat(25000))} />,

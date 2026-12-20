@@ -38,7 +38,7 @@ for (const width of [390, 1440]) {
       for (const name of ["recovered-notes.txt", "retry-notes.txt"]) {
         const row = await enqueue(name);
         if (name.startsWith("retry")) await expect(row).toContainText("retrying in 3.0s");
-        await expect(row.getByRole("button", { name: "Open", exact: true })).toBeVisible({
+        await expect(row.getByRole("button", { name: /^Open: .+/ })).toBeVisible({
           timeout: 15_000,
         });
         const jobs = (await fixture.client.jobs.list()).items;
@@ -57,30 +57,42 @@ for (const width of [390, 1440]) {
       }
       const login = await enqueue("expired-notes.txt");
       await expect(login).toContainText("login or error page");
-      await expect(login.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+      await expect(login.getByRole("button", { name: /^Retry: .+/ })).toBeVisible();
       expect(
         fixture.requests.filter(
           (entry) => entry.path === "/expired-notes.txt" && entry.method === "GET",
         ),
       ).toHaveLength(1);
       fixture.fixLogin();
-      const retry = login.getByRole("button", { name: "Retry", exact: true });
+      const retry = login.getByRole("button", { name: /^Retry: .+/ });
       if (width === 390) await tapVisibleTarget(retry);
       else await retry.click();
-      await expect(login.getByRole("button", { name: "Open", exact: true })).toBeVisible({
+      await expect(login.getByRole("button", { name: /^Open: .+/ })).toBeVisible({
         timeout: 15_000,
       });
       const cancel = await enqueue("cancel-notes.txt");
       await expect(cancel).toContainText("retrying in 30.0s");
-      const cancelButton = cancel.getByRole("button", { name: "Cancel", exact: true });
+      const cancelButton = cancel.getByRole("button", { name: /^Cancel: .+/ });
       await cancelButton.focus();
       await page.keyboard.press("Enter");
-      await expect(cancel).toContainText("Archive loading was cancelled.");
+      await expect(cancel).toContainText("Download cancelled.");
+      const retryCancelled = cancel.getByRole("button", {
+        name: "Retry: cancel-notes.txt",
+        exact: true,
+      });
+      await expect(retryCancelled).toBeEnabled();
       expect(
         fixture.requests.filter(
           (entry) => entry.path === "/cancel-notes.txt" && entry.method === "GET",
         ),
       ).toHaveLength(1);
+      if (width === 390) await tapVisibleTarget(retryCancelled);
+      else await retryCancelled.click();
+      await expect(
+        cancel.getByRole("button", { name: "Open: cancel-notes.txt", exact: true }),
+      ).toBeVisible({
+        timeout: 15_000,
+      });
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

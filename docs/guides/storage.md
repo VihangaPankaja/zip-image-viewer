@@ -60,5 +60,14 @@ chosen files and last published selection are retained together. **Extract more*
 reuses that source. If adding files fails or is cancelled, restart restores the
 previously published library independently of the pending request.
 
-Back up the whole directory while the server is stopped. For Docker volume and
-readiness details, see [deployment](../reference/deployment.md).
+### Back up and restore retained sessions
+
+1. Stop the server cleanly and wait for it to exit. Copy the entire `sessions/`
+   directory, including the SQLite database and all session files. Metadata
+   alone cannot restore the original bytes.
+2. With the destination server stopped, restore the copy into an empty
+   `sessions/` directory. Keep the directory structure intact and give the
+   server read and write access. In Docker, mount it at
+   [`/app/sessions`](../reference/deployment.md).
+3. Start the server and wait for `/health` to report `ready: true`. Open a
+   retained session and check a file before discarding the old copy.

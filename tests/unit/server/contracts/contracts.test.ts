@@ -5,6 +5,7 @@ import {
   jobSchema,
   mediaPathQuerySchema,
   serverContract,
+  videoHlsStatusSchema,
 } from "../../../../shared/contracts.js";
 
 describe("server contracts", () => {
@@ -145,4 +146,31 @@ describe("server contracts", () => {
       expect(enqueueSessionsInputSchema.safeParse({ items }).success).toBe(false);
     },
   );
+});
+
+describe("HLS status", () => {
+  const rendition = {
+    quality: "720p",
+    status: "done",
+    availableSegments: 3,
+    expectedSegments: 3,
+    encoderWaitMs: null,
+  };
+  const ready = { path: "clip.mp4", durationSeconds: 12, status: "ready", renditions: [rendition] };
+
+  it("accepts completed renditions without encoder timing", () => {
+    expect(videoHlsStatusSchema.parse(ready)).toEqual(ready);
+  });
+
+  it.each([
+    { path: "../clip.mp4" },
+    { status: "done" },
+    { renditions: {} },
+    { renditions: [{ ...rendition, status: "ready" }] },
+    { renditions: [{ ...rendition, availableSegments: "3" }] },
+    { renditions: [{ ...rendition, expectedSegments: -1 }] },
+    { renditions: [{ ...rendition, encoderWaitMs: "unknown" }] },
+  ])("rejects malformed status fields %j", (fields) => {
+    expect(videoHlsStatusSchema.safeParse({ ...ready, ...fields }).success).toBe(false);
+  });
 });

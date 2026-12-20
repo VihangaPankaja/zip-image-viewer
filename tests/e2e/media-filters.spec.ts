@@ -142,7 +142,7 @@ test("torrent media filters preserve hidden selections and scope folder selectio
   const state = await installReviewFixtures(page);
   state.jobs = [reviewTorrentJob()];
   await page.goto("/");
-  await page.getByRole("button", { name: "Review files", exact: true }).click();
+  await page.getByRole("button", { name: /^Review files: .+/ }).click();
   const dialog = page.getByRole("dialog", { name: "Choose files" });
   await dialog.getByRole("combobox", { name: "Media type" }).selectOption("video");
   await expect(dialog.getByText("2 of 4 files shown")).toBeVisible();
@@ -293,7 +293,7 @@ test("profiles torrent selection with 10,000 files", async ({ page }, testInfo) 
   state.jobs = [job];
   await page.goto("/");
   const started = Date.now();
-  await page.getByRole("button", { name: "Review files", exact: true }).click();
+  await page.getByRole("button", { name: /^Review files: .+/ }).click();
   const dialog = page.getByRole("dialog", { name: "Choose files" });
   await expect(dialog.getByText("Files 1–200 of 10000")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(202);
@@ -364,7 +364,7 @@ test("torrent paging keeps the keyboard Tab stop when a folder spans pages", asy
   }));
   state.jobs = [job];
   await page.goto("/");
-  await page.getByRole("button", { name: "Review files", exact: true }).click();
+  await page.getByRole("button", { name: /^Review files: .+/ }).click();
   const dialog = page.getByRole("dialog", { name: "Choose files" });
   await dialog.getByRole("checkbox", { name: "One folder", exact: true }).focus();
   await page.keyboard.press("End");

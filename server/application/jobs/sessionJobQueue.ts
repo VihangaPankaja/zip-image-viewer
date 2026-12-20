@@ -1,3 +1,4 @@
+import { queueConflictMessage } from "../../../shared/contracts.js";
 import { ApplicationError, type SessionJob } from "../../domain/models.js";
 import { getZipSelection } from "./archiveSelection.js";
 import { archivePasswordAction, takeArchivePassword } from "./archivePasswords.js";
@@ -137,11 +138,7 @@ function reorderSessionJobs(state: QueueState, jobIds: readonly string[]): void 
     new Set(jobIds).size !== jobIds.length ||
     jobIds.some((id) => !state.jobs.has(id))
   ) {
-    throw new ApplicationError(
-      "CONFLICT",
-      "The download queue changed. Try moving the download again.",
-      409,
-    );
+    throw new ApplicationError("CONFLICT", queueConflictMessage, 409);
   }
   state.jobOrder.splice(0, state.jobOrder.length, ...jobIds);
   refreshPositions(state);

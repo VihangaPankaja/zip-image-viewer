@@ -15,7 +15,7 @@ test("torrent file status filters compose without changing selection", async ({ 
     if (new URL(request.url()).pathname.endsWith("jobs/selectFiles")) mutations.push(request.url());
   });
   await page.goto("/");
-  const open = page.getByRole("button", { name: "View files", exact: true });
+  const open = page.getByRole("button", { name: /^View files: .+/ });
   await tapVisibleTarget(open);
   const dialog = page.getByRole("dialog", { name: "Torrent files" });
   await expect(dialog).toBeVisible();

@@ -1,3 +1,4 @@
+import { DownloadActionButton } from "./DownloadActionButton";
 import { queueGroup, QueueFilters } from "./QueueFilters";
 import { DownloadListStatus, DownloadReorderError } from "./DownloadListStatus";
 import { TorrentReviewAction } from "./TorrentFileDialog";
@@ -5,7 +6,7 @@ import { ArchiveReviewAction } from "./ArchiveFileDialog";
 import { ArchivePasswordAction } from "./ArchivePasswordAction";
 import { ArchiveVolumesAction } from "./ArchiveVolumesAction";
 import { DownloadRetryAction, DownloadRetryReport } from "./DownloadRetryActions";
-import { useMemo, useState, type DragEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { DownloadTelemetry } from "./DownloadTelemetry";
 import { downloadTitle, type QueueRetryActions } from "../useQueueRetryActions";
@@ -80,9 +81,9 @@ function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps
         onPriorityChange={actions.onFilePriority}
       />
       {job.status === "awaiting_confirmation" ? (
-        <button type="button" disabled={isConfirming} onClick={() => void confirm()}>
+        <DownloadActionButton job={job} disabled={isConfirming} onClick={() => void confirm()}>
           {isConfirming ? "Confirming…" : "Confirm & download"}
-        </button>
+        </DownloadActionButton>
       ) : null}
       {confirmError ? (
         <p className="download-confirm-error" role="alert">
@@ -90,27 +91,27 @@ function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps
         </p>
       ) : null}
       {job.status === "paused" ? (
-        <button type="button" onClick={() => actions.onResume(job.id)}>
+        <DownloadActionButton job={job} onClick={() => actions.onResume(job.id)}>
           Resume
-        </button>
+        </DownloadActionButton>
       ) : job.canPause ? (
-        <button type="button" onClick={() => actions.onPause(job.id)}>
+        <DownloadActionButton job={job} onClick={() => actions.onPause(job.id)}>
           Pause
-        </button>
+        </DownloadActionButton>
       ) : null}
       {job.status === "ready" ? (
-        <button type="button" onClick={() => actions.onOpenSession(job.id)}>
+        <DownloadActionButton job={job} onClick={() => actions.onOpenSession(job.id)}>
           Open
-        </button>
+        </DownloadActionButton>
       ) : null}
       {(job.status === "error" || job.status === "cancelled") &&
       (job.sourceKind !== "local" || job.localFile?.complete) ? (
-        <button type="button" disabled={retryBlocked} onClick={() => retryOne(job)}>
+        <DownloadActionButton job={job} disabled={retryBlocked} onClick={() => retryOne(job)}>
           Retry
-        </button>
+        </DownloadActionButton>
       ) : null}
-      <button
-        type="button"
+      <DownloadActionButton
+        job={job}
         disabled={job.status === "extracting" && job.extraction?.stage === "cancelling"}
         onClick={() =>
           terminal
@@ -129,9 +130,20 @@ function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps
           : job.extraction?.stage === "cancelling"
             ? "Cancelling…"
             : "Cancel"}
-      </button>
+      </DownloadActionButton>
     </div>
   );
+}
+
+function usePriorityFocus(index: number, jobCount: number) {
+  const focusedArrowRef = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const arrow = focusedArrowRef.current;
+    if (arrow?.disabled) {
+      arrow.parentElement?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+    }
+  }, [index, jobCount]);
+  return focusedArrowRef;
 }
 
 function DownloadRow({
@@ -152,6 +164,7 @@ function DownloadRow({
   onReorder: (ids: string[]) => void;
 } & Omit<DownloadManagerProps, "onReorder"> &
   RowRetryProps) {
+  const focusedArrowRef = usePriorityFocus(index, jobCount);
   return (
     <li
       className={`download-row status-${job.status}`}
@@ -160,11 +173,20 @@ function DownloadRow({
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => onDrop(event, job.id)}
     >
-      <div className="download-priority" aria-label={`Priority ${String(index + 1)}`}>
+      <div
+        className="download-priority"
+        onFocus={(event) => {
+          if (event.target instanceof HTMLButtonElement) focusedArrowRef.current = event.target;
+        }}
+        onBlur={() => {
+          focusedArrowRef.current = null;
+        }}
+        aria-label={`Priority ${String(index + 1)}`}
+      >
         <span>{String(index + 1).padStart(2, "0")}</span>
         <button
           type="button"
-          aria-label="Move earlier"
+          aria-label={`Move earlier: ${downloadTitle(job)}`}
           disabled={index === 0}
           onClick={() => actions.onReorder(moveJob(ids, index, index - 1))}
         >
@@ -172,7 +194,7 @@ function DownloadRow({
         </button>
         <button
           type="button"
-          aria-label="Move later"
+          aria-label={`Move later: ${downloadTitle(job)}`}
           disabled={index === jobCount - 1}
           onClick={() => actions.onReorder(moveJob(ids, index, index + 1))}
         >

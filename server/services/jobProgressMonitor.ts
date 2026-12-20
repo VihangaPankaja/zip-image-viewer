@@ -30,12 +30,13 @@ function getProgressSnapshot(
   currentBytes: number,
   reportedSize: number,
   averageSpeed: number,
+  isStalled: boolean,
 ): { percent: number | null; etaSeconds: number | null } {
   return {
     percent:
       reportedSize > 0 ? Math.min(100, Math.floor((currentBytes / reportedSize) * 100)) : null,
     etaSeconds:
-      reportedSize > 0 && averageSpeed > 0
+      !isStalled && reportedSize > 0 && averageSpeed > 0
         ? Math.max(0, Math.ceil((reportedSize - currentBytes) / averageSpeed))
         : null,
   };
@@ -83,7 +84,12 @@ export function createDownloadProgressMonitor({
       state.phase() === "downloading" &&
       state.status() === "downloading" &&
       stallDurationMs >= stallThresholdMs;
-    const { percent, etaSeconds } = getProgressSnapshot(currentBytes, reportedSize, averageSpeed);
+    const { percent, etaSeconds } = getProgressSnapshot(
+      currentBytes,
+      reportedSize,
+      averageSpeed,
+      isStalled,
+    );
 
     emitJob(job, {
       downloadedBytes: currentBytes,

@@ -27,12 +27,27 @@ Screenshots are local review evidence attached directly to a PR.
    long text, status visibility and error states. Inspect every image selected
    for the PR at readable size. Fix defects and recapture after changes.
 5. Keep captures in an ignored directory such as `test-results/pr-screenshots/`.
-   They must match the final reviewed code. Use the GitHub PR description
-   editor's attachment control to upload only the selected images. Keep its
-   generated attachment Markdown and add short captions identifying the area,
-   state, viewport and theme. Put the attachment Markdown in the PR description,
-   not only a comment. Verify the saved description displays each image before
-   treating UI delivery as complete.
+   They must match the final reviewed code.
+6. Use authenticated GitHub CLI for uploads. Check `gh pr edit --help` for
+   `--attach` and update the CLI if it is missing. Browser sign-in is unnecessary.
+   Check the saved PR description for existing images before uploading.
+   To append images while preserving the description, repeat `--attach`
+   with a quoted path and descriptive alt text after `#`.
+
+   ```sh
+   gh pr edit 123 --attach './test-results/pr-screenshots/desktop.png#Download retry at 1440px in dark mode' --attach './test-results/pr-screenshots/mobile.png#Download retry at 390px in dark mode'
+   ```
+
+   For captions and placement, put Markdown such as `![Download retry](./desktop.png)`
+   in a body file alongside the image. Pass the complete description with
+   `--body-file` and attach each referenced file with `--attach`. GitHub CLI
+   replaces local references with uploaded URLs. The same flags work with
+   `gh pr create`. Preserve unrelated text and remove obsolete upload notices.
+
+7. Read back the saved description even if the command fails. Some uploads
+   can succeed before a nonzero exit. Retry only missing images on the existing
+   PR. Verify every selected image renders in the saved PR description with
+   the correct area, state, viewport and theme before marking delivery complete.
 
 If authenticated attachment upload is unavailable, report the blocker and the
 local capture paths and keep UI delivery unfinished until the images are
