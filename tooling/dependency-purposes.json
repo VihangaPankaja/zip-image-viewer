@@ -23,6 +23,7 @@
   "webtorrent": "Torrent metadata, transfers and verified-piece playback",
   "ws": "WebSocket progress updates",
   "zod": "Validation of external data and RPC contracts",
+  "@antithesishq/bombadil": "Opt-in property-based browser testing and trace replay",
   "@axe-core/playwright": "Browser accessibility checks",
   "@playwright/test": "Browser E2E and production-image playback verification",
   "@testing-library/jest-dom": "DOM assertions for component tests",
