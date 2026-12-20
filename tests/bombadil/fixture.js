@@ -45,6 +45,8 @@
     );
   const page = () => document.querySelector('dialog[open] input[type="url"]')?.value;
   let intent;
+  let inspectionNumber = 0;
+  let requestedPage;
   function expectSubmission(next) {
     // Run-wide coverage cannot prove that this particular click sent an RPC.
     root.pendingSubmission = next.path;
@@ -60,6 +62,10 @@
       }
       const name = target.closest("button")?.textContent.trim();
       if (!name) return;
+      if (name === "Inspect page") {
+        requestedPage = page();
+        delete root.inspectionPrefix;
+      }
       if (
         [
           "Add selected",
@@ -112,7 +118,7 @@
       (path === "/rpc/archives/select" ||
         (expected.page &&
           expected.page === root.inspected &&
-          values.every((url) => url.startsWith(expected.page)))) &&
+          values.every((url) => url.startsWith(root.inspectionPrefix)))) &&
       JSON.stringify(expected.values.sort()) === JSON.stringify(values.slice().sort())
     );
   }
@@ -129,10 +135,11 @@
         void report("retryable");
       }
     }
+    const status = document.querySelector(".download-retry-report [role=status]");
     if (
       root.accepted &&
-      document.querySelector(".download-retry-report [role=status]")?.textContent ===
-        "Queued 1 of 1 retries."
+      status?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+      status.textContent === "Queued 1 of 1 retries."
     ) {
       root.recovered = "yes";
       void report("recovered");
@@ -140,7 +147,7 @@
     }
   });
   results.observe(document.documentElement, {
-    attributeFilter: ["disabled", "hidden"],
+    attributeFilter: ["disabled", "hidden", "class", "style"],
     subtree: true,
     childList: true,
     characterData: true,
@@ -193,12 +200,19 @@
         Object.assign(failed, { status: "queued", phase: "queued" });
         return response(failed);
       case "/rpc/discovery/inspect":
+        if (!requestedPage || data.url !== requestedPage) {
+          root.failure = "Inspection does not match the clicked page";
+          throw Error(root.failure);
+        }
+        requestedPage = undefined;
         root.inspected = data.url;
+        // A repeated inspection of the same URL must render this response.
+        root.inspectionPrefix = data.url + ++inspectionNumber + "/";
         return response({
           sourcePage: data.url,
           truncated: false,
           items: entries.map(({ id }) => ({
-            url: data.url + id + ".zip",
+            url: root.inspectionPrefix + id + ".zip",
             name: id + ".zip",
             type: "ZIP",
             kind: "file",

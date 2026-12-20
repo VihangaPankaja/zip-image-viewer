@@ -115,8 +115,18 @@ const settle = registerCustomAction("settle", async (document, window) => {
         return !flags.pendingSubmission && !document.querySelector("dialog[open]");
       case "Review ZIP contents":
         return !!document.querySelector('dialog[open] input[aria-label$=".txt"]');
-      case "Inspect page":
-        return !!document.querySelector(".discovery-candidate input:enabled");
+      case "Inspect page": {
+        const candidates = document.querySelectorAll("dialog[open] .discovery-candidate");
+        return (
+          !!flags.inspectionPrefix &&
+          candidates.length === 3 &&
+          Array.from(candidates).every(
+            (candidate) =>
+              candidate.querySelector("input:enabled") &&
+              candidate.querySelector(".discovery-url")?.title.startsWith(flags.inspectionPrefix),
+          )
+        );
+      }
       case "Retry failed HTTP downloads (1)":
         return flags.accepted ? flags.recovered : flags.retryable;
     }
