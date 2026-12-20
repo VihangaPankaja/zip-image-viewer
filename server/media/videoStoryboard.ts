@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { VideoStoryboard } from "../../shared/contracts.js";
+import { videoStoryboardSchema, type VideoStoryboard } from "../../shared/contracts.js";
 
 export function storyboardDirectory(workspace: string, videoPath: string): string {
   return path.join(
@@ -40,7 +40,7 @@ export async function generateStoryboard(
   run: (_args: string[]) => Promise<void>,
 ): Promise<VideoStoryboard> {
   const cached = await readFile(path.join(directory, "index.json"), "utf8").catch(() => null);
-  if (cached) return JSON.parse(cached) as VideoStoryboard;
+  if (cached) return videoStoryboardSchema.parse(JSON.parse(cached));
   const index = storyboardIndex(durationSeconds);
   const pending = `${directory}.pending`;
   await mkdir(pending, { recursive: true });

@@ -163,6 +163,9 @@ describe("HLS routes", () => {
           .expect(400);
         expect(invalid.text).not.toContain(workspace);
       }
+      for (const index of ["-1", "1junk", "0&index=1", "9007199254740992", ""]) {
+        await request(app).get(`${resource}/segment${query}&index=${index}`).expect(400);
+      }
       expect(encoding).not.toHaveBeenCalled();
       const audio = await request(app)
         .get(`${resource}/playlist?path=source.mp4&quality=audio-2`)

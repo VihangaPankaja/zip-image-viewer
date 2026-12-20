@@ -1,3 +1,4 @@
+import { jobUpdateSchema } from "../../../shared/contracts.js";
 import { rm } from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
@@ -201,8 +202,18 @@ class JobManager {
         if (progress) this.progressSavedAt.set(job, Date.now());
       }
     }
+    if (!job.subscribers.size && !job.socketSubscribers.size) return;
     const sanitized = this.sanitizeJob(job);
-    const socketPayload = JSON.stringify({ type: event, job: sanitized });
+    const update = { type: event, job: sanitized };
+    if (!jobUpdateSchema.safeParse(update).success) {
+      for (const response of job.subscribers) response.end();
+      for (const socket of job.socketSubscribers) socket.close(1011, "invalid-update");
+      job.subscribers.clear();
+      job.socketSubscribers.clear();
+      return;
+    }
+    // Keep legacy progress fields that the current client no longer consumes.
+    const socketPayload = JSON.stringify(update);
     for (const response of job.subscribers) {
       response.write(`event: ${event}\ndata: ${JSON.stringify(sanitized)}\n\n`);
       if (isTerminalJobStatus(job.status)) response.end();

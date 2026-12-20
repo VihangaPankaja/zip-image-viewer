@@ -140,7 +140,7 @@ function WorkspaceArchiveAction({ controller }: ViewProps) {
               {
                 sessionId: id,
                 path: selected.path,
-                name: state.session?.tree?.name || "Parent archive",
+                name: state.session?.tree.name || "Parent archive",
                 search: state.search,
                 media: state.mediaType,
                 sort: state.sortMode,

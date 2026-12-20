@@ -23,6 +23,7 @@ async function pollJob(context: PollContext, jobId: string, nextUrl: string) {
   if (!jobId || context.latestJobIdRef.current !== jobId) return;
   try {
     const response = await fetch(`/api/session-jobs/${jobId}`);
+    if (context.latestJobIdRef.current !== jobId) return;
     if (response.status === 404) {
       context.stopJobPolling();
       if (!context.latestSessionIdRef.current) {
@@ -33,12 +34,11 @@ async function pollJob(context: PollContext, jobId: string, nextUrl: string) {
       return;
     }
     const parsed = jobPayloadSchema.safeParse(await response.json());
-    if (!parsed.success) throw new Error("Received an invalid job update.");
+    if (context.latestJobIdRef.current !== jobId) return;
+    if (!response.ok || !parsed.success || parsed.data.id !== jobId)
+      throw new Error("Received an invalid job update.");
     await context.handleJobSnapshot(parsed.data, nextUrl);
-    if (
-      !isTerminalJobStatus(parsed.data.status ?? "") &&
-      context.latestJobIdRef.current === jobId
-    ) {
+    if (!isTerminalJobStatus(parsed.data.status) && context.latestJobIdRef.current === jobId) {
       schedulePoll(context, jobId, nextUrl, 1500);
     }
   } catch {

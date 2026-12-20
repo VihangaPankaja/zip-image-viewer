@@ -1,3 +1,4 @@
+import { hlsIndexSchema } from "../../shared/contracts.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Express, Request, Response, ErrorRequestHandler } from "express";
@@ -167,14 +168,25 @@ function registerVariantRoute(app: Express, deps: VideoRouteDependencies): void 
   });
 }
 
+function resourceIndex(request: Request, entry: VideoTranscodeEntry) {
+  const index = hlsIndexSchema.safeParse(request.query.index);
+  if (
+    !index.success ||
+    (entry.durationSeconds > WINDOWED_AFTER_SECONDS && index.data >= entry.expectedSegments)
+  )
+    throw new ApplicationError("INVALID_INPUT", "Segment index is outside the video.", 400);
+  return index.data;
+}
+
 function registerInitRoute(app: Express, deps: VideoRouteDependencies): void {
   app.get("/api/sessions/:id/video/hls/init", async (request, response) => {
     const { context, entry } = await resolveHlsEntry(request, deps);
     const quality = queryText(request.query.quality, entry.defaultQuality).toLowerCase();
+    const index = resourceIndex(request, entry);
     const rendition = await startRendition(deps, context, entry, quality);
     if (entry.durationSeconds > WINDOWED_AFTER_SECONDS) {
       await sendWindowResource(
-        request,
+        index,
         response,
         deps,
         context,
@@ -198,11 +210,11 @@ function registerSegmentRoute(app: Express, deps: VideoRouteDependencies): void 
   app.get("/api/sessions/:id/video/hls/segment", async (request, response) => {
     const { context, entry } = await resolveHlsEntry(request, deps);
     const quality = queryText(request.query.quality, entry.defaultQuality).toLowerCase();
-    const index = Math.max(0, Number.parseInt(queryText(request.query.index, "0"), 10) || 0);
+    const index = resourceIndex(request, entry);
     const rendition = await startRendition(deps, context, entry, quality);
     if (entry.durationSeconds > WINDOWED_AFTER_SECONDS) {
       await sendWindowResource(
-        request,
+        index,
         response,
         deps,
         context,
@@ -223,7 +235,7 @@ function registerSegmentRoute(app: Express, deps: VideoRouteDependencies): void 
 }
 
 async function sendWindowResource(
-  request: Request,
+  index: number,
   response: Response,
   deps: VideoRouteDependencies,
   context: VideoContext,
@@ -232,10 +244,6 @@ async function sendWindowResource(
   filename: string | undefined,
   contentType: string,
 ): Promise<void> {
-  const raw = queryText(request.query.index, "0");
-  const index = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(index) || index >= entry.expectedSegments)
-    throw new ApplicationError("INVALID_INPUT", "Segment index is outside the video.", 400);
   const controller = new AbortController();
   const close = () => controller.abort();
   response.once("close", close);

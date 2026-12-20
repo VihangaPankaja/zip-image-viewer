@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import {
+  playbackErrorSchema,
   torrentVideoInfoSchema,
   type Job,
   type TorrentFile,
@@ -172,15 +173,12 @@ function useTorrentVideo(job: Job, file: TorrentFile) {
         );
         const body: unknown = await response.json();
         if (!response.ok) {
-          const detail =
-            body &&
-            typeof body === "object" &&
-            (("message" in body && typeof body.message === "string") ||
-              ("error" in body && typeof body.error === "string"))
-              ? "error" in body
-                ? String(body.error)
-                : String(body.message)
-              : "Could not prepare early playback. Try again.";
+          const parsed = playbackErrorSchema.safeParse(body).data;
+          const detail = parsed
+            ? "error" in parsed
+              ? parsed.error
+              : parsed.message
+            : "Could not prepare early playback. Try again.";
           throw new Error(detail);
         }
         const result = torrentVideoInfoSchema.safeParse(body);

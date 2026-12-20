@@ -1,3 +1,5 @@
+import { createORPCClient } from "@orpc/client";
+import { RPCLink } from "@orpc/client/fetch";
 import { call, ORPCError } from "@orpc/server";
 import express from "express";
 import request from "supertest";
@@ -163,6 +165,18 @@ describe("createServerRpcRouter", () => {
       });
     }
   });
+  it.each([{ jobIds: [] }, { jobIds: ["invalid"] }, { jobIds: [job().id, 42] }])(
+    "rejects malformed queue input %j before mutation",
+    async ({ jobIds }) => {
+      const deps = dependencies();
+      const app = express();
+      app.use(express.json());
+      registerRpc(app, deps);
+      await request(app).post("/rpc/jobs/reorder").send({ json: { jobIds } }).expect(400);
+      expect(deps.reorderJobs).not.toHaveBeenCalled();
+    },
+  );
+
   it("reports a stale download order as a recoverable RPC conflict", async () => {
     const deps = dependencies();
     const message = "The download queue changed. Try moving the download again.";
@@ -178,6 +192,21 @@ describe("createServerRpcRouter", () => {
       .expect(409);
     expect(response.body).toMatchObject({
       json: { defined: true, code: "CONFLICT", status: 409, message },
+    });
+
+    // Frozen pre-CONFLICT client shape, independent of the current contract.
+    const cached = createORPCClient<{
+      jobs: { reorder: (_input: { jobIds: string[] }) => Promise<unknown[]> };
+    }>(
+      new RPCLink({
+        url: "http://localhost/rpc",
+        fetch: () => Promise.resolve(Response.json(response.body, { status: response.status })),
+      }),
+    );
+    await expect(cached.jobs.reorder({ jobIds: [job().id] })).rejects.toMatchObject({
+      code: "CONFLICT",
+      status: 409,
+      message,
     });
   });
   it("keeps other reorder failures outside the declared conflict", async () => {

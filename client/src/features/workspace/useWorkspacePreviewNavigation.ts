@@ -17,10 +17,10 @@ async function fetchSession(sessionId: string, signal: AbortSignal) {
       "This preview is no longer available. Check Downloads or choose another session.",
     );
   const parsed = sessionPayloadSchema.safeParse(await response.json());
-  if (!parsed.success || parsed.data.id !== sessionId || !parsed.data.tree)
+  if (!parsed.success || parsed.data.id !== sessionId)
     throw new Error("This session returned invalid data. Check Downloads or try again.");
   signal.throwIfAborted();
-  return { ...parsed.data, tree: parsed.data.tree };
+  return parsed.data;
 }
 
 function initialSessionPath(
