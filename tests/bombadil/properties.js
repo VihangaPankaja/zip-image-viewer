@@ -71,6 +71,7 @@ const state = extract(({ document }) => {
   const canEdit = input && (covered || !input.value || (selected && !flags.edited));
   return {
     flags,
+    submissionMissing: !dialog && !!flags.pendingSubmission,
     targets: pending ? [] : targets,
     url: canEdit && !pending ? input.value : null,
     navigation:
@@ -111,7 +112,7 @@ const settle = registerCustomAction("settle", async (document, window) => {
     switch (flags.settling) {
       case "Add selected":
       case "Extract selected files":
-        return !document.querySelector("dialog[open]");
+        return !flags.pendingSubmission && !document.querySelector("dialog[open]");
       case "Review ZIP contents":
         return !!document.querySelector('dialog[open] input[aria-label$=".txt"]');
       case "Inspect page":
@@ -126,6 +127,7 @@ const settle = registerCustomAction("settle", async (document, window) => {
   delete flags.settling;
 });
 export const mutationsSettle = always(() => !state.current.flags.stuck);
+export const everySubmissionSent = always(() => !state.current.submissionMissing);
 export const explore = actions(() => {
   if (state.current.flags.settling) return [settle()];
   const { targets, url } = state.current;

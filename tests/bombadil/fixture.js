@@ -45,6 +45,11 @@
     );
   const page = () => document.querySelector('dialog[open] input[type="url"]')?.value;
   let intent;
+  function expectSubmission(next) {
+    // Run-wide coverage cannot prove that this particular click sent an RPC.
+    root.pendingSubmission = next.path;
+    intent = next;
+  }
   document.addEventListener(
     "click",
     (event) => {
@@ -75,14 +80,14 @@
         root.inspected = "";
       }
       if (name === "Extract selected files")
-        intent = {
+        expectSubmission({
           path: "/rpc/archives/select",
           values: checked('dialog input[aria-label$=".txt"]').map((input) =>
             input.getAttribute("aria-label").slice(0, -4),
           ),
-        };
+        });
       if (name === "Add selected")
-        intent = { path: "/rpc/jobs/enqueue", values: selectedUrls(), page: page() };
+        expectSubmission({ path: "/rpc/jobs/enqueue", values: selectedUrls(), page: page() });
     },
     true,
   );
@@ -161,10 +166,13 @@
           data.id !== zip.id ||
           data.fingerprint !== archive.fingerprint ||
           !matches(path, data.fileIds)
-        )
+        ) {
           root.badArchive = "yes";
-        root.extracted = "yes";
-        void report("archive");
+        } else {
+          delete root.pendingSubmission;
+          root.extracted = "yes";
+          void report("archive");
+        }
         Object.assign(zip, { status: "extracting", phase: "extracting" });
         return response(zip);
       case "/rpc/jobs/retry":
@@ -205,10 +213,13 @@
             path,
             data.items.map((item) => item.url),
           )
-        )
+        ) {
           root.badEnqueue = "yes";
-        root.enqueued = "yes";
-        void report("enqueue");
+        } else {
+          delete root.pendingSubmission;
+          root.enqueued = "yes";
+          void report("enqueue");
+        }
         return response({ items: [] });
       default:
         root.failure = "Unexpected request " + path;
