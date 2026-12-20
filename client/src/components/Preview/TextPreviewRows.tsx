@@ -10,9 +10,13 @@ function SearchText({ text, highlights }: { text: string; highlights?: TextHighl
   if (!highlights) return text;
   const parts = [];
   let cursor = 0;
-  for (const { start, end } of highlights) {
+  for (const { start, end, startsMatch } of highlights) {
     if (cursor < start) parts.push(text.slice(cursor, start));
-    parts.push(<mark key={start}>{text.slice(start, end)}</mark>);
+    parts.push(
+      <mark key={start} data-match-start={startsMatch || undefined}>
+        {text.slice(start, end)}
+      </mark>,
+    );
     cursor = end;
   }
   parts.push(text.slice(cursor));
@@ -52,7 +56,7 @@ function useTextWindow(text: string, wrap: boolean) {
     flushSync(() => setTop(element.scrollTop));
     element.focus();
     element
-      .querySelector(`[data-row-index="${index}"] mark`)
+      .querySelector(`[data-row-index="${index}"] mark[data-match-start]`)
       ?.scrollIntoView({ block: "nearest", inline: "center" });
   }
   return { viewport, rows, start, end, setTop, reveal };

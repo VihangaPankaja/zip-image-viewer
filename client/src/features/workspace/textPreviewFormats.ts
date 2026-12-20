@@ -177,7 +177,7 @@ export function buildTextRows(text: string, width: number, wrap = false) {
   return rows;
 }
 
-export type TextHighlight = { start: number; end: number };
+export type TextHighlight = { start: number; end: number; startsMatch: boolean };
 
 export function findTextRows(text: string, rows: ReturnType<typeof buildTextRows>, query: string) {
   const matches: number[] = [];
@@ -198,7 +198,7 @@ export function findTextRows(text: string, rows: ReturnType<typeof buildTextRows
       const stop = Math.min(line.length, end - offset);
       if (start >= stop) continue;
       const fragments = highlights.get(i) ?? [];
-      fragments.push({ start, end: stop });
+      fragments.push({ start, end: stop, startsMatch: i === row });
       highlights.set(i, fragments);
     }
   }

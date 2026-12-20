@@ -50,10 +50,14 @@ it("highlights both pieces of one search hit across a long line continuation", (
   const { container } = render(<TextPreviewContent {...base} textPreview={preview(line + "\n")} />);
   const search = screen.getByRole("searchbox", { name: "Search complete file" });
   fireEvent.change(search, { target: { value: "find-me-end" } });
-  fireEvent.click(screen.getByRole("button", { name: "Find next" }));
   expect(screen.getByText("1 matching display rows")).toBeInTheDocument();
   const rows = container.querySelectorAll(".text-line-code");
-  expect(rows[0].querySelector("mark")).toHaveTextContent("FIN");
+  const start = screen.getByText("FIN", { selector: "mark" });
+  const scrollIntoView = vi.fn();
+  start.scrollIntoView = scrollIntoView;
+  fireEvent.click(screen.getByRole("button", { name: "Find next" }));
+  expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "center" });
+  expect(rows[0]).toContainElement(start);
   expect(rows[1].querySelector("mark")).toHaveTextContent("D-ME-END");
   expect([...rows].map((row) => row.textContent).join("")).toBe(line);
   fireEvent.change(search, { target: { value: "" } });

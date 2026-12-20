@@ -49,6 +49,34 @@ for (const width of [1440, 360]) {
   });
 }
 
+test("Find next skips the previous match's continuation on the target row", async ({
+  page,
+  baseURL,
+}) => {
+  const app = await startLocalImportApp(baseURL ?? "");
+  try {
+    await page.goto(app.origin);
+    const term = "FIND-ME-END";
+    const text = "x".repeat(4093) + term + "x".repeat(3000) + term;
+    await page.getByLabel("Choose local files", { exact: true }).setInputFiles({
+      name: "split.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from(text),
+    });
+    await page.getByRole("button", { name: "Open: split.txt", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search complete file" }).fill(term);
+    await expect(page.getByText("2 matching display rows")).toBeVisible();
+    const marks = page.locator(".text-line-code mark");
+    await expect(marks).toHaveText(["FIN", "D-ME-END", term]);
+    await expect(marks.last()).not.toBeInViewport();
+    await page.getByRole("button", { name: "Find next" }).click();
+    await expect(marks.last()).toBeInViewport({ ratio: 1 });
+  } finally {
+    await page.goto("about:blank").catch(() => undefined);
+    await app.close();
+  }
+});
+
 async function openFile(page: Page, name: string) {
   const files = page.getByRole("radio", { name: "Files", exact: true });
   if (await files.isVisible()) await files.check({ force: true });
