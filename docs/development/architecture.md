@@ -17,9 +17,31 @@ flowchart LR
   Media --> IO
 ```
 
-`shared/contracts.ts` owns Zod schemas and the oRPC contract. Treat external
-data as `unknown` until validation succeeds. Infer transport types from the
-schemas rather than maintaining separate client and server definitions.
+### What the contract checks
+
+**At compile time**, the [RPC client](../../client/src/services/orpcClient.ts)
+derives its call signatures from `ContractRouterClient<typeof serverContract>`.
+The [server router](../../server/rpc/serverRouter.ts) implements the same
+[shared contract](../../shared/contracts.ts). For `jobs.reorder`, TypeScript
+checks that `jobIds` is a string array. The Zod input schema checks at runtime
+that the array is nonempty and each string is a UUID.
+
+Keep schemas and transport types in `shared/`. Use `import type` for types
+and import runtime schemas directly from shared modules. Importing the server
+router into client code can pull Node.js dependencies into the browser bundle.
+
+**At runtime**, treat external data as `unknown` until validation succeeds.
+A TypeScript return type cannot check incoming JSON. For example, the
+[local import workflow](../../server/application/jobs/localImports.ts) calls
+`localImportInputSchema.safeParse` on request metadata. The
+[upload client](../../client/src/services/localImports.ts) checks the job
+response with `jobSchema.parse`. The file itself travels as raw bytes.
+
+**In a real browser**, the [PDF preview test](../../tests/e2e/pdf-preview.spec.ts)
+selects a local ZIP, reviews and extracts its contents, opens the session and
+checks a pixel on the rendered PDF canvas. This verifies that the pieces work
+together for that flow. Test malformed payloads separately at the boundary
+that receives them. See [browser checks](testing.md#browser-checks).
 
 ## Client
 
