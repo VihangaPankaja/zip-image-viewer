@@ -2,6 +2,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { Express, Response } from "express";
 import mime from "mime-types";
+import { loadingCancellationMessage } from "../application/jobs/jobFailure.js";
 import type { SessionJob } from "../domain/models.js";
 import { applyByteRange } from "./httpUtils.js";
 
@@ -111,7 +112,7 @@ function registerCancelRoute(app: Express, deps: SessionJobRouteDependencies): v
         phase: "cancelled",
         error: "",
         downloadSpeedBytesPerSec: 0,
-        message: "Archive loading was cancelled.",
+        message: loadingCancellationMessage(job),
       },
       "cancelled",
     );

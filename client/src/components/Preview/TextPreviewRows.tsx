@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   buildTextRows,
   findTextRows,
@@ -47,8 +48,12 @@ function useTextWindow(text: string, wrap: boolean) {
     const element = viewport.current;
     if (!element) return;
     element.scrollTop = index * 24;
-    setTop(element.scrollTop);
+    // Mount the target virtual row before locating its highlight.
+    flushSync(() => setTop(element.scrollTop));
     element.focus();
+    element
+      .querySelector(`[data-row-index="${index}"] mark`)
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
   }
   return { viewport, rows, start, end, setTop, reveal };
 }
@@ -102,7 +107,7 @@ export function TextPreviewRows({
         <div className="text-lines-canvas" style={{ height: rows.length * 24 }}>
           <div className="text-lines-window" style={{ transform: `translateY(${start * 24}px)` }}>
             {rows.slice(start, end).map((row, index) => (
-              <div className="text-line" key={start + index}>
+              <div className="text-line" key={start + index} data-row-index={start + index}>
                 <span
                   className="text-line-number"
                   aria-label={row.continued ? `Line ${row.line} continued` : `Line ${row.line}`}

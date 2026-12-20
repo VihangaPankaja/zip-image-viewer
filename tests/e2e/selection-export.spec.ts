@@ -18,10 +18,10 @@ for (const width of [390, 1440]) {
       await setCssViewport(page, width, 850);
       await page.emulateMedia({ colorScheme: "dark" });
       await page.goto(app.origin);
-      await page.getByRole("button", { name: "Review ZIP contents", exact: true }).click();
+      await page.getByRole("button", { name: /^Review ZIP contents: .+/ }).click();
       const review = page.getByRole("dialog", { name: "Choose ZIP contents" });
       await review.getByRole("button", { name: "Extract selected files", exact: true }).click();
-      await page.getByRole("button", { name: "Open", exact: true }).click();
+      await page.getByRole("button", { name: /^Open: .+/ }).click();
       const select = page.getByRole("button", { name: "Select files", exact: true });
       if (width === 390) await tapVisibleTarget(select);
       else await select.click();

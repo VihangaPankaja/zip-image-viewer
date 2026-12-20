@@ -1,3 +1,4 @@
+import { DownloadActionButton } from "./DownloadActionButton";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Job } from "../../../../../shared/contracts";
@@ -51,9 +52,9 @@ export function ArchivePasswordAction({ job }: { job: Job }) {
   return (
     <>
       {job.status === "awaiting_password" || open ? (
-        <button type="button" onClick={() => setOpen(true)}>
+        <DownloadActionButton job={job} onClick={() => setOpen(true)}>
           Enter password
-        </button>
+        </DownloadActionButton>
       ) : null}
       {open ? <PasswordDialog job={job} onClose={() => setOpen(false)} /> : null}
     </>
