@@ -6,7 +6,7 @@ import { ArchiveReviewAction } from "./ArchiveFileDialog";
 import { ArchivePasswordAction } from "./ArchivePasswordAction";
 import { ArchiveVolumesAction } from "./ArchiveVolumesAction";
 import { DownloadRetryAction, DownloadRetryReport } from "./DownloadRetryActions";
-import { useMemo, useState, type DragEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { DownloadTelemetry } from "./DownloadTelemetry";
 import { downloadTitle, type QueueRetryActions } from "../useQueueRetryActions";
@@ -135,6 +135,17 @@ function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps
   );
 }
 
+function usePriorityFocus(index: number, jobCount: number) {
+  const focusedArrowRef = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const arrow = focusedArrowRef.current;
+    if (arrow?.disabled) {
+      arrow.parentElement?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+    }
+  }, [index, jobCount]);
+  return focusedArrowRef;
+}
+
 function DownloadRow({
   job,
   index,
@@ -153,6 +164,7 @@ function DownloadRow({
   onReorder: (ids: string[]) => void;
 } & Omit<DownloadManagerProps, "onReorder"> &
   RowRetryProps) {
+  const focusedArrowRef = usePriorityFocus(index, jobCount);
   return (
     <li
       className={`download-row status-${job.status}`}
@@ -161,7 +173,16 @@ function DownloadRow({
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => onDrop(event, job.id)}
     >
-      <div className="download-priority" aria-label={`Priority ${String(index + 1)}`}>
+      <div
+        className="download-priority"
+        onFocus={(event) => {
+          if (event.target instanceof HTMLButtonElement) focusedArrowRef.current = event.target;
+        }}
+        onBlur={() => {
+          focusedArrowRef.current = null;
+        }}
+        aria-label={`Priority ${String(index + 1)}`}
+      >
         <span>{String(index + 1).padStart(2, "0")}</span>
         <button
           type="button"
