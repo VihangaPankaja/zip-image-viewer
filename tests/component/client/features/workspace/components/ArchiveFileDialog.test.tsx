@@ -159,3 +159,25 @@ it("shows a bounded searchable read-only manifest after extraction completes", a
   await user.click(screen.getByRole("button", { name: /^Close$/ }));
   await waitFor(() => expect(opener).toHaveFocus());
 });
+
+it.each([0, 256])(
+  "counts source, retained and new output once with a %i byte media budget",
+  async (mediaBudgetBytes) => {
+    const archive = {
+      ...manifest,
+      sourceBytes: 100,
+      fileCount: 2,
+      extractedCount: 1,
+      entries: manifest.entries.slice(0, 2).map((file, i) => ({ ...file, extracted: i === 0 })),
+      disk: { mediaBudgetBytes, reservedBytes: 500, headroomBytes: 64 },
+    };
+    api.get.mockResolvedValue(archive);
+    const { user } = setup(archive, "ready");
+    await user.click(screen.getByRole("button", { name: /^Extract more:/ }));
+    const estimate = await screen.findByText("Estimated disk after extraction");
+    expect(estimate.nextElementSibling).toHaveTextContent(String(116 + mediaBudgetBytes) + " B");
+    expect(screen.getByText("Staging reservation").nextElementSibling).toHaveTextContent("16 B");
+    await user.click(screen.getByRole("button", { name: "Select none" }));
+    expect(estimate.nextElementSibling).toHaveTextContent(String(108 + mediaBudgetBytes) + " B");
+  },
+);

@@ -124,6 +124,11 @@ it("reuses an on-disk index and removes failed partial sheets before retry", asy
     });
     const generated = await generateStoryboard(directory, "clip", 8, run);
     expect(await generateStoryboard(directory, "clip", 8, run)).toEqual(generated);
+    await writeFile(
+      path.join(directory, "index.json"),
+      JSON.stringify({ ...generated, frames: [] }),
+    );
+    await expect(generateStoryboard(directory, "clip", 8, run)).rejects.toThrow();
     expect(run).toHaveBeenCalledTimes(2);
   } finally {
     await rm(workspace, { recursive: true, force: true });

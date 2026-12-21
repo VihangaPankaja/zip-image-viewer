@@ -1,11 +1,10 @@
-type JobSocketPacket = {
-  type?: string;
-  job?: unknown;
-  error?: string;
-};
+import { jobSocketPacketSchema, type jobPayloadSchema } from "../../../shared/contracts";
+import type { z } from "zod";
+
+type JobSocketPacket = z.infer<typeof jobSocketPacketSchema>;
 
 type JobSocketHandlers = {
-  onJob: (_payload: unknown) => void;
+  onJob: (_payload: z.infer<typeof jobPayloadSchema>) => void;
   onMalformedPayload: () => void;
   onSocketError: () => void;
   onSocketClose: () => void;
@@ -16,23 +15,12 @@ function getJobSocketUrl(jobId: string): string {
   return `${protocol}//${window.location.host}/ws/jobs?jobId=${encodeURIComponent(jobId)}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function parseJobSocketPacket(value: string): JobSocketPacket {
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(value);
+    return jobSocketPacketSchema.parse(JSON.parse(value));
   } catch {
     throw new Error("Malformed job update");
   }
-  if (!isRecord(parsed)) throw new Error("Malformed job update");
-  return {
-    type: typeof parsed.type === "string" ? parsed.type : undefined,
-    job: parsed.job,
-    error: typeof parsed.error === "string" ? parsed.error : undefined,
-  };
 }
 
 export function openJobSocket(jobId: string, handlers: JobSocketHandlers): WebSocket {
@@ -42,9 +30,11 @@ export function openJobSocket(jobId: string, handlers: JobSocketHandlers): WebSo
     try {
       if (typeof event.data !== "string") throw new Error("Malformed job update");
       const packet = parseJobSocketPacket(event.data);
-      if (packet.job == null) {
+      if (packet.type === "error") {
+        handlers.onSocketError();
         return;
       }
+      if (packet.job.id !== jobId) throw new Error("Malformed job update");
       handlers.onJob(packet.job);
     } catch {
       handlers.onMalformedPayload();

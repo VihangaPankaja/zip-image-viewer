@@ -27,7 +27,7 @@ test("storage supports narrow-screen keyboard cleanup, pinning and deliberate de
   await storage.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Session storage" });
-  await expect(dialog).toContainText("50 MB");
+  await expect(dialog).toContainText("50 MiB");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await dialog.getByRole("checkbox", { name: "Keep until the server stops" }).focus();
   await page.keyboard.press("Space");
@@ -37,7 +37,14 @@ test("storage supports narrow-screen keyboard cleanup, pinning and deliberate de
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("status")).toHaveText("Cache cleared. Original files kept.");
   expect(state.storage.originalsBytes).toBe(52428800);
-  await expect(dialog.locator("dd")).toHaveText(["50 MB", "0 B", "0 B"]);
+  await expect(dialog.locator("dd")).toHaveText([
+    "50 MiB",
+    "0 B",
+    "0 B",
+    "0 B",
+    "50 MiB",
+    "8.0 MiB",
+  ]);
   const results = await new AxeBuilder({ page }).include(".storage-dialog").analyze();
   expect(results.violations).toEqual([]);
   await page.keyboard.press("Escape");
@@ -65,7 +72,7 @@ test("storage supports narrow-screen keyboard cleanup, pinning and deliberate de
         },
       });
     deleted = true;
-    return route.fulfill({ json: { json: null } });
+    return route.fulfill({ json: {} });
   });
   await dialog.getByRole("button", { name: "Delete session files…" }).click();
   expect(deleted).toBe(false);
@@ -106,7 +113,7 @@ test("touch dismissal returns focus and a cleanup conflict keeps storage usable"
     const storage = page.getByRole("button", { name: "Storage", exact: true });
     await tapVisibleTarget(storage);
     const dialog = page.getByRole("dialog", { name: "Session storage" });
-    await expect(dialog).toContainText("50 MB");
+    await expect(dialog).toContainText("50 MiB");
     await page.route("**/rpc/storage/clear", (route) =>
       route.fulfill({
         status: 409,
@@ -123,7 +130,14 @@ test("touch dismissal returns focus and a cleanup conflict keeps storage usable"
     );
     await tapVisibleTarget(dialog.getByRole("button", { name: "Clear preview & transcode cache" }));
     await expect(dialog.getByRole("alert")).toContainText("Media is active");
-    await expect(dialog.locator("dd")).toHaveText(["50 MB", "2.0 MB", "12 MB"]);
+    await expect(dialog.locator("dd")).toHaveText([
+      "50 MiB",
+      "2.0 MiB",
+      "12 MiB",
+      "14 MiB",
+      "64 MiB",
+      "8.0 MiB",
+    ]);
     await tapVisibleTarget(dialog.getByRole("button", { name: "Close", exact: true }));
     await expect(dialog).toHaveCount(0);
     await expect(storage).toBeFocused();

@@ -1,3 +1,4 @@
+import { MEDIA_CACHE_BUDGET_BYTES } from "../../config/runtimeConstants.js";
 import { statfsSync, statSync } from "node:fs";
 import { Transform } from "node:stream";
 
@@ -5,6 +6,15 @@ export const MAX_RESOURCE_BYTES = 10 * 1024 ** 3;
 const MAX_RESOURCE_ENTRIES = 10_000;
 const STORAGE_HEADROOM_BYTES = 64 * 1024 ** 2;
 const reservations = new Map<number, Map<symbol, number>>();
+
+export function diskPlanning(directory: string) {
+  const entries = reservations.get(statSync(directory).dev);
+  return {
+    reservedBytes: entries ? [...entries.values()].reduce((sum, bytes) => sum + bytes, 0) : 0,
+    headroomBytes: STORAGE_HEADROOM_BYTES,
+    mediaBudgetBytes: MEDIA_CACHE_BUDGET_BYTES,
+  };
+}
 
 export function resourceLimitError(message: string): Error {
   return Object.assign(new Error(message), { code: "DOWNLOAD_FATAL" });

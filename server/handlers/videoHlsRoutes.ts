@@ -1,3 +1,4 @@
+import { hlsIndexSchema } from "../../shared/contracts.js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Express, Request, Response, ErrorRequestHandler } from "express";
@@ -167,75 +168,58 @@ function registerVariantRoute(app: Express, deps: VideoRouteDependencies): void 
   });
 }
 
-function registerInitRoute(app: Express, deps: VideoRouteDependencies): void {
-  app.get("/api/sessions/:id/video/hls/init", async (request, response) => {
-    const { context, entry } = await resolveHlsEntry(request, deps);
-    const quality = queryText(request.query.quality, entry.defaultQuality).toLowerCase();
-    const rendition = await startRendition(deps, context, entry, quality);
-    if (entry.durationSeconds > WINDOWED_AFTER_SECONDS) {
-      await sendWindowResource(
-        request,
-        response,
-        deps,
-        context,
-        entry,
-        rendition,
-        "init.mp4",
-        "video/mp4",
-      );
-      return;
-    }
-    const initPath = path.join(rendition.dir, "init.mp4");
-    const availability = await waitForPublishedSegment(rendition, 0, response);
-    if (availability !== "ready") {
-      return sendPreparationStatus(response, availability);
-    }
-    sendCompletedFile(response, initPath, "video/mp4");
-  });
+function resourceIndex(request: Request, entry: VideoTranscodeEntry) {
+  const index = hlsIndexSchema.safeParse(request.query.index);
+  if (
+    !index.success ||
+    (entry.durationSeconds > WINDOWED_AFTER_SECONDS && index.data >= entry.expectedSegments)
+  )
+    throw new ApplicationError("INVALID_INPUT", "Segment index is outside the video.", 400);
+  return index.data;
 }
 
-function registerSegmentRoute(app: Express, deps: VideoRouteDependencies): void {
-  app.get("/api/sessions/:id/video/hls/segment", async (request, response) => {
+function registerResourceRoute(
+  app: Express,
+  deps: VideoRouteDependencies,
+  resource: "init" | "segment",
+): void {
+  app.get(`/api/sessions/:id/video/hls/${resource}`, async (request, response) => {
     const { context, entry } = await resolveHlsEntry(request, deps);
     const quality = queryText(request.query.quality, entry.defaultQuality).toLowerCase();
-    const index = Math.max(0, Number.parseInt(queryText(request.query.index, "0"), 10) || 0);
+    const index = resourceIndex(request, entry);
     const rendition = await startRendition(deps, context, entry, quality);
+    const init = resource === "init";
+    const filename = init ? "init.mp4" : `segment_${String(index).padStart(6, "0")}.m4s`;
+    const contentType = init ? "video/mp4" : "video/iso.segment";
     if (entry.durationSeconds > WINDOWED_AFTER_SECONDS) {
       await sendWindowResource(
-        request,
+        index,
         response,
         deps,
         context,
         entry,
         rendition,
-        undefined,
-        "video/iso.segment",
+        filename,
+        contentType,
       );
       return;
     }
-    const segmentPath = path.join(rendition.dir, `segment_${String(index).padStart(6, "0")}.m4s`);
-    const availability = await waitForPublishedSegment(rendition, index, response);
-    if (availability !== "ready") {
-      return sendPreparationStatus(response, availability);
-    }
-    sendCompletedFile(response, segmentPath, "video/iso.segment");
+    const availability = await waitForPublishedSegment(rendition, init ? 0 : index, response);
+    if (availability !== "ready") return sendPreparationStatus(response, availability);
+    sendCompletedFile(response, path.join(rendition.dir, filename), contentType);
   });
 }
 
 async function sendWindowResource(
-  request: Request,
+  index: number,
   response: Response,
   deps: VideoRouteDependencies,
   context: VideoContext,
   entry: VideoTranscodeEntry,
   rendition: VideoRendition,
-  filename: string | undefined,
+  filename: string,
   contentType: string,
 ): Promise<void> {
-  const raw = queryText(request.query.index, "0");
-  const index = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(index) || index >= entry.expectedSegments)
-    throw new ApplicationError("INVALID_INPUT", "Segment index is outside the video.", 400);
   const controller = new AbortController();
   const close = () => controller.abort();
   response.once("close", close);
@@ -250,10 +234,7 @@ async function sendWindowResource(
     if (response.destroyed) return;
     sendCompletedFile(
       response,
-      path.join(
-        windowDirectory(rendition, index),
-        filename ?? `segment_${String(index).padStart(6, "0")}.m4s`,
-      ),
+      path.join(windowDirectory(rendition, index), filename),
       contentType,
     );
   } catch (error) {
@@ -272,8 +253,8 @@ async function sendWindowResource(
 export function registerVideoHlsRoutes(app: Express, deps: VideoRouteDependencies): void {
   registerMasterRoute(app, deps);
   registerVariantRoute(app, deps);
-  registerInitRoute(app, deps);
-  registerSegmentRoute(app, deps);
+  registerResourceRoute(app, deps, "init");
+  registerResourceRoute(app, deps, "segment");
   const handleError: ErrorRequestHandler = (error: unknown, _request, response, next) => {
     if (error instanceof ApplicationError)
       response.status(error.status).json({ error: error.message });

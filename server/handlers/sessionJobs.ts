@@ -1,3 +1,4 @@
+import { jobPayloadSchema } from "../../shared/contracts.js";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { Express, Response } from "express";
@@ -38,6 +39,9 @@ function registerStateRoutes(app: Express, deps: SessionJobRouteDependencies): v
   app.get("/api/session-jobs/:id/events", (req, res) => {
     const job = findJob(req.params.id, deps, res);
     if (!job) return;
+    const snapshot = deps.sanitizeJob(job);
+    if (!jobPayloadSchema.safeParse(snapshot).success)
+      return res.status(500).json({ error: "Invalid job update." });
     res.setHeader("content-type", "text/event-stream");
     res.setHeader("cache-control", "no-cache, no-transform");
     res.setHeader("connection", "keep-alive");
@@ -46,7 +50,7 @@ function registerStateRoutes(app: Express, deps: SessionJobRouteDependencies): v
     job.subscribers.add(res);
     res.write("retry: 1500\n\n");
     res.write("event: progress\n");
-    res.write(`data: ${JSON.stringify(deps.sanitizeJob(job))}\n\n`);
+    res.write(`data: ${JSON.stringify(snapshot)}\n\n`);
     req.on("close", () => {
       job.subscribers.delete(res);
     });

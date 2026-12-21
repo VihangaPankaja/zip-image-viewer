@@ -180,6 +180,28 @@ async function reuseVerifiedSource(
   return "complete";
 }
 
+function completedTransfer({
+  downloadedBytes,
+  reportedSize,
+}: {
+  downloadedBytes: number;
+  reportedSize: number;
+}) {
+  return {
+    ...resetNetworkProgress,
+    downloadedBytes,
+    reportedSize,
+    phase: "indexing" as const,
+    percent: 100,
+    message: "Archive download complete. Preparing extraction...",
+  };
+}
+const resetNetworkProgress = {
+  etaSeconds: null,
+  downloadSpeedBytesPerSec: 0,
+  isStalled: false,
+};
+
 export async function downloadSessionSource(
   job: SessionJob,
   settings: DownloadSettings,
@@ -203,6 +225,8 @@ export async function downloadSessionSource(
   deps.emitJob(job, {
     status: "downloading",
     phase: "downloading",
+    ...resetNetworkProgress,
+    percent: null,
     message: state.statusText,
     error: "",
     extraction: undefined,
@@ -248,12 +272,7 @@ export async function downloadSessionSource(
     }
     state.reportedSize = metadata.size || state.downloadedBytes;
     monitor.flush();
-    deps.emitJob(job, {
-      downloadedBytes: state.downloadedBytes,
-      reportedSize: state.reportedSize,
-      percent: 100,
-      message: "Archive download complete. Preparing extraction...",
-    });
+    deps.emitJob(job, completedTransfer(state));
     return result;
   } finally {
     monitor.stop();

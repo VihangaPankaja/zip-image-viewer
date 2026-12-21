@@ -152,10 +152,10 @@ describe("tree and media helpers", () => {
 describe("display formatting helpers", () => {
   it("formats sizes, transfer rates, ETA, and dates", () => {
     expect(formatBytes(0)).toBe("Unknown size");
-    expect(formatBytes(1_536)).toBe("1.5 KB");
+    expect(formatBytes(1_536)).toBe("1.5 KiB");
     expect(formatTransferBytes(-1)).toBe("--");
     expect(formatTransferBytes(0)).toBe("0 B");
-    expect(formatSpeed(2_048)).toBe("2.0 KB/s");
+    expect(formatSpeed(2_048)).toBe("2.0 KiB/s");
     expect(formatSpeed(0)).toBe("--");
     expect(formatEta(5)).toBe("5s");
     expect(formatEta(65)).toBe("1m 05s");
@@ -174,7 +174,7 @@ describe("display formatting helpers", () => {
         downloadedBytes: 512,
         reportedSize: 1_024,
       }),
-    ).toContain("512 B of 1.0 KB");
+    ).toContain("512 B of 1.0 KiB");
     expect(
       formatProgressMessage({
         phase: "downloading",

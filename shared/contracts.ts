@@ -3,6 +3,13 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { isPublicHttpUrl } from "./publicUrl.js";
 
+export const hlsIndexSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.int().nonnegative())
+  .default(0);
+
 export const TEXT_PREVIEW_BYTES = 128 * 1024;
 export const textPreviewInputSchema = z.object({
   offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
@@ -231,7 +238,14 @@ const archiveSummarySchema = z.object({
   fileCount: z.number().int().nonnegative().max(10_000),
   extractedCount: z.number().int().nonnegative(),
 });
+const diskPlanningSchema = z.object({
+  reservedBytes: z.number().int().nonnegative(),
+  headroomBytes: z.number().int().nonnegative(),
+  mediaBudgetBytes: z.number().int().nonnegative(),
+});
+
 const archiveManifestSchema = archiveSummarySchema.extend({
+  disk: diskPlanningSchema.optional(),
   passwordProtected: z.boolean().optional(),
   entries: z
     .array(
@@ -307,6 +321,7 @@ export const jobSchema = z.object({
   reportedSize: z.number().nonnegative().default(0),
   downloadSpeedBytesPerSec: z.number().nonnegative().default(0),
   averageSpeedBytesPerSec: z.number().nonnegative().default(0),
+  isStalled: z.boolean().optional(),
   etaSeconds: z.number().nonnegative().nullable().default(null),
   retryCount: z.number().int().nonnegative().default(0),
   maxRetries: z.number().int().min(-1).max(8).default(3),
@@ -333,6 +348,66 @@ const sessionSchema = z.object({
   firstFilePath: safeRelativePathSchema.or(z.literal("")),
   fileCount: z.number().int().nonnegative(),
   lastAccessedAt: z.number().int().nonnegative(),
+});
+
+type SessionTree = {
+  children?: SessionTree[];
+  extension?: string;
+  modifiedAt?: number;
+  name: string;
+  parentPath?: string;
+  path: string;
+  size?: number;
+  type: "file" | "directory";
+};
+
+const sessionTreeSchema: z.ZodType<SessionTree> = z.object({
+  children: z.lazy(() => z.array(sessionTreeSchema)).optional(),
+  extension: z.string().optional(),
+  modifiedAt: z.number().optional(),
+  name: z.string(),
+  parentPath: safeRelativePathSchema.or(z.literal("")).optional(),
+  path: safeRelativePathSchema.or(z.literal("")),
+  size: z.number().int().nonnegative().optional(),
+  type: z.enum(["file", "directory"]),
+});
+
+export const sessionPayloadSchema = z.object({
+  id: sessionSchema.shape.id,
+  firstFilePath: sessionSchema.shape.firstFilePath.optional(),
+  tree: sessionTreeSchema,
+});
+
+export const jobPayloadSchema = jobSchema.extend({
+  totalTranscodeEntries: z.number().int().nonnegative().optional(),
+  transcodedEntries: z.number().int().nonnegative().optional(),
+});
+
+export const jobUpdateSchema = z.object({
+  type: z.enum([
+    "snapshot",
+    "progress",
+    "confirmation",
+    "paused",
+    "ready",
+    "cancelled",
+    "job-error",
+  ]),
+  job: jobPayloadSchema,
+});
+
+export const jobSocketPacketSchema = z.discriminatedUnion("type", [
+  jobUpdateSchema,
+  z.object({ type: z.literal("error"), error: z.string().min(1) }),
+]);
+
+export const playbackErrorSchema = z.union([
+  z.object({ error: z.string() }),
+  z.object({ message: z.string() }),
+]);
+
+export const sessionRequestErrorSchema = z.object({
+  error: z.union([z.string(), z.object({ code: z.literal("INVALID_INPUT"), message: z.string() })]),
 });
 
 export const createSessionInputSchema = z.object({
@@ -540,6 +615,7 @@ const removeSessionContract = oc
   .output(z.void());
 
 const sessionStorageSchema = z.object({
+  disk: diskPlanningSchema.optional(),
   originalsBytes: z.number().nonnegative(),
   previewsBytes: z.number().nonnegative(),
   transcodesBytes: z.number().nonnegative(),

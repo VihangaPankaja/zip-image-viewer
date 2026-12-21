@@ -66,7 +66,7 @@ export function formatBytes(bytes: number) {
     return "0 B";
   }
 
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const value = bytes / 1024 ** exponent;
   return `${value >= 10 || exponent === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[exponent]}`;
@@ -77,10 +77,10 @@ export function parseRangeHeader(rangeHeader: string | undefined, size: number) 
     return null;
   }
 
-  const [rawStart = "", rawEnd = ""] = rangeHeader.replace("bytes=", "").split("-");
-  if (rawStart.includes(",") || rawEnd.includes(",")) {
-    return null;
-  }
+  if (rangeHeader.includes(",")) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+  if (!match) return "invalid";
+  const [, rawStart, rawEnd] = match;
 
   let start: number;
   let end: number;
