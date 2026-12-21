@@ -36,7 +36,7 @@ export async function libraryDigest(
   return hash.digest("hex");
 }
 
-export async function inspectLibrary(job: SessionJob) {
+async function inspectLibrary(job: SessionJob) {
   await assertHttpWorkspace(job);
   const root = await ownedDirectory(job, "extracted");
   if (root !== job.extractDir) throw new Error("Library ownership mismatch.");
@@ -46,7 +46,7 @@ export async function inspectLibrary(job: SessionJob) {
   return entries;
 }
 
-export async function originalFiles(job: SessionJob, allowMissing = false) {
+async function originalFiles(job: SessionJob, allowMissing = false) {
   await assertHttpWorkspace(job);
   if (job.zipPath !== httpSourcePath(job)) throw new Error("Original ownership mismatch.");
   if (job.localSource) await ownedDirectory(job, "source");
@@ -76,11 +76,11 @@ export async function originalFiles(job: SessionJob, allowMissing = false) {
   return verified;
 }
 
-export async function discardOriginals(files: string[]) {
+async function discardOriginals(files: string[]) {
   for (const filename of files) await rm(filename);
 }
 
-export async function removeEmptyDirectory(directory: string) {
+async function removeEmptyDirectory(directory: string) {
   await rmdir(directory).catch((error: unknown) => {
     if (
       (error as NodeJS.ErrnoException).code !== "ENOTEMPTY" &&
