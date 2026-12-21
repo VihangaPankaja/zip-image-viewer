@@ -1,0 +1,75 @@
+name: Bombadil advisory
+
+on:
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bombadil-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          run-install: false
+          node-version-file: .node-version
+      - run: vp install --frozen-lockfile
+      - name: Use HTTPS for Ubuntu packages
+        run: sudo sed -Ei 's|https?://(azure\.)?archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
+      - run: vp exec playwright install --with-deps chromium
+      - name: Explore and replay once
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          mkdir -p test-results
+          report=test-results/bombadil.md
+          chrome=$(node -p "require('@playwright/test').chromium.executablePath()")
+          echo "Commit $GITHUB_SHA · $("$chrome" --version)" > "$report"
+          failed=0
+          measure() {
+            local phase=$1 start=$SECONDS result=passed
+            shift
+            if ! vpr test:bombadil "$@"; then
+              result=failed
+              failed=1
+            fi
+            echo "- $phase $result in $((SECONDS - start))s" >> "$report"
+          }
+
+          measure Exploration
+          # Keep the source trace separate from the new replay output.
+          if [[ -d test-results/bombadil ]]; then
+            mv test-results/bombadil test-results/exploration
+          fi
+          traces=(test-results/exploration/run-*/trace.bin)
+          if [[ ${#traces[@]} == 1 && -s ${traces[0]} ]]; then
+            measure Replay "${traces[0]}"
+          else
+            echo "- Replay unavailable (expected one nonempty trace)" >> "$report"
+            failed=1
+          fi
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
+      - name: Keep pilot evidence on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bombadil-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            test-results/bombadil.md
+            test-results/exploration/run-*/run.log
+            test-results/exploration/run-*/trace.bin
+            test-results/bombadil/run-*/run.log
+            test-results/bombadil/run-*/trace.bin

@@ -1,6 +1,7 @@
 # Bombadil browser properties
 
-Run this opt-in suite alongside [Playwright](testing.md). It has no CI job or schedule.
+Run this optional suite locally alongside [Playwright](testing.md) or use the
+[Bombadil advisory workflow](../../.github/workflows/bombadil.yml).
 The project pins the [Bombadil CLI and specification API](https://github.com/antithesishq/bombadil/blob/v0.9.0/docs/manual/src/02-getting-started.md)
 in the development dependencies and lockfile.
 
@@ -26,6 +27,25 @@ proxy or environment files. Each run uses a fresh browser and resets the
 [in-memory fixtures](../../tests/bombadil/fixture.js). The fixtures intercept RPC
 and reject unknown requests. Example URLs are data only. No Express server,
 saved sessions, real transfers or extraction are involved.
+
+## Advisory runs
+
+The workflow runs on Mondays at 04:37 UTC. To start it manually, select
+**Actions → Bombadil advisory → Run workflow**. It has a 15-minute job limit
+and runs independently of required pull request checks.
+
+The job explores once and replays the resulting nonempty trace once, even
+after an exploration failure. The run summary records each outcome and elapsed
+time. A replay passes when the runner exits successfully with all required
+coverage. This does not prove identical action timing. Track successful
+replays of passing explorations separately from failures that reproduce the
+same property and action. Count unavailable traces separately.
+
+Either failure or an unavailable replay marks the advisory run failed. Download
+the seven-day failure artifact for the commit, browser version and available
+logs and traces. Use the trace under `exploration/` as the replay input.
+The `bombadil/` directory contains replay output. Treat screenshots and state
+in traces as sensitive and review them before sharing.
 
 ## What the suite checks
 
