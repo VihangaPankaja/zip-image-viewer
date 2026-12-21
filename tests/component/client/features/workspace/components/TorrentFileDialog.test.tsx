@@ -118,7 +118,7 @@ it("combines media and path filters for folder selection without losing hidden c
   expect(screen.getByText("2 of 4 files shown")).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: "film/subtitles.srt" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("checkbox", { name: "film" }));
-  expect(screen.getByRole("status")).toHaveTextContent("3 of 4 files selected · 2.9 KB");
+  expect(screen.getByRole("status")).toHaveTextContent("3 of 4 files selected · 2.9 KiB");
   await user.type(screen.getByRole("searchbox"), "episode");
   expect(screen.getByText("1 of 4 files shown")).toBeVisible();
   await user.click(screen.getByRole("checkbox", { name: "film" }));
@@ -182,7 +182,7 @@ it("shows live file states without changing selection and combines status, media
       selector: ".torrent-file-state",
     }),
   ).toBeVisible();
-  expect(within(dialog).getByRole("status")).toHaveTextContent("2 of 3 files selected · 1.1 KB");
+  expect(within(dialog).getByRole("status")).toHaveTextContent("2 of 3 files selected · 1.1 KiB");
   const status = within(dialog).getByRole("combobox", { name: "File status" });
   await user.selectOptions(status, "downloading");
   expect(within(dialog).getByText("subtitles.srt")).toBeVisible();

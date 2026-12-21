@@ -41,8 +41,8 @@ describe("runtime primitives", () => {
 
   it("formats byte sizes and recognizes terminal jobs", () => {
     expect(formatBytes(Number.NaN)).toBe("0 B");
-    expect(formatBytes(1024)).toBe("1.0 KB");
-    expect(formatBytes(12 * 1024)).toBe("12 KB");
+    expect(formatBytes(1024)).toBe("1.0 KiB");
+    expect(formatBytes(12 * 1024)).toBe("12 KiB");
     expect(isTerminalJobStatus("ready")).toBe(true);
     expect(isTerminalJobStatus("downloading")).toBe(false);
   });

@@ -238,7 +238,14 @@ const archiveSummarySchema = z.object({
   fileCount: z.number().int().nonnegative().max(10_000),
   extractedCount: z.number().int().nonnegative(),
 });
+const diskPlanningSchema = z.object({
+  reservedBytes: z.number().int().nonnegative(),
+  headroomBytes: z.number().int().nonnegative(),
+  mediaBudgetBytes: z.number().int().nonnegative(),
+});
+
 const archiveManifestSchema = archiveSummarySchema.extend({
+  disk: diskPlanningSchema.optional(),
   passwordProtected: z.boolean().optional(),
   entries: z
     .array(
@@ -314,6 +321,7 @@ export const jobSchema = z.object({
   reportedSize: z.number().nonnegative().default(0),
   downloadSpeedBytesPerSec: z.number().nonnegative().default(0),
   averageSpeedBytesPerSec: z.number().nonnegative().default(0),
+  isStalled: z.boolean().optional(),
   etaSeconds: z.number().nonnegative().nullable().default(null),
   retryCount: z.number().int().nonnegative().default(0),
   maxRetries: z.number().int().min(-1).max(8).default(3),
@@ -607,6 +615,7 @@ const removeSessionContract = oc
   .output(z.void());
 
 const sessionStorageSchema = z.object({
+  disk: diskPlanningSchema.optional(),
   originalsBytes: z.number().nonnegative(),
   previewsBytes: z.number().nonnegative(),
   transcodesBytes: z.number().nonnegative(),

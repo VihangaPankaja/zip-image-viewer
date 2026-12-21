@@ -80,41 +80,59 @@ function useArchiveChoices({
 }
 type Choices = ReturnType<typeof useArchiveChoices>;
 
+function ArchiveTotals({ choices: { manifest, expanded } }: { choices: Choices }) {
+  return (
+    <dl className="storage-totals">
+      <div>
+        <dt>Retained ZIP source</dt>
+        <dd>{formatTransferBytes(manifest.sourceBytes)}</dd>
+      </div>
+      <div>
+        <dt>Selected contents after extraction</dt>
+        <dd>{formatTransferBytes(expanded)}</dd>
+      </div>
+      {manifest.disk && (
+        <>
+          <div>
+            <dt>Shared media budget</dt>
+            <dd>{formatTransferBytes(manifest.disk.mediaBudgetBytes)}</dd>
+          </div>
+          <div>
+            <dt>Estimated disk after extraction</dt>
+            <dd>
+              {formatTransferBytes(
+                manifest.sourceBytes + expanded + manifest.disk.mediaBudgetBytes,
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Staging reservation</dt>
+            <dd>{formatTransferBytes(expanded)}</dd>
+          </div>
+          <div>
+            <dt>Already reserved on volume</dt>
+            <dd>{formatTransferBytes(manifest.disk.reservedBytes)}</dd>
+          </div>
+          <div>
+            <dt>Free space safety margin</dt>
+            <dd>{formatTransferBytes(manifest.disk.headroomBytes)}</dd>
+          </div>
+        </>
+      )}
+    </dl>
+  );
+}
+
 function ArchiveTools({ choices }: { choices: Choices }) {
-  const {
-    manifest,
-    expanded,
-    search,
-    setSearch,
-    setPage,
-    busy,
-    canSelect,
-    available,
-    change,
-    visible,
-  } = choices;
+  const { search, setSearch, setPage, busy, canSelect, available, change, visible } = choices;
   return (
     <div className="torrent-file-tools">
+      <p>The ZIP is kept so you can extract more files later.</p>
+      <ArchiveTotals choices={choices} />
       <p>
-        The ZIP source is kept. Only selected files are extracted. Extract more later without
-        downloading the source again. Solid 7z/RAR archives use the existing full extraction flow
-        and may need to read preceding data.
+        The estimate includes the full server-wide media budget. Staging needs temporary space for
+        all selected files, including previous selections.
       </p>
-      <dl className="storage-totals">
-        <div>
-          <dt>Retained ZIP source</dt>
-          <dd>{formatTransferBytes(manifest.sourceBytes)}</dd>
-        </div>
-        <div>
-          <dt>Selected contents after extraction</dt>
-          <dd>{formatTransferBytes(expanded)}</dd>
-        </div>
-        <div>
-          <dt>Free space needed for staging</dt>
-          <dd>{formatTransferBytes(expanded)} + 64 MiB safety margin</dd>
-        </div>
-      </dl>
-      <p>Already extracted files stay available while the new selection is prepared.</p>
       <label>
         Search ZIP files
         <input
@@ -145,7 +163,7 @@ function ArchiveTools({ choices }: { choices: Choices }) {
         </button>
         <span>
           {visible.length} {visible.length === 1 ? "file" : "files"} available ·{" "}
-          {manifest.extractedCount} already extracted
+          {choices.manifest.extractedCount} already extracted
         </span>
       </div>
       <p>

@@ -13,14 +13,14 @@ describe("workspace progress view model", () => {
     ).toEqual({ transfer: "3 / 4 files", visualPercent: "75%" });
   });
 
-  it("formats byte progress and falls back to a live label", () => {
+  it("formats byte progress and falls back to an unknown label", () => {
     expect(
       buildWorkspaceProgress({
         downloadedBytes: 512,
         phase: "downloading",
         reportedSize: 1_024,
       }),
-    ).toEqual({ transfer: "512 B / 1.0 KB", visualPercent: "Live" });
+    ).toEqual({ transfer: "512 B / 1.0 KiB", visualPercent: "Unknown" });
   });
 });
 
