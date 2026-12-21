@@ -285,6 +285,11 @@ export async function installReviewFixtures(page: Page) {
     earlyVideo: "ready" as "ready" | "download-first" | "error",
     torrentLimits: { downloadBytesPerSec: 0, uploadBytesPerSec: 0 },
     storage: {
+      disk: {
+        reservedBytes: 8 * 1024 ** 2,
+        headroomBytes: 64 * 1024 ** 2,
+        mediaBudgetBytes: 1024 ** 3,
+      },
       originalsBytes: 52428800,
       previewsBytes: 2097152,
       transcodesBytes: 12582912,

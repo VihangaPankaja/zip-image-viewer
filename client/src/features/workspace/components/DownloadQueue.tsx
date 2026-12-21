@@ -1,3 +1,4 @@
+import { visiblePercent } from "../workspaceProgress";
 import { DownloadActionButton } from "./DownloadActionButton";
 import { queueGroup, QueueFilters } from "./QueueFilters";
 import { DownloadListStatus, DownloadReorderError } from "./DownloadListStatus";
@@ -146,6 +147,19 @@ function usePriorityFocus(index: number, jobCount: number) {
   return focusedArrowRef;
 }
 
+function DownloadProgress({ job }: { job: Job }) {
+  const percent = visiblePercent(job);
+  return (
+    <div className="download-progress-line">
+      <progress
+        aria-label={`${downloadTitle(job)} progress`}
+        value={percent ?? undefined}
+        max="100"
+      />
+      <b>{percent == null ? "Unknown" : `${Math.floor(percent)}%`}</b>
+    </div>
+  );
+}
 function DownloadRow({
   job,
   index,
@@ -205,17 +219,14 @@ function DownloadRow({
         <div className="download-row-title">
           <strong title={job.url}>{downloadTitle(job)}</strong>
           <span role="status" aria-label={downloadTitle(job)} aria-atomic="true">
-            {job.status.replaceAll("_", " ")}
+            {job.phase === "downloading" && job.isStalled
+              ? "stalled"
+              : job.phase === "indexing"
+                ? "indexing"
+                : job.status.replaceAll("_", " ")}
           </span>
         </div>
-        <div className="download-progress-line">
-          <progress
-            aria-label={`${downloadTitle(job)} progress`}
-            value={job.percent ?? undefined}
-            max="100"
-          />
-          <b>{job.percent == null ? "—" : `${Math.floor(job.percent)}%`}</b>
-        </div>
+        <DownloadProgress job={job} />
         <DownloadTelemetry job={job} />
         <TorrentSelectionSummary job={job} />
         {job.message ? <p className="download-status-message">{job.message}</p> : null}

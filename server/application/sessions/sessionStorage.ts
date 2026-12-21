@@ -1,3 +1,4 @@
+import { diskPlanning } from "../../infrastructure/runtime/resourceLimits.js";
 import type { Session } from "../../domain/models.js";
 import { ApplicationError } from "../../domain/models.js";
 import type { SessionStorage } from "../../../shared/contracts.js";
@@ -19,6 +20,7 @@ export function createSessionStorage(
       const item = session(id);
       return {
         ...(await media.storage(item)),
+        disk: diskPlanning(item.workspaceDir),
         retained: !!item.retained,
         pinned: !!item.pinned,
       };

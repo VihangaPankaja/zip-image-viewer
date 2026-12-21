@@ -1,3 +1,4 @@
+import { reserveStorage } from "../../../../server/infrastructure/runtime/resourceLimits.js";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,7 +26,14 @@ it("measures originals, pins the session and regenerates real previews after cac
   try {
     const preview = await media.ensureImagePreview(session, "image.png", original, "low");
     const rendered = await readFile(preview);
+    const reservation = reserveStorage(workspaceDir, 1234);
+    try {
+      expect((await storage.get(session.id)).disk.reservedBytes).toBe(1234);
+    } finally {
+      reservation.release();
+    }
     const before = await storage.get(session.id);
+    expect(before.disk.reservedBytes).toBe(0);
     expect(before.originalsBytes).toBe(bytes.length);
     expect(before.previewsBytes).toBeGreaterThan(0);
     storage.pin(session.id, true);

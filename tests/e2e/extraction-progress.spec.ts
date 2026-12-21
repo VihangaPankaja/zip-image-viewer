@@ -32,13 +32,15 @@ for (const width of [360, 1440]) {
       await dialog.getByRole("button", { name: "Extract selected files", exact: true }).click();
       await expect(page.getByText("1 / 2 files", { exact: true })).toBeVisible();
       await expect(page.getByText(zipSelectionNames[0], { exact: true })).toBeVisible();
+      await expect(page.getByText("Processing ETA")).toBeVisible();
+      await expect(page.getByText("4.0 MiB", { exact: false }).first()).toBeVisible();
       const progress = page.getByRole("progressbar");
       await expect
         .poll(async () => Number(await progress.getAttribute("value")))
         .toBeGreaterThan(0);
       expect(Number(await progress.getAttribute("value"))).toBeLessThan(100);
       await expect(page.getByText("Speed", { exact: true })).toHaveCount(0);
-      await expect(page.getByText("ETA", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Network ETA", { exact: true })).toHaveCount(0);
       expect(
         (await new AxeBuilder({ page }).include(".download-manager").analyze()).violations,
       ).toEqual([]);

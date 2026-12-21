@@ -1,3 +1,4 @@
+import { diskPlanning } from "../../infrastructure/runtime/resourceLimits.js";
 import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { fileTypeFromFile } from "file-type";
@@ -39,6 +40,7 @@ export async function getArchiveManifest(
   const extracted = new Set(job.zipSelection?.extractedIds);
   return {
     ...manifest,
+    disk: diskPlanning(root),
     extractedCount: extracted.size,
     entries: manifest.entries.map((entry) => ({ ...entry, extracted: extracted.has(entry.id) })),
   };
