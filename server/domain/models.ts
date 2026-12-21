@@ -102,7 +102,8 @@ export type DownloadOptions = {
 
 export type SessionJob = {
   library?: LibraryPolicy;
-  extractedDigest?: string;
+  publishedDigest?: string;
+  originalExpired?: boolean;
   expiring?: boolean;
   volumeSources?: ArchiveVolumeSource[];
   volumes?: Job["volumes"];

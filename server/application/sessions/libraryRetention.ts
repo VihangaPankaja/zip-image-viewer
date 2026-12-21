@@ -1,3 +1,4 @@
+import { removeDerivedFiles } from "../../infrastructure/media/derivedMediaCache.js";
 import path from "node:path";
 import { rm } from "node:fs/promises";
 import type { Session, SessionJob } from "../../domain/models.js";
@@ -18,10 +19,9 @@ export async function restoreLibrary(job: SessionJob, sessions: Map<string, Sess
     sessions.has(job.sessionId)
   )
     throw new Error("Invalid retained library.");
-  const { entries, digest } = await inspectLibrary(job);
-  if (digest !== job.extractedDigest) throw new Error("Stored library could not be verified.");
+  const entries = await inspectLibrary(job);
   // A crash can leave sources after committing the verified library snapshot.
-  await discardOriginals(await originalFiles(job, true));
+  if (!job.library.pinned) await discardOriginals(await originalFiles(job, true));
   const session = createSession(job.workspaceDir, job.extractDir, job.library.name, entries);
   Object.assign(session, {
     id: job.sessionId,
@@ -44,32 +44,33 @@ type Dependencies = {
   cleanupJob: (_id: string, _reason: string) => Promise<void>;
 };
 
-async function expire(job: SessionJob, session: Session, deps: Dependencies) {
+async function expire(job: SessionJob, session: Session | undefined, deps: Dependencies) {
   const policy = job.library;
   if (
     !policy ||
-    job.workspaceDir !== session.workspaceDir ||
-    session.extractDir !== job.extractDir ||
-    session.jobId !== job.id ||
+    !job.sessionId ||
+    (session &&
+      (job.workspaceDir !== session.workspaceDir ||
+        session.extractDir !== job.extractDir ||
+        session.jobId !== job.id)) ||
     !job.storageRoot ||
     job.sourceKind === "torrent"
   )
     return;
-  const files = job.extractedDigest ? [] : await originalFiles(job);
-  const { digest } = await inspectLibrary(job, session);
-  if (job.extractedDigest && digest !== job.extractedDigest)
-    throw new Error("Library contents changed.");
+  const files = job.originalExpired ? [] : await originalFiles(job);
+  await inspectLibrary(job);
   const library = { ...policy, expiresAt: null };
   if (policy.expire === "original") {
     if (job.passwordProtected) throw new Error("Encrypted libraries require their source.");
-    const patch = { library, extractedDigest: digest, archive: undefined, zipSelection: undefined };
+    const patch = { library, originalExpired: true, archive: undefined, zipSelection: undefined };
     deps.save({ ...job, ...patch });
     Object.assign(job, patch);
     await discardOriginals(files);
     return;
   }
-  await deps.clearMediaCache(session);
-  if (policy.expire === "extracted" && !job.extractedDigest) {
+  if (session) await deps.clearMediaCache(session);
+  else await removeDerivedFiles(job.workspaceDir);
+  if (policy.expire === "extracted" && !job.originalExpired) {
     const patch = {
       library,
       status: "cancelled" as const,
@@ -80,7 +81,7 @@ async function expire(job: SessionJob, session: Session, deps: Dependencies) {
     await rm(job.extractDir, { recursive: true, force: true });
     deps.save({ ...job, ...patch });
     Object.assign(job, patch);
-    deps.sessions.delete(session.id);
+    if (session) deps.sessions.delete(session.id);
     return;
   }
   await discardOriginals(files);
@@ -89,7 +90,7 @@ async function expire(job: SessionJob, session: Session, deps: Dependencies) {
   await removeEmptyDirectory(job.workspaceDir);
   deps.removeFromQueue(job.id);
   await deps.cleanupJob(job.id, "library-expired");
-  deps.sessions.delete(session.id);
+  if (session) deps.sessions.delete(session.id);
 }
 
 export function createLibrarySweep(
@@ -111,28 +112,33 @@ async function expireLibraries(
       policy.expiresAt > now ||
       policy.pinned ||
       job.expiring ||
-      job.status !== "ready" ||
+      (job.status !== "ready" &&
+        !(job.passwordProtected && job.status === "awaiting_password" && job.publishedDigest)) ||
       job.uploadOperation
     )
       continue;
     const session = deps.sessions.get(job.sessionId);
     if (
-      !session?.retained ||
-      session.pinned ||
-      deps.mediaActive(session) ||
-      session.archiveRefreshing ||
-      session.archiveOperations?.size ||
-      (!startup && now - session.lastAccessedAt < 30_000) ||
-      [...deps.sessions.values()].some((s) => s.parentSessionId === session.id)
+      !session
+        ? job.status !== "awaiting_password"
+        : !session.retained ||
+          session.pinned ||
+          deps.mediaActive(session) ||
+          session.archiveRefreshing ||
+          session.archiveOperations?.size ||
+          (!startup && now - session.lastAccessedAt < 30_000) ||
+          [...deps.sessions.values()].some((s) => s.parentSessionId === session.id)
     )
       continue;
-    session.expiring = job.expiring = true;
+    job.expiring = true;
+    if (session) session.expiring = true;
     try {
       await expire(job, session, deps);
     } catch (error) {
       onError(job.id, error);
     } finally {
-      session.expiring = job.expiring = false;
+      job.expiring = false;
+      if (session) session.expiring = false;
     }
   }
 }

@@ -106,7 +106,7 @@ export async function restoreHttpDownloads(
     jobs.set(job.id, job);
     try {
       await assertHttpWorkspace(job);
-      if (job.extractedDigest) {
+      if (job.originalExpired) {
         await restoreLibrary(job);
         continue;
       }

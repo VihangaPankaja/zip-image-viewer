@@ -15,7 +15,8 @@ import type { SessionJob } from "../domain/models.js";
 
 const retainedHttpJobSchema = jobSchema.extend({
   library: libraryPolicySchema.optional(),
-  extractedDigest: z
+  originalExpired: z.boolean().optional(),
+  publishedDigest: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
@@ -53,7 +54,8 @@ export function createRetainedTorrentStore(directory: string) {
     save: (job: SessionJob) => {
       const snapshot = {
         library: job.library,
-        extractedDigest: job.extractedDigest,
+        publishedDigest: job.publishedDigest,
+        originalExpired: job.originalExpired,
         volumeSources: job.volumeSources,
         localSource: job.localSource,
         ...jobSchema.parse(job),

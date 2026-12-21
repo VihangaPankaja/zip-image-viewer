@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, realpath, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
-import type { SessionJob, Session, ExplorerNode } from "../../domain/models.js";
+import type { SessionJob } from "../../domain/models.js";
 import { listExtractedEntries } from "../../infrastructure/archive/listExtractedEntries.js";
 import { hashDownloadFile } from "../../infrastructure/downloads/httpCheckpoint.js";
 import {
@@ -19,40 +19,33 @@ async function ownedDirectory(job: SessionJob, name: string) {
   return dir;
 }
 
-function publishedFiles(tree: ExplorerNode) {
-  const files = new Map<string, number | undefined>();
-  const pending = [tree];
-  while (pending.length) {
-    const node = pending.pop();
-    if (node?.type === "file") files.set(node.path, node.size);
-    else if (node?.children) for (const child of node.children) pending.push(child);
+export async function libraryDigest(
+  root: string,
+  entries: Awaited<ReturnType<typeof listExtractedEntries>>,
+  signal?: AbortSignal,
+) {
+  const hash = createHash("sha256");
+  const files = entries
+    .filter((entry) => entry.type === "file")
+    .map((entry) => entry.relativePath)
+    .sort();
+  for (const name of files) {
+    signal?.throwIfAborted();
+    hash.update(
+      JSON.stringify([name, await hashDownloadFile(path.join(root, name), undefined, signal)]),
+    );
   }
-  return files;
+  return hash.digest("hex");
 }
 
-export async function inspectLibrary(job: SessionJob, session?: Session) {
+export async function inspectLibrary(job: SessionJob) {
   await assertHttpWorkspace(job);
   const root = await ownedDirectory(job, "extracted");
   if (root !== job.extractDir) throw new Error("Library ownership mismatch.");
   const entries = await listExtractedEntries(root);
-  const files = session && publishedFiles(session.tree);
-  const hash = createHash("sha256");
-  for (const entry of entries.sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1))) {
-    const name = entry.relativePath;
-    if (entry.type === "file") {
-      if (files && files.get(name) !== entry.size) throw new Error("Library contents changed.");
-      files?.delete(name);
-    }
-    hash.update(
-      JSON.stringify([
-        name,
-        entry.type,
-        entry.type === "file" ? await hashDownloadFile(path.join(root, name)) : null,
-      ]),
-    );
-  }
-  if (files?.size) throw new Error("Library files missing.");
-  return { entries, digest: hash.digest("hex") };
+  if (!job.publishedDigest || (await libraryDigest(root, entries)) !== job.publishedDigest)
+    throw new Error("Stored library could not be verified.");
+  return entries;
 }
 
 export async function originalFiles(job: SessionJob, allowMissing = false) {

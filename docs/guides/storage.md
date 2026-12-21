@@ -29,7 +29,8 @@ choose a local date and time, then choose what to delete and save the schedule.
 **Pin library** suspends expiry and automatic cache eviction across restarts.
 Unpinning reactivates any saved schedule, including an overdue one. Manual
 deletion and cache clearing are still available. Save changes before closing.
-The server checks ready libraries at startup and every five minutes. It defers
+The server checks libraries at startup and every five minutes. Scheduled removal
+of previously extracted files also runs while an archive is locked. It defers
 cleanup for active viewers, playback, archive operations and nested sessions.
 Partial expiry runs once. Remaining files stay until you schedule another
 expiry or delete them.

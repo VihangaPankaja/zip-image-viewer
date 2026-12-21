@@ -203,11 +203,7 @@ class DerivedMediaCache {
     if (this.sessions.get(session.id) !== session)
       throw new ApplicationError("NOT_FOUND", "Session not found.", 404);
     const removal = (async () => {
-      for (const directory of DERIVED_DIRS)
-        await rm(path.join(session.workspaceDir, directory), {
-          recursive: true,
-          force: true,
-        });
+      await removeDerivedFiles(session.workspaceDir);
       for (const [key, entry] of this.transcodes)
         if (entry.sessionId === session.id) this.transcodes.delete(key);
       onCleared?.();
@@ -231,4 +227,9 @@ export function createDerivedMediaCache(
   budgetBytes: number,
 ) {
   return new DerivedMediaCache(sessions, transcodes, budgetBytes);
+}
+
+export async function removeDerivedFiles(workspaceDir: string) {
+  for (const directory of DERIVED_DIRS)
+    await rm(path.join(workspaceDir, directory), { recursive: true, force: true });
 }

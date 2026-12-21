@@ -245,7 +245,7 @@ async function selectArchiveFiles(
   const selection = await getZipSelection(item.job, fingerprint, fileIds);
   if (
     item.job.expiring ||
-    item.job.extractedDigest ||
+    item.job.originalExpired ||
     state.jobs.get(jobId) !== item ||
     !["awaiting_selection", "ready"].includes(item.job.status)
   )

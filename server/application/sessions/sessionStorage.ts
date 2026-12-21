@@ -32,7 +32,7 @@ export function createSessionStorage(
     if (
       input.expiresAt &&
       input.expire === "original" &&
-      (job.passwordProtected || job.extractedDigest)
+      (job.passwordProtected || job.originalExpired)
     )
       throw new ApplicationError(
         "CONFLICT",
@@ -59,7 +59,7 @@ export function createSessionStorage(
         disk: diskPlanning(item.workspaceDir),
         ...(job && {
           library: policy(item, job),
-          originalExpired: !!job.extractedDigest,
+          originalExpired: !!job.originalExpired,
           passwordProtected: !!job.passwordProtected,
         }),
         retained: !!item.retained,

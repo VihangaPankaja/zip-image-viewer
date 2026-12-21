@@ -16,6 +16,7 @@ export function createRuntimeJobActions(
 ) {
   const sessionManager = createSessionManager(sessions, transcodes, logEvent, cleanupVideoSession);
   const cancelSessionJob = (job: SessionJob) => {
+    if (job.expiring) throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
     queue.cancelSessionJob(job.id);
     manager.closeJob(job, job.status);
     manager.emitJob(job, {}, job.status === "cancelled" ? "cancelled" : "progress");
@@ -40,6 +41,7 @@ export function createRuntimeJobActions(
   }
   async function removeSessionJob(jobId: string) {
     const job = jobs.get(jobId);
+    if (job?.expiring) throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
     if (
       job &&
       (job.sourceKind === "torrent" || job.storageRoot) &&
@@ -67,7 +69,7 @@ function retrySessionJob(
   manager: ReturnType<typeof createJobManager>,
   queue: ReturnType<typeof createSessionJobQueue>,
 ): SessionJob {
-  if (previous.extractedDigest)
+  if (previous.originalExpired)
     throw new ApplicationError(
       "CONFLICT",
       "The original expired. Restore a backup to recover these files.",

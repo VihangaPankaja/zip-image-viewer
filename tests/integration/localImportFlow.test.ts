@@ -294,10 +294,34 @@ it("reconciles pins, separate expiries, cache and deletion across restarts", asy
       policy: { ...policy, pinned: false, expire: "both" },
     });
     const root = (id: string) => path.join(directory, "sessions", id);
+    const protectedZip = path.join(directory, "encrypted.zip");
+    await writeFile(path.join(directory, "secret.txt"), bytes);
+    await runCommandCapture(path7za, ["a", "-tzip", "-p", protectedZip, "secret.txt"], {
+      cwd: directory,
+      stdin: "unlock\nunlock\n",
+    });
+    const locked = await upload(api.apiOrigin(), "encrypted.zip", await readFile(protectedZip));
+    const lockedStatus = async () => (await get(locked.id))?.status;
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_selection");
+    await selectAllZipFiles(api.client, locked.id);
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_password");
+    await api.client.jobs.password({ id: locked.id, password: "unlock" });
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("ready");
+    await api.client.storage.save({
+      ...(await session(locked.id)),
+      policy: { ...policy, expire: "extracted", pinned: false },
+    });
     const other = path.join(root(expired.id), "unrelated.txt");
     await writeFile(other, "keep");
     await api.restart();
     expect(await get(expired.id)).toBeUndefined();
+    expect(await lockedStatus()).toBe("cancelled");
+    await expect(readdir(path.join(root(locked.id), "extracted"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    expect(await readFile(path.join(root(locked.id), "source", locked.name))).toEqual(
+      await readFile(protectedZip),
+    );
     expect(await api.client.storage.get(remote)).toMatchObject({
       originalExpired: true,
       originalsBytes: 0,

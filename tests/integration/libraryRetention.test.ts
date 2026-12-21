@@ -1,3 +1,5 @@
+import { libraryDigest } from "../../server/application/sessions/libraryFiles.js";
+import { listExtractedEntries } from "../../server/infrastructure/archive/listExtractedEntries.js";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -31,6 +33,10 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
     session.jobId = job.id;
     session.retained = true;
     job.sessionId = session.id;
+    job.publishedDigest = await libraryDigest(
+      job.extractDir,
+      await listExtractedEntries(job.extractDir),
+    );
     job.status = "ready";
     job.phase = "ready";
     job.library = { name: "My notes", pinned: false, expire: "original", expiresAt: 1 };
@@ -85,8 +91,12 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
     await sweep();
     expect(await readFile(job.zipPath, "utf8")).toBe("changed");
     await writeFile(job.zipPath, "safe");
+    await writeFile(published, "evil");
     await sweep();
-    expect(failure).toHaveBeenCalledTimes(2);
+    expect(await readFile(job.zipPath, "utf8")).toBe("safe");
+    await writeFile(published, "safe");
+    await sweep();
+    expect(failure).toHaveBeenCalledTimes(3);
     await expect(readFile(job.zipPath)).rejects.toMatchObject({ code: "ENOENT" });
     expect(await readFile(published, "utf8")).toBe("safe");
     sessions.clear();
