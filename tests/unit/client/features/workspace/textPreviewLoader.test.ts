@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { loadTextPreview } from "../../../../../client/src/features/workspace/textPreviewLoader";
 import type { TextPreviewChunk } from "../../../../../shared/contracts";
 
@@ -47,15 +47,18 @@ describe("text preview loading", () => {
   it("evicts least recently read entries by retained string bytes, including keys", async () => {
     const options = params();
     const large = { ...chunk, text: "a".repeat(131072), nextOffset: 131072, totalBytes: 131072 };
-    for (let i = 0; i < 12; i++)
-      await loadTextPreview({
-        ...options,
-        cacheKey: `file${i}`,
-        request: () => Promise.resolve(Response.json(large)),
-      });
+    const request = vi.fn(() => Promise.resolve(Response.json(large)));
+    const read = (cacheKey: string) => loadTextPreview({ ...options, cacheKey, request });
+    // Seven chunks fit. Touch the oldest before the eighth forces eviction.
+    for (let i = 0; i < 7; i++) await read("file" + String(i));
+    await read("file0");
+    await read("file7");
+    await read("file0");
+    await read("file7");
+    expect(request).toHaveBeenCalledTimes(8);
+    await read("file1");
+    expect(request).toHaveBeenCalledTimes(9);
     expect(options.cache.size).toBeLessThan(9);
-    expect([...options.cache.keys()].some((key) => key.startsWith("file0:"))).toBe(false);
-    expect([...options.cache.keys()].some((key) => key.startsWith("file11:"))).toBe(true);
   });
 
   it("never repopulates a cleared cache after cancellation", async () => {
@@ -78,7 +81,7 @@ describe("text preview loading", () => {
     new Response("failed", { status: 500 }),
     Response.json({ ...chunk, nextOffset: 900000 }),
     Response.json({ ...chunk, text: "a".repeat(131073) }),
-    new Response("x".repeat(1100000)),
+    new Response(" ".repeat(1100000) + JSON.stringify(chunk)),
   ])("rejects failed, oversized or invalid responses", async (response) => {
     await expect(
       loadTextPreview({ ...params(), request: () => Promise.resolve(response) }),

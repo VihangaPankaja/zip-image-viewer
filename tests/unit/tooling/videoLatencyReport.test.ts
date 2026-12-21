@@ -3,7 +3,7 @@ import {
   renderVideoLatencyReport,
   summarizeVideoLatency,
   type VideoLatencySample,
-} from "../benchmarks/videoLatencyReport.js";
+} from "../../benchmarks/videoLatencyReport.js";
 
 const samples: VideoLatencySample[] = [
   {

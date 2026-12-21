@@ -215,13 +215,30 @@ test("switches HLS quality and resumes real playback after reopening", async ({
       .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
       .toBeGreaterThan(0.5);
     await video.evaluate((element: HTMLVideoElement) => element.pause());
+    await page.getByLabel("Subtitle file", { exact: true }).setInputFiles({
+      name: "seek.vtt",
+      mimeType: "text/vtt",
+      buffer: Buffer.from("WEBVTT\n\n00:00:05.000 --> 00:00:15.000\nAfter the seek\n"),
+    });
+    const seek = page.getByRole("slider", { name: "Seek video" });
+    await seek.press("Home");
+    for (let i = 0; i < 3; i++) await seek.press("PageUp");
+    const activeCaptions = () =>
+      video.evaluate((element: HTMLVideoElement) =>
+        Array.from(element.textTracks)
+          .filter((track) => track.mode === "showing")
+          .flatMap((track) => Array.from(track.activeCues ?? [], (cue) => (cue as VTTCue).text)),
+      );
+    await expect.poll(activeCaptions).toEqual(["After the seek"]);
     const before = await video.evaluate((element: HTMLVideoElement) => element.currentTime);
-    await page
-      .getByRole("combobox", { name: "Quality", exact: true })
-      .selectOption({ label: "720p" });
-    await page
-      .getByRole("combobox", { name: "Quality", exact: true })
-      .selectOption({ label: "Auto" });
+    expect(before).toBeCloseTo(Number(await seek.inputValue()), 1);
+    const quality = page.getByRole("combobox", { name: "Quality", exact: true });
+    await quality.selectOption({ label: "720p" });
+    await expect(quality).toHaveValue("720p");
+    await expect(video).toHaveJSProperty("paused", true);
+    await expect(video).toHaveJSProperty("currentTime", before);
+    await expect.poll(activeCaptions).toEqual(["After the seek"]);
+    await quality.selectOption({ label: "Auto" });
     await expect(page.getByText(/Auto · (360|720)p playback/)).toBeVisible({
       timeout: 20_000,
     });
@@ -229,6 +246,7 @@ test("switches HLS quality and resumes real playback after reopening", async ({
       time: element.currentTime,
       paused: element.paused,
     }));
+    await expect.poll(activeCaptions).toEqual(["After the seek"]);
     expect(after.paused).toBe(true);
     expect(Math.abs(after.time - before)).toBeLessThan(0.5);
     expect(masterRequests).toBe(1);
@@ -241,7 +259,9 @@ test("switches HLS quality and resumes real playback after reopening", async ({
     await expect(diagnostics).toContainText("Buffer");
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.getByRole("button", { name: "Copy diagnostic report" }).click();
-    await expect(page.getByRole("status")).toHaveText("Report copied");
+    await expect(page.getByRole("status").filter({ hasText: "Report copied" })).toHaveText(
+      "Report copied",
+    );
     const report = await page.evaluate(() => navigator.clipboard.readText());
     expect(JSON.parse(report)).toMatchObject({ mode: "HLS.js" });
     expect(report).not.toContain(filePath);
