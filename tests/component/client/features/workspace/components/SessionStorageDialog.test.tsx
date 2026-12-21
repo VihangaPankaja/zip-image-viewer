@@ -52,9 +52,9 @@ function setup() {
 
 it("shows separate byte totals and refreshes after pinning and clearing only cache", async () => {
   const { user } = setup();
-  await screen.findByText("50 MB");
-  expect(screen.getByText("2.0 MB")).toBeVisible();
-  expect(screen.getByText("12 MB")).toBeVisible();
+  await screen.findByText("50 MiB");
+  expect(screen.getByText("2.0 MiB")).toBeVisible();
+  expect(screen.getByText("12 MiB")).toBeVisible();
   api.get.mockResolvedValue({ ...initial, pinned: true });
   await user.click(screen.getByRole("checkbox", { name: "Keep until the server stops" }));
   await screen.findByText("Session kept until the server stops.");
@@ -67,8 +67,8 @@ it("shows separate byte totals and refreshes after pinning and clearing only cac
   });
   await user.click(screen.getByRole("button", { name: "Clear preview & transcode cache" }));
   await screen.findByText("Cache cleared. Original files kept.");
-  expect(screen.getByText("50 MB")).toBeVisible();
-  expect(screen.getAllByText("0 B")).toHaveLength(2);
+  expect(screen.getAllByText("50 MiB")).toHaveLength(2);
+  expect(screen.getAllByText("0 B")).toHaveLength(3);
   expect(api.remove).not.toHaveBeenCalled();
 });
 
@@ -92,7 +92,7 @@ it("keeps failed deletion and active-media cleanup errors recoverable", async ()
   api.clear.mockRejectedValue(new Error("Media is active."));
   api.remove.mockRejectedValue(new Error("Download is running."));
   const { user, onDeleted } = setup();
-  await screen.findByText("50 MB");
+  await screen.findByText("50 MiB");
   await user.click(screen.getByRole("button", { name: "Clear preview & transcode cache" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Media is active.");
   await user.click(screen.getByRole("button", { name: "Delete session files…" }));

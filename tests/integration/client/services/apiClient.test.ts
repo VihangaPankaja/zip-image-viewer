@@ -18,9 +18,17 @@ describe("fetchJson", () => {
         ),
       ),
     );
-    await expect(fetchJson<{ ok: boolean }>("/api/test")).resolves.toEqual({
+    await expect(fetchJson("/api/test")).resolves.toEqual({
       ok: true,
     });
+  });
+
+  it("does not turn invalid success JSON into an empty object", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response("{"))),
+    );
+    await expect(fetchJson("/api/test")).rejects.toThrow();
   });
 
   it("uses a structured API error message", async () => {

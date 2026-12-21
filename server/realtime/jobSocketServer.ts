@@ -1,3 +1,4 @@
+import { jobPayloadSchema } from "../../shared/contracts.js";
 import type { Server } from "node:http";
 import { WebSocketServer } from "ws";
 import type { SessionJob } from "../domain/models.js";
@@ -29,8 +30,13 @@ export function attachJobWebSocketServer(
       return;
     }
 
+    const snapshot = sanitizeJob(job);
+    if (!jobPayloadSchema.safeParse(snapshot).success) {
+      socket.close(1011, "invalid-update");
+      return;
+    }
     job.socketSubscribers.add(socket);
-    socket.send(JSON.stringify({ type: "snapshot", job: sanitizeJob(job) }));
+    socket.send(JSON.stringify({ type: "snapshot", job: snapshot }));
 
     socket.on("close", () => {
       job.socketSubscribers.delete(socket);

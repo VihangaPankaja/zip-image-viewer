@@ -93,7 +93,7 @@ async function requestSession(
     const response = await fetch(`/api/sessions/${sessionId}/tree`);
     const raw: unknown = await response.json().catch(() => ({}));
     const parsed = sessionPayloadSchema.safeParse(raw);
-    if (response.ok && parsed.success) {
+    if (response.ok && parsed.success && parsed.data.id === sessionId) {
       applySession(params, parsed.data, nextUrl, previousSessionId);
       return parsed.data;
     }
@@ -115,7 +115,7 @@ function applySession(
   params.latestSessionIdRef.current = payload.id || "";
   params.setSession(payload);
   params.setZipUrl(nextUrl);
-  params.setSelectedPath(payload.firstFilePath || payload.tree?.path || payload.id || "");
+  params.setSelectedPath(payload.firstFilePath || payload.tree.path || payload.id || "");
   params.resetTextPreview();
   params.resetSelectedImageSrc();
   params.setOversizePrompt(null);

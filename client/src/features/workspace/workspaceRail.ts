@@ -34,12 +34,7 @@ export function buildWorkspaceRailItems(
     const file = livePreviewFiles(job).find(({ id }) => id === preview.fileId);
     const id = owners.get(job.id) || job.sessionId || job.id;
     if (!file || items.has(id)) continue;
-    const progress = buildWorkspaceProgress({
-      percent: job.percent,
-      downloadedBytes: job.downloadedBytes,
-      reportedSize: job.reportedSize,
-      phase: job.phase,
-    });
+    const progress = buildWorkspaceProgress(job);
     items.set(id, {
       detail: `${progress.visualPercent} · ${progress.transfer}`,
       id,

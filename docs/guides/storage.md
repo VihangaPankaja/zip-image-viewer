@@ -71,3 +71,17 @@ previously published library independently of the pending request.
    [`/app/sessions`](../reference/deployment.md).
 3. Start the server and wait for `/health` to report `ready: true`. Open a
    retained session and check a file before discarding the old copy.
+
+## Reading disk estimates
+
+ZIP selection estimates the space for the retained source, the expanded files
+you keep or select, and the full shared media cache budget. The budget is a
+server-wide allowance. Adding estimates from multiple ZIPs would count it
+more than once. During extraction, staging needs space for the complete new
+selection while the previous output remains available.
+
+Session storage measures originals (including retained sources and extracted
+files) plus derived media. Reservations on the same volume are shown separately
+because they can overlap files already written. The free space margin stays
+unused. Network ETA covers only the transfer. Indexing, extraction and media
+preparation take additional time.

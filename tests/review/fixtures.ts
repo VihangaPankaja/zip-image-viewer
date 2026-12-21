@@ -130,7 +130,7 @@ export function reviewJobs() {
   const common = {
     torrentFiles: [],
     sourcePreference: "auto",
-    phase: "download",
+    phase: "downloading",
     retryCount: 0,
     maxRetries: 3,
     threadMode: "auto",
@@ -141,10 +141,10 @@ export function reviewJobs() {
   return [
     {
       ...common,
-      id: "http-review",
+      id: "00000000-0000-4000-8000-000000000010",
       url: "https://downloads.example.com/coastal-photography-collection.zip",
       sourceKind: "http",
-      status: "running",
+      status: "downloading",
       percent: 62,
       queuePosition: 0,
       canPause: true,
@@ -156,10 +156,10 @@ export function reviewJobs() {
     },
     {
       ...common,
-      id: "torrent-review",
+      id: "00000000-0000-4000-8000-000000000011",
       url: "magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&dn=Open%20film%20collection",
       sourceKind: "torrent",
-      status: "running",
+      status: "downloading",
       percent: 38,
       queuePosition: 1,
       canPause: true,
@@ -174,10 +174,11 @@ export function reviewJobs() {
     },
     {
       ...common,
-      id: "paused-review",
+      id: "00000000-0000-4000-8000-000000000012",
       url: "https://downloads.example.com/field-recordings.zip",
       sourceKind: "http",
       status: "paused",
+      phase: "paused",
       percent: 24,
       queuePosition: 2,
       downloadedBytes: 24000000,
@@ -186,15 +187,16 @@ export function reviewJobs() {
     },
     {
       ...common,
-      id: "error-review",
+      id: "00000000-0000-4000-8000-000000000013",
       url: "https://downloads.example.com/a-very-long-archive-title-that-demonstrates-content-overflow-and-safe-action-placement.zip",
       sourceKind: "http",
       status: "error",
+      phase: "error",
       percent: 0,
       queuePosition: 3,
       message: "The server stopped responding. Retry to continue.",
     },
-  ];
+  ].map((job) => jobSchema.parse(job));
 }
 
 export function reviewTorrentJob(): Job {
@@ -278,11 +280,16 @@ export const reviewSubtitles = {
 
 export async function installReviewFixtures(page: Page) {
   const state = {
-    jobs: [] as (ReturnType<typeof reviewJobs>[number] | Job)[],
+    jobs: [] as Job[],
     selectedFileIds: [] as string[],
     earlyVideo: "ready" as "ready" | "download-first" | "error",
     torrentLimits: { downloadBytesPerSec: 0, uploadBytesPerSec: 0 },
     storage: {
+      disk: {
+        reservedBytes: 8 * 1024 ** 2,
+        headroomBytes: 64 * 1024 ** 2,
+        mediaBudgetBytes: 1024 ** 3,
+      },
       originalsBytes: 52428800,
       previewsBytes: 2097152,
       transcodesBytes: 12582912,
@@ -299,12 +306,12 @@ export async function installReviewFixtures(page: Page) {
         json: { pinned: boolean };
       };
       state.storage.pinned = payload.json.pinned;
-      return route.fulfill({ json: { json: null } });
+      return route.fulfill({ json: {} });
     }
     if (endpoint.endsWith("storage/clear")) {
       state.storage.previewsBytes = 0;
       state.storage.transcodesBytes = 0;
-      return route.fulfill({ json: { json: null } });
+      return route.fulfill({ json: {} });
     }
     if (endpoint.endsWith("torrentLimits/get") || endpoint.endsWith("torrentLimits/update")) {
       if (endpoint.endsWith("torrentLimits/update")) {
@@ -410,7 +417,7 @@ export async function installReviewFixtures(page: Page) {
               },
             ],
           }
-        : { maxConcurrent: 2 };
+        : { activeCount: 0, maxConcurrent: 2 };
     return route.fulfill({ json: { json } });
   });
   await page.route("**/api/**", async (route) => {

@@ -42,7 +42,7 @@ function useVideoHlsStatus(
     let cancelled = false;
     const url = `/api/sessions/${sessionId}/video/hls/status?${new URLSearchParams({ path })}`;
     const refresh = () => {
-      void fetchJson<unknown>(url).then(
+      void fetchJson(url).then(
         (result) => {
           if (cancelled) return;
           const parsed = videoHlsStatusSchema.safeParse(result);

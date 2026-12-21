@@ -31,7 +31,9 @@ and import runtime schemas directly from shared modules. Importing the server
 router into client code can pull Node.js dependencies into the browser bundle.
 
 **At runtime**, treat external data as `unknown` until validation succeeds.
-A TypeScript return type cannot check incoming JSON. For example, the
+The RPC link uses the shared contract to validate responses before they reach
+TanStack Query. HTTP session trees, polling responses and WebSocket job updates
+also pass through shared schemas. SSE progress carries the same job data as polling. For example, the
 [local import workflow](../../server/application/jobs/localImports.ts) calls
 `localImportInputSchema.safeParse` on request metadata. The
 [upload client](../../client/src/services/localImports.ts) checks the job
