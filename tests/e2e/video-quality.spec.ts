@@ -75,6 +75,10 @@ test("switches HLS quality and resumes real playback after reopening", async ({
   test.skip(browserName !== "chromium");
   test.setTimeout(120_000);
   const root = await mkdtemp(path.join(tmpdir(), "ziv-quality-e2e-"));
+  let releaseSegments = () => {};
+  const manualSelection = new Promise<void>((resolve) => {
+    releaseSegments = resolve;
+  });
   try {
     await Promise.all(
       [360, 720].map((height) => encode(path.join(root, `${String(height)}p`), height)),
@@ -186,6 +190,8 @@ test("switches HLS quality and resumes real playback after reopening", async ({
         });
       } else if (resource === "segment") {
         const index = url.searchParams.get("index") ?? "";
+        // Leave segments from 12 seconds onward unbuffered until the player has a manual level.
+        if (Number(index) >= 6) await manualSelection;
         await route.fulfill({
           path: path.join(directory, `segment_${index.padStart(6, "0")}.m4s`),
           contentType: "video/iso.segment",
@@ -218,7 +224,7 @@ test("switches HLS quality and resumes real playback after reopening", async ({
     await page.getByLabel("Subtitle file", { exact: true }).setInputFiles({
       name: "seek.vtt",
       mimeType: "text/vtt",
-      buffer: Buffer.from("WEBVTT\n\n00:00:05.000 --> 00:00:15.000\nAfter the seek\n"),
+      buffer: Buffer.from("WEBVTT\n\n00:00:05.000 --> 00:00:25.000\nAfter the seek\n"),
     });
     const seek = page.getByRole("slider", { name: "Seek video" });
     await seek.press("Home");
@@ -233,10 +239,33 @@ test("switches HLS quality and resumes real playback after reopening", async ({
     const before = await video.evaluate((element: HTMLVideoElement) => element.currentTime);
     expect(before).toBeCloseTo(Number(await seek.inputValue()), 1);
     const quality = page.getByRole("combobox", { name: "Quality", exact: true });
-    await quality.selectOption({ label: "720p" });
-    await expect(quality).toHaveValue("720p");
+    await expect(video).toHaveJSProperty("seeking", false);
+    const initialHeight = await video.evaluate((element: HTMLVideoElement) => element.videoHeight);
+    expect([360, 720]).toContain(initialHeight);
+    const targetHeight = initialHeight === 720 ? 360 : 720;
+    await quality.selectOption({ label: String(targetHeight) + "p" });
+    releaseSegments();
     await expect(video).toHaveJSProperty("paused", true);
     await expect(video).toHaveJSProperty("currentTime", before);
+    await expect.poll(activeCaptions).toEqual(["After the seek"]);
+    // HLS.js keeps buffered frames. Play into the next rendition before returning to Auto.
+    await video.evaluate((element: HTMLVideoElement) => element.play());
+    await expect
+      .poll(
+        () =>
+          video.evaluate((element: HTMLVideoElement) =>
+            element.currentTime >= 14 ? element.videoHeight : 0,
+          ),
+        { timeout: 15_000 },
+      )
+      .toBe(targetHeight);
+    const switched = await video.evaluate((element: HTMLVideoElement) => {
+      const state = { time: element.currentTime, paused: element.paused };
+      element.pause();
+      return state;
+    });
+    expect(switched.paused).toBe(false);
+    expect(switched.time).toBeGreaterThan(before);
     await expect.poll(activeCaptions).toEqual(["After the seek"]);
     await quality.selectOption({ label: "Auto" });
     await expect(page.getByText(/Auto · (360|720)p playback/)).toBeVisible({
@@ -248,7 +277,7 @@ test("switches HLS quality and resumes real playback after reopening", async ({
     }));
     await expect.poll(activeCaptions).toEqual(["After the seek"]);
     expect(after.paused).toBe(true);
-    expect(Math.abs(after.time - before)).toBeLessThan(0.5);
+    expect(Math.abs(after.time - switched.time)).toBeLessThan(0.5);
     expect(masterRequests).toBe(1);
 
     await page.getByText("Playback diagnostics").click();
@@ -382,6 +411,7 @@ test("switches HLS quality and resumes real playback after reopening", async ({
       path: testInfo.outputPath("player-mobile-diagnostics.png"),
     });
   } finally {
+    releaseSegments();
     await page.unrouteAll({ behavior: "wait" });
     await rm(root, { recursive: true, force: true });
   }
