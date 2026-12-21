@@ -92,6 +92,24 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
                 <dt>Transcodes & remuxes</dt>
                 <dd>{formatTransferBytes(data.transcodesBytes)}</dd>
               </div>
+              <div>
+                <dt>Derived media total</dt>
+                <dd>{formatTransferBytes(data.previewsBytes + data.transcodesBytes)}</dd>
+              </div>
+              <div>
+                <dt>Session total</dt>
+                <dd>
+                  {formatTransferBytes(
+                    data.originalsBytes + data.previewsBytes + data.transcodesBytes,
+                  )}
+                </dd>
+              </div>
+              {data.disk && (
+                <div>
+                  <dt>Reserved on volume (separate)</dt>
+                  <dd>{formatTransferBytes(data.disk.reservedBytes)}</dd>
+                </div>
+              )}
             </dl>
             <StorageRetention data={data} actions={actions} />
             <button

@@ -42,6 +42,8 @@ function job(overrides: Partial<Job> = {}): Job {
     url: "https://example.com/photos.zip",
     status: "downloading",
     phase: "downloading",
+    reportedSize: 100,
+    downloadedBytes: 42,
     percent: 42,
     canPause: true,
     queuePosition: 0,
@@ -96,7 +98,7 @@ describe("DownloadManager", () => {
       expect(screen.getByText("1 / 3 files")).toBeVisible();
       expect(screen.getByText("album/a-very-long-filename.txt")).toBeVisible();
       expect(screen.queryByText("Speed")).not.toBeInTheDocument();
-      expect(screen.queryByText("ETA")).not.toBeInTheDocument();
+      expect(screen.queryByText("Network ETA")).not.toBeInTheDocument();
       const progress = screen.getByRole("progressbar");
       if (totalExpandedBytes === null) expect(progress).not.toHaveAttribute("value");
       else expect(progress).toHaveAttribute("value", "25");
