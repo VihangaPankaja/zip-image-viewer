@@ -25,17 +25,17 @@ jobs:
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
-      - name: Use HTTPS for Ubuntu packages
-        run: sudo sed -Ei 's|https?://(azure\.)?archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
-      - run: vp exec playwright install --with-deps chromium
       - name: Explore and replay once
         timeout-minutes: 6
+        env:
+          # Use Ubuntu's installed Chrome with its sandbox policy.
+          CHROME: /usr/bin/google-chrome
         shell: bash
         run: |
           mkdir -p test-results
           report=test-results/bombadil.md
-          chrome=$(node -p "require('@playwright/test').chromium.executablePath()")
-          echo "Commit $GITHUB_SHA · $("$chrome" --version)" > "$report"
+          version=$("$CHROME" --version)
+          echo "Commit $GITHUB_SHA · $version" | tee "$report"
           failed=0
           measure() {
             local phase=$1 start=$SECONDS result=passed
