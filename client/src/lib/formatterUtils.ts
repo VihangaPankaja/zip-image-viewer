@@ -6,7 +6,7 @@ export function formatBytes(value: number): string {
 export function formatTransferBytes(value: number): string {
   if (!Number.isFinite(value) || value < 0) return "--";
   if (value === 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let size = value;
   let unitIndex = 0;
   while (size >= 1024 && unitIndex < units.length - 1) {
