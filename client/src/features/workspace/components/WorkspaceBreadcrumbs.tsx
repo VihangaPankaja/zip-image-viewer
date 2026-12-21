@@ -33,8 +33,8 @@ export function WorkspaceBreadcrumbs({ controller }: { controller: WorkspacePage
           {parent.name}
         </button>
       ))}
-      <span aria-current="location" title={state.session?.tree?.name}>
-        {state.session?.tree?.name || "Preview"}
+      <span aria-current="location" title={state.session?.tree.name}>
+        {state.session?.tree.name || "Preview"}
       </span>
     </nav>
   );

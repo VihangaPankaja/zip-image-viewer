@@ -119,14 +119,14 @@ test("theme override and settings persist while dialogs contain keyboard focus",
 }) => {
   let maxConcurrent = 2;
   await page.route("**/rpc/scheduler/get", (route) =>
-    route.fulfill({ json: { json: { maxConcurrent } } }),
+    route.fulfill({ json: { json: { activeCount: 0, maxConcurrent } } }),
   );
   await page.route("**/rpc/scheduler/update", async (route) => {
     const body = route.request().postDataJSON() as {
       json: { maxConcurrent: number };
     };
     maxConcurrent = body.json.maxConcurrent;
-    await route.fulfill({ json: { json: { maxConcurrent } } });
+    await route.fulfill({ json: { json: { activeCount: 0, maxConcurrent } } });
   });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
@@ -172,14 +172,14 @@ test("theme override and settings persist while dialogs contain keyboard focus",
 test("long transfer names, statistics, and actions fit in both themes", async ({
   page,
 }, testInfo) => {
-  const items = ["running", "awaiting_confirmation", "error"].map((status, index) => ({
+  const items = ["downloading", "awaiting_confirmation", "error"].map((status, index) => ({
     id: `00000000-0000-4000-8000-00000000000${String(index + 1)}`,
     url: `https://downloads.example.com/${"archive-with-a-long-name-".repeat(12)}${String(index)}.zip`,
     torrentFiles: [],
     sourceKind: "http",
     sourcePreference: "auto",
     status,
-    phase: "download",
+    phase: status === "awaiting_confirmation" ? "confirm" : status,
     percent: index === 0 ? 42 : null,
     queuePosition: index,
     canPause: index === 0,

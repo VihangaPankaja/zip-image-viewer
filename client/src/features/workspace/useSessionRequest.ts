@@ -1,5 +1,6 @@
 import { useCallback, type Dispatch, type SetStateAction, type SubmitEvent } from "react";
 import { jobPayloadSchema, type JobPayload, type OversizePrompt } from "./sessionSchemas";
+import { sessionRequestErrorSchema } from "../../../../shared/contracts";
 import type { JobTransport } from "./useJobTransport";
 
 type SessionRequestContext = Pick<
@@ -36,14 +37,18 @@ async function loadSessionRequest(
         downloadSettings: context.downloadSettings,
       }),
     });
-    const parsed = jobPayloadSchema.safeParse(await response.json());
-    const payload = parsed.success ? parsed.data : null;
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || "Could not open file URL.");
+    const raw: unknown = await response.json();
+    if (!response.ok) {
+      const error = sessionRequestErrorSchema.safeParse(raw).data?.error;
+      throw new Error(
+        (typeof error === "string" ? error : error?.message) || "Could not open file URL.",
+      );
     }
-    context.latestJobIdRef.current = payload.id ?? "";
+    const payload = jobPayloadSchema.safeParse(raw).data;
+    if (!payload) throw new Error("Could not open file URL.");
+    context.latestJobIdRef.current = payload.id;
     context.setActiveJob(payload);
-    context.attachJobEvents(payload.id ?? "", url);
+    context.attachJobEvents(payload.id, url);
   } catch (error) {
     context.setError(error instanceof Error ? error.message : "Could not open file URL.");
     context.latestJobIdRef.current = "";

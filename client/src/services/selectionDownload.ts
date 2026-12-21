@@ -11,7 +11,7 @@ export async function planSelectionDownload(
   signal: AbortSignal,
 ) {
   return selectionExportPlanSchema.parse(
-    await fetchJson<unknown>(`/api/sessions/${encodeURIComponent(sessionId)}/export/plan`, {
+    await fetchJson(`/api/sessions/${encodeURIComponent(sessionId)}/export/plan`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(selectionExportInputSchema.parse({ paths })),

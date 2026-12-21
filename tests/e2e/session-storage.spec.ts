@@ -65,7 +65,7 @@ test("storage supports narrow-screen keyboard cleanup, pinning and deliberate de
         },
       });
     deleted = true;
-    return route.fulfill({ json: { json: null } });
+    return route.fulfill({ json: {} });
   });
   await dialog.getByRole("button", { name: "Delete session files…" }).click();
   expect(deleted).toBe(false);
