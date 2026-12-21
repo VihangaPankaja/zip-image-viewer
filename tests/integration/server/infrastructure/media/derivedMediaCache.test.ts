@@ -205,3 +205,15 @@ it("honors a rendition registered after a sweep starts", async () => {
   expect(await readFile(segment, "utf8")).toBe("123456");
   expect(rendition.status).toBe("running");
 });
+
+it("protects pinned generated media from automatic eviction until explicitly cleared", async () => {
+  const item = await session("pinned");
+  item.pinned = true;
+  const file = path.join(item.workspaceDir, "previews", "image.jpg");
+  await cachedFile(file, "preview", 60000);
+  const cache = createDerivedMediaCache(new Map([[item.id, item]]), new Map(), 0);
+  await cache.enforce();
+  expect(await readFile(file, "utf8")).toBe("preview");
+  await cache.clear(item);
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+});

@@ -1,3 +1,4 @@
+import { ApplicationError } from "../domain/models.js";
 import type { Session, SessionJob, VideoTranscodeEntry } from "../domain/models.js";
 import type { createJobManager } from "../application/jobs/jobManager.js";
 import type { createSessionJobQueue } from "../application/jobs/sessionJobQueue.js";
@@ -24,6 +25,8 @@ export function createRuntimeJobActions(
     const owningJob = [...jobs.values(), ...queue.getOrderedJobs()].find(
       (job) => job.sessionId === id,
     );
+    if (owningJob?.expiring)
+      throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
     if (owningJob && !["expired", "shutdown", "viewer"].includes(reason)) {
       await assertHttpWorkspace(owningJob);
       // Reject deletion while a worker is still using the files.
@@ -64,6 +67,12 @@ function retrySessionJob(
   manager: ReturnType<typeof createJobManager>,
   queue: ReturnType<typeof createSessionJobQueue>,
 ): SessionJob {
+  if (previous.extractedDigest)
+    throw new ApplicationError(
+      "CONFLICT",
+      "The original expired. Restore a backup to recover these files.",
+      409,
+    );
   const retainedSource =
     previous.archive ||
     previous.torrentArchivePath ||

@@ -122,6 +122,7 @@ class JobManager {
 
   sanitizeJob = (job: SessionJob) => {
     return {
+      libraryName: job.library?.name,
       volumes: job.volumes,
       passwordProtected: job.passwordProtected,
       id: job.id,

@@ -10,6 +10,7 @@ import {
   type SessionSummary,
   type VideoQualities,
   type VideoQualitiesInput,
+  type LibraryPolicy,
   type SessionStorage,
   type ArchiveManifest,
   type PageDiscovery,
@@ -45,6 +46,7 @@ export type ServerRpcDependencies = {
     select: (_id: string, _fingerprint: string, _fileIds: string[]) => Promise<Job>;
   };
   storage: {
+    save: (_id: string, _policy: LibraryPolicy) => void;
     get: (_id: string) => Promise<SessionStorage>;
     clear: (_id: string) => Promise<void>;
     pin: (_id: string, _pinned: boolean) => void;
@@ -185,6 +187,9 @@ function createStorageRouter(deps: ServerRpcDependencies["storage"]) {
   const contract = implement(serverContract.storage);
   return contract.router({
     get: contract.get.handler(({ input }) => applicationResult(() => deps.get(input.id))),
+    save: contract.save.handler(({ input }) =>
+      applicationResult(() => deps.save(input.id, input.policy)),
+    ),
     clear: contract.clear.handler(({ input }) => applicationResult(() => deps.clear(input.id))),
     pin: contract.pin.handler(({ input }) =>
       applicationResult(() => deps.pin(input.id, input.pinned)),

@@ -20,7 +20,7 @@ async function withRuntime(
   const sessions = new Map<string, Session>();
   const manager = createJobManager(jobs, vi.fn());
   const app = createRuntimeApp({
-    storage: { get: vi.fn(), clear: vi.fn(), pin: vi.fn() },
+    storage: { save: vi.fn(), get: vi.fn(), clear: vi.fn(), pin: vi.fn() },
     videoQualities: vi.fn(),
     metrics: { getSessionCount: () => 0, getJobCount: () => jobs.size },
     distDir: path.resolve("dist"),

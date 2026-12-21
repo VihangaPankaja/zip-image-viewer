@@ -707,6 +707,35 @@
 .storage-dialog {
   overflow: auto;
 }
+.library-settings {
+  display: grid;
+  gap: 10px;
+  border-block: 1px solid var(--workspace-divider);
+  padding-block: 16px;
+  min-width: 0;
+}
+.library-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+.library-settings label:where(:not(.storage-pin)) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.library-settings input:where(:not([type="checkbox"])),
+.library-settings select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding-inline: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+}
 .storage-dialog-content {
   padding: 20px;
   display: grid;

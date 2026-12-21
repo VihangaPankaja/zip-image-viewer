@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  libraryPolicySchema,
   jobSchema,
   httpDownloadStateSchema,
   zipSelectionSchema,
@@ -13,6 +14,11 @@ import { sanitizeEntryPath } from "../infrastructure/runtime/runtimePrimitives.j
 import type { SessionJob } from "../domain/models.js";
 
 const retainedHttpJobSchema = jobSchema.extend({
+  library: libraryPolicySchema.optional(),
+  extractedDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   localSource: localSourceSchema.optional(),
   volumeSources: archiveVolumeSourcesSchema.optional(),
   downloadOptions: z.unknown(),
@@ -27,15 +33,14 @@ export function createRetainedTorrentStore(directory: string) {
   const database = new DatabaseSync(filename);
   chmodSync(filename, 0o600);
   database.exec(`
+    CREATE TABLE IF NOT EXISTS http_downloads (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS torrents (
       id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, metadata BLOB
     );
   `);
-  database.exec(
-    "CREATE TABLE IF NOT EXISTS http_downloads (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL)",
-  );
+
   const saveHttp = database.prepare(
     "INSERT INTO http_downloads VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET snapshot = excluded.snapshot",
   );
@@ -45,8 +50,10 @@ export function createRetainedTorrentStore(directory: string) {
   const remove = database.prepare("DELETE FROM torrents WHERE id = ?");
   return {
     directory,
-    save(job: SessionJob) {
+    save: (job: SessionJob) => {
       const snapshot = {
+        library: job.library,
+        extractedDigest: job.extractedDigest,
         volumeSources: job.volumeSources,
         localSource: job.localSource,
         ...jobSchema.parse(job),

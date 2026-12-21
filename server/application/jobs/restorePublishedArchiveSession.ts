@@ -66,6 +66,10 @@ export async function restorePublishedArchiveSession(
     job.archiveProcessingMs = (job.archiveProcessingMs ?? 0) + Date.now() - started;
     admit(entries);
     const session = createSession(job.workspaceDir, directory, source, entries);
+    if (job.library) {
+      session.tree.name = job.library.name;
+      session.pinned = job.library.pinned;
+    }
     session.id = job.sessionId;
     session.jobId = job.id;
     session.archiveProcessingMs = job.archiveProcessingMs ?? 0;

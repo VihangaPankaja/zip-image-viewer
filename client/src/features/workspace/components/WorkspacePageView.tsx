@@ -1,3 +1,4 @@
+import { workspaceRpcClient } from "../../../services/orpcClient";
 import { WorkspaceStatus, SidebarActions, sizeOfTree } from "./WorkspaceStatus";
 import { WorkspaceFiles, WorkspacePreview, WorkspaceMetadata } from "./WorkspacePanels";
 import { WorkspaceSettings } from "./WorkspaceSettings";
@@ -22,6 +23,9 @@ export function WorkspacePageView({ controller }: ViewProps) {
   const { queue, state } = controller;
   const [storageOpen, setStorageOpen] = useState(false);
   useWorkspaceNavigation(controller);
+  useViewerActivity(
+    state.activeView === "explore" ? (state.parents[0]?.sessionId ?? state.session?.id) : undefined,
+  );
   const sessionAvailable =
     !queue.sessionsLoaded ||
     controller.railItems.some(
@@ -85,6 +89,22 @@ export function WorkspacePageView({ controller }: ViewProps) {
       </div>
     </AudioPlayerProvider>
   );
+}
+
+function useViewerActivity(id?: string) {
+  useEffect(() => {
+    if (!id) return;
+    const touch = () => {
+      if (document.visibilityState === "visible")
+        void workspaceRpcClient.sessions.get({ id }).catch(() => undefined);
+    };
+    const timer = window.setInterval(touch, 15000);
+    document.addEventListener("visibilitychange", touch);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", touch);
+    };
+  }, [id]);
 }
 
 function WorkspaceTabPanels({ controller, onStorage }: ViewProps & { onStorage: () => void }) {

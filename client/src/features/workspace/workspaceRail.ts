@@ -24,7 +24,10 @@ export function buildWorkspaceRailItems(
     items.set(session.id, {
       detail: `${session.fileCount} files`,
       id: session.id,
-      label: session.firstFilePath || session.id,
+      label:
+        jobs.find((job) => job.id === session.jobId)?.libraryName ||
+        session.firstFilePath ||
+        session.id,
       state: "ready",
     });
   }

@@ -107,7 +107,12 @@ class DerivedMediaCache {
     for (const candidate of candidates) {
       if (total <= this.budgetBytes) break;
       if (this.sessions.get(candidate.session.id) !== candidate.session) continue;
-      if (this.active.has(candidate.session.id)) continue;
+      if (
+        candidate.session.pinned ||
+        candidate.session.expiring ||
+        this.active.has(candidate.session.id)
+      )
+        continue;
       if (this.evicting.has(candidate.session.id)) continue;
       const rendition = candidate.isTranscode
         ? findRendition(this.transcodes, candidate.path)
@@ -144,23 +149,35 @@ class DerivedMediaCache {
 
   storage = async (session: Session) => {
     const seen = new Set<string>();
+    let extractedBytes = 0;
     let originalsBytes = 0;
     let previewsBytes = 0;
     let transcodesBytes = 0;
-    for (const name of await readdir(session.workspaceDir)) {
+    const separate =
+      session.retained &&
+      session.jobId &&
+      session.extractDir === path.join(session.workspaceDir, "extracted");
+    const names = await readdir(session.workspaceDir);
+    for (const name of names.sort(
+      (a, b) => Number(a === "extracted") - Number(b === "extracted"),
+    )) {
       const { size } = await diskUsage(path.join(session.workspaceDir, name), seen);
       if (name === "video-transcodes" || name === "video-quality") transcodesBytes += size;
       else if (DERIVED_DIRS.some((directory) => directory === name)) previewsBytes += size;
+      else if (separate && name === "extracted") extractedBytes += size;
       else originalsBytes += size;
     }
-    return { originalsBytes, previewsBytes, transcodesBytes };
+    return {
+      originalsBytes,
+      previewsBytes,
+      transcodesBytes,
+      ...(separate ? { extractedBytes } : {}),
+    };
   };
 
-  clear = async (session: Session, onCleared?: () => void): Promise<void> => {
-    await this.pending;
-    while (this.evicting.has(session.id)) await this.evicting.get(session.id);
+  mediaActive = (session: Session) => {
     const entries = [...this.transcodes.values()].filter((entry) => entry.sessionId === session.id);
-    if (
+    return (
       this.active.has(session.id) ||
       this.preparing.has(session.id) ||
       entries.some((entry) =>
@@ -172,7 +189,12 @@ class DerivedMediaCache {
               Date.now() - rendition.lastAccessedAt < ACTIVE_PLAYBACK_MS),
         ),
       )
-    )
+    );
+  };
+  clear = async (session: Session, onCleared?: () => void): Promise<void> => {
+    await this.pending;
+    while (this.evicting.has(session.id)) await this.evicting.get(session.id);
+    if (this.mediaActive(session))
       throw new ApplicationError(
         "CONFLICT",
         "Media is active. Close playback and wait 30 seconds before clearing the cache.",

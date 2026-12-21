@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { Job } from "../../../../shared/contracts";
 
 export function downloadTitle(job: Job): string {
+  if (job.libraryName) return job.libraryName;
   if (job.localFile) return job.localFile.name;
   const url = new URL(job.url);
   return job.url.startsWith("magnet:")

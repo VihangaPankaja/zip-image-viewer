@@ -243,7 +243,12 @@ async function selectArchiveFiles(
   const item = state.jobs.get(jobId);
   if (!item) throw new ApplicationError("NOT_FOUND", "Job not found.", 404);
   const selection = await getZipSelection(item.job, fingerprint, fileIds);
-  if (state.jobs.get(jobId) !== item || !["awaiting_selection", "ready"].includes(item.job.status))
+  if (
+    item.job.expiring ||
+    item.job.extractedDigest ||
+    state.jobs.get(jobId) !== item ||
+    !["awaiting_selection", "ready"].includes(item.job.status)
+  )
     throw new ApplicationError(
       "CONFLICT",
       "Wait for this job to finish before selecting archive files.",

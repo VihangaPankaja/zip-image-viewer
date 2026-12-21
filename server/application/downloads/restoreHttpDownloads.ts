@@ -91,17 +91,25 @@ async function restoreLocalJob(
   }
 }
 
+function missingLibrary(): never {
+  throw new Error("Cannot restore a library without its original.");
+}
 export async function restoreHttpDownloads(
   store: RetainedTorrentStore,
   jobs: Map<string, SessionJob>,
   processJob: (_job: SessionJob, _confirmed: boolean) => Promise<void>,
   restorePublished: (_job: SessionJob) => Promise<void>,
+  restoreLibrary: (_job: SessionJob) => Promise<void> = missingLibrary,
 ) {
   for (const snapshot of store.readHttp()) {
     const job = hydrateHttpJob(snapshot, store.directory);
     jobs.set(job.id, job);
     try {
       await assertHttpWorkspace(job);
+      if (job.extractedDigest) {
+        await restoreLibrary(job);
+        continue;
+      }
       await restoreExtractionCancellation(job);
       if (job.sourceKind === "local") {
         await restoreLocalJob(job, processJob, restorePublished);

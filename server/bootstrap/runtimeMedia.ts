@@ -80,6 +80,7 @@ export function createRuntimeMedia(
   return {
     prepareRetainedSession: retainedPreparation(videoRuntime, sessions, ffmpegPath, logEvent),
     storage: cache.storage,
+    mediaActive: cache.mediaActive,
     clearMediaCache: (session: Session) =>
       cache.clear(session, () => videoRuntime.clearCachedMedia(session)),
     videoRuntime,

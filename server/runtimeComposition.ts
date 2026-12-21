@@ -1,3 +1,5 @@
+import { registerRequestLogging } from "./bootstrap/requestLogging.js";
+import { createLibrarySweep, restoreLibrary } from "./application/sessions/libraryRetention.js";
 import { path7za } from "7zip-bin";
 import ffmpegPath from "ffmpeg-static";
 import path from "node:path";
@@ -70,6 +72,7 @@ const {
   ensureImagePreview,
   storage,
   clearMediaCache,
+  mediaActive,
   prepareRetainedSession,
 } = createRuntimeMedia(ffmpegPath, sessionStore, videoTranscodeStore, logEvent);
 const {
@@ -109,8 +112,12 @@ await restoreRetainedTorrents(retainedTorrents, jobStore, torrentAdapter, (job) 
     ? restorePublishedArchiveSession(job, processorDependencies)
     : restoreTorrentSession(job, processorDependencies),
 );
-await restoreHttpDownloads(retainedTorrents, jobStore, processSessionJob, (job) =>
-  restorePublishedArchiveSession(job, processorDependencies),
+await restoreHttpDownloads(
+  retainedTorrents,
+  jobStore,
+  processSessionJob,
+  (job) => restorePublishedArchiveSession(job, processorDependencies),
+  (job) => restoreLibrary(job, sessionStore),
 );
 
 const sessionJobQueue = createSessionJobQueue({
@@ -154,13 +161,26 @@ const { cancelSessionJob, retrySessionJob, removeSessionJob, removeSession, touc
     cleanupVideoSession,
   );
 
+const libraries = { jobs: jobStore, save: retainedTorrents.save };
+const sweepLibraries = createLibrarySweep(
+  {
+    ...libraries,
+    sessions: sessionStore,
+    clearMediaCache,
+    mediaActive,
+    removeFromQueue: sessionJobQueue.removeSessionJob,
+    cleanupJob,
+  },
+  (id, error) => logEvent("warn", "library.expiry.failed", { id, error: String(error) }),
+);
+await sweepLibraries(true);
 const app = createRuntimeApp({
   nestedArchives: createNestedArchives({
     sessions: sessionStore,
     executable: path7za,
     removeSession,
   }),
-  storage: createSessionStorage(touchSession, { storage, clearMediaCache }),
+  storage: createSessionStorage(touchSession, { storage, clearMediaCache }, libraries),
   videoQualities: (input) =>
     getVideoQualities(input, {
       touchSession,
@@ -195,32 +215,7 @@ const app = createRuntimeApp({
 
 app.use("/api/sessions/:id", pinMediaRequest);
 
-app.use((req, res, next) => {
-  const isTrackedRequest = req.path === "/health" || req.path.startsWith("/api");
-  if (!isTrackedRequest) {
-    next();
-    return;
-  }
-
-  const startedAt = Date.now();
-  logEvent("info", "request.start", {
-    method: req.method,
-    path: req.originalUrl,
-    ip: req.ip,
-  });
-
-  res.on("finish", () => {
-    logEvent("info", "request.finish", {
-      method: req.method,
-      path: req.originalUrl,
-      statusCode: res.statusCode,
-      durationMs: Date.now() - startedAt,
-    });
-  });
-
-  next();
-});
-
+registerRequestLogging(app);
 const dashboard = shouldUseTerminalDashboard({
   inputTTY: process.stdin.isTTY,
   outputTTY: process.stdout.isTTY,
@@ -263,6 +258,7 @@ registerRuntimeLifecycle({
   jobs: jobStore,
   getServer: () => server,
   stopWorkers: sessionJobQueue.stopSessionJobs,
+  sweepLibraries,
   removeSession,
   cleanupJob,
   logEvent,

@@ -70,7 +70,9 @@ function summarizeSession(session: Session) {
 
 function getSessionSummary(sessions: Map<string, Session>, id: string) {
   const session = sessions.get(id);
-  return session ? summarizeSession(session) : undefined;
+  if (!session || session.expiring) return undefined;
+  session.lastAccessedAt = Date.now();
+  return summarizeSession(session);
 }
 
 export function createRuntimeApp(deps: Dependencies) {

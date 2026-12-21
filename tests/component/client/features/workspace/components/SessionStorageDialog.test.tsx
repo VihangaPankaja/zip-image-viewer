@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { SessionStorageDialog } from "../../../../../../client/src/features/workspace/components/SessionStorageDialog";
 
 const api = vi.hoisted(() => ({
+  save: vi.fn(),
   get: vi.fn(),
   clear: vi.fn(),
   pin: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock("../../../../../../client/src/services/orpcClient", async () => {
   const { createORPCReactQueryUtils } = await import("@orpc/react-query");
   return {
     workspaceRpc: createORPCReactQueryUtils({
-      storage: { get: api.get, clear: api.clear, pin: api.pin },
+      storage: { save: api.save, get: api.get, clear: api.clear, pin: api.pin },
       sessions: { remove: api.remove },
     }),
   };
@@ -127,4 +128,33 @@ it("reflects the pending pin immediately and restores the saved value on failure
   await screen.findByText("Could not save pin.");
   await waitFor(() => expect(checkbox).not.toBeChecked());
   expect(checkbox).toBeEnabled();
+});
+
+it("saves a trimmed durable name, pin and independent expiry without changing the source", async () => {
+  api.get.mockResolvedValue({
+    ...initial,
+    retained: true,
+    extractedBytes: 10485760,
+    library: { name: "Original", pinned: false, expiresAt: null, expire: "both" },
+  });
+  const { user } = setup();
+  const name = await screen.findByLabelText("Library name");
+  expect(screen.getByText("74 MiB")).toBeVisible();
+  await user.clear(name);
+  expect(screen.getByRole("button", { name: "Save library" })).toBeDisabled();
+  await user.type(name, "  Travel notes  ");
+  await user.click(screen.getByLabelText("Keep library indefinitely"));
+  await user.selectOptions(screen.getByLabelText("Delete on expiry"), "original");
+  await user.click(screen.getByLabelText("Pin library"));
+  await user.click(screen.getByRole("button", { name: "Save library" }));
+  await screen.findByText("Library settings saved.");
+  expect(api.save.mock.calls[0][0]).toMatchObject({
+    policy: {
+      name: "Travel notes",
+      pinned: true,
+      expire: "original",
+      expiresAt: expect.any(Number) as unknown,
+    },
+  });
+  expect(api.remove).not.toHaveBeenCalled();
 });

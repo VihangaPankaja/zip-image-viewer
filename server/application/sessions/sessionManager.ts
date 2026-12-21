@@ -45,6 +45,7 @@ export function createSessionManager(
 
   function touchSession(sessionId: string): Session | undefined {
     const session = sessions.get(sessionId);
+    if (session?.expiring) return undefined;
     if (session?.parentSessionId && !touchSession(session.parentSessionId)) return undefined;
     if (session) session.lastAccessedAt = Date.now();
     return session;

@@ -110,6 +110,10 @@ function completeSession(
     job.zipSelection.extractedIds = [...job.zipSelection.selectedIds];
     job.archive.extractedCount = job.zipSelection.extractedIds.length;
   }
+  if (job.library) {
+    session.tree.name = job.library.name;
+    session.pinned = job.library.pinned;
+  }
   session.jobId = job.id;
   session.archiveProcessingMs = job.archiveProcessingMs ?? 0;
   deps.sessionStore.set(session.id, session);
