@@ -1,4 +1,4 @@
-import { libraryDigest } from "../../server/application/sessions/libraryFiles.js";
+import { libraryDigest, libraryFiles } from "../../server/infrastructure/files/libraryFiles.js";
 import { listExtractedEntries } from "../../server/infrastructure/archive/listExtractedEntries.js";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
@@ -69,6 +69,7 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
         removeFromQueue: vi.fn(),
         cleanupJob: vi.fn(),
       },
+      libraryFiles,
       failure,
     );
     await sweep();
@@ -101,7 +102,7 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
     expect(await readFile(published, "utf8")).toBe("safe");
     sessions.clear();
     await writeFile(published, "evil");
-    await expect(restoreLibrary(job, sessions)).rejects.toThrow("verified");
+    await expect(restoreLibrary(job, sessions, libraryFiles)).rejects.toThrow("verified");
     expect(sessions.size).toBe(0);
   } finally {
     store.close();

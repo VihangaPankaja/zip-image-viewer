@@ -1,13 +1,11 @@
+import { removeDerivedFiles } from "../media/derivedMediaCache.js";
 import { createHash } from "node:crypto";
 import { lstat, realpath, rm, rmdir } from "node:fs/promises";
 import path from "node:path";
 import type { SessionJob } from "../../domain/models.js";
-import { listExtractedEntries } from "../../infrastructure/archive/listExtractedEntries.js";
-import { hashDownloadFile } from "../../infrastructure/downloads/httpCheckpoint.js";
-import {
-  assertHttpWorkspace,
-  httpSourcePath,
-} from "../../infrastructure/downloads/httpWorkspace.js";
+import { listExtractedEntries } from "../archive/listExtractedEntries.js";
+import { hashDownloadFile } from "../downloads/httpCheckpoint.js";
+import { assertHttpWorkspace, httpSourcePath } from "../downloads/httpWorkspace.js";
 
 async function ownedDirectory(job: SessionJob, name: string) {
   const dir = path.join(job.workspaceDir, name);
@@ -91,3 +89,15 @@ export async function removeEmptyDirectory(directory: string) {
       throw error;
   });
 }
+
+export const libraryFiles = {
+  inspectLibrary,
+  originalFiles,
+  discardOriginals,
+  removeDerivedFiles,
+  removeExtraction: (job: SessionJob) => rm(job.extractDir, { recursive: true, force: true }),
+  async removeEmptyWorkspace(job: SessionJob) {
+    if (job.localSource || job.volumeSources) await removeEmptyDirectory(path.dirname(job.zipPath));
+    await removeEmptyDirectory(job.workspaceDir);
+  },
+};

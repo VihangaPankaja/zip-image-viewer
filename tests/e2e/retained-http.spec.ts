@@ -97,8 +97,19 @@ for (const width of [390, 1440]) {
       await storage.focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", { name: "Session storage" });
-      await expect(dialog).toContainText("Retained download");
-      await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+      await expect(
+        dialog.getByRole("checkbox", { name: "Keep library indefinitely" }),
+      ).toBeChecked();
+      await expect(dialog.getByRole("checkbox", { name: "Pin library" })).not.toBeChecked();
+      await expect(dialog.locator("dd")).toHaveText([
+        "3.0 MiB",
+        "3.0 MiB",
+        "0 B",
+        "0 B",
+        "0 B",
+        "6.0 MiB",
+        "0 B",
+      ]);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

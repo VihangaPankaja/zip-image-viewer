@@ -1,16 +1,14 @@
-import { removeDerivedFiles } from "../../infrastructure/media/derivedMediaCache.js";
-import path from "node:path";
-import { rm } from "node:fs/promises";
 import type { Session, SessionJob } from "../../domain/models.js";
-import {
-  discardOriginals,
-  inspectLibrary,
-  originalFiles,
-  removeEmptyDirectory,
-} from "./libraryFiles.js";
+import type { libraryFiles } from "../../infrastructure/files/libraryFiles.js";
 import { createSession } from "../jobs/processSessionJob.js";
 
-export async function restoreLibrary(job: SessionJob, sessions: Map<string, Session>) {
+type LibraryFiles = typeof libraryFiles;
+
+export async function restoreLibrary(
+  job: SessionJob,
+  sessions: Map<string, Session>,
+  files: LibraryFiles,
+) {
   if (
     !job.library ||
     job.passwordProtected ||
@@ -19,9 +17,9 @@ export async function restoreLibrary(job: SessionJob, sessions: Map<string, Sess
     sessions.has(job.sessionId)
   )
     throw new Error("Invalid retained library.");
-  const entries = await inspectLibrary(job);
+  const entries = await files.inspectLibrary(job);
   // A crash can leave sources after committing the verified library snapshot.
-  if (!job.library.pinned) await discardOriginals(await originalFiles(job, true));
+  if (!job.library.pinned) await files.discardOriginals(await files.originalFiles(job, true));
   const session = createSession(job.workspaceDir, job.extractDir, job.library.name, entries);
   Object.assign(session, {
     id: job.sessionId,
@@ -44,7 +42,11 @@ type Dependencies = {
   cleanupJob: (_id: string, _reason: string) => Promise<void>;
 };
 
-async function expire(job: SessionJob, session: Session | undefined, deps: Dependencies) {
+async function expire(
+  job: SessionJob,
+  session: Session | undefined,
+  deps: Dependencies & { files: LibraryFiles },
+) {
   const policy = job.library;
   if (
     !policy ||
@@ -57,19 +59,19 @@ async function expire(job: SessionJob, session: Session | undefined, deps: Depen
     job.sourceKind === "torrent"
   )
     return;
-  const files = job.originalExpired ? [] : await originalFiles(job);
-  await inspectLibrary(job);
+  const files = job.originalExpired ? [] : await deps.files.originalFiles(job);
+  await deps.files.inspectLibrary(job);
   const library = { ...policy, expiresAt: null };
   if (policy.expire === "original") {
     if (job.passwordProtected) throw new Error("Encrypted libraries require their source.");
     const patch = { library, originalExpired: true, archive: undefined, zipSelection: undefined };
     deps.save({ ...job, ...patch });
     Object.assign(job, patch);
-    await discardOriginals(files);
+    await deps.files.discardOriginals(files);
     return;
   }
   if (session) await deps.clearMediaCache(session);
-  else await removeDerivedFiles(job.workspaceDir);
+  else await deps.files.removeDerivedFiles(job.workspaceDir);
   if (policy.expire === "extracted" && !job.originalExpired) {
     const patch = {
       library,
@@ -78,16 +80,15 @@ async function expire(job: SessionJob, session: Session | undefined, deps: Depen
       sessionId: "",
       message: "Extracted files expired. Retry to rebuild from the retained original.",
     };
-    await rm(job.extractDir, { recursive: true, force: true });
+    await deps.files.removeExtraction(job);
     deps.save({ ...job, ...patch });
     Object.assign(job, patch);
     if (session) deps.sessions.delete(session.id);
     return;
   }
-  await discardOriginals(files);
-  await rm(job.extractDir, { recursive: true, force: true });
-  if (job.localSource || job.volumeSources) await removeEmptyDirectory(path.dirname(job.zipPath));
-  await removeEmptyDirectory(job.workspaceDir);
+  await deps.files.discardOriginals(files);
+  await deps.files.removeExtraction(job);
+  await deps.files.removeEmptyWorkspace(job);
   deps.removeFromQueue(job.id);
   await deps.cleanupJob(job.id, "library-expired");
   if (session) deps.sessions.delete(session.id);
@@ -95,12 +96,13 @@ async function expire(job: SessionJob, session: Session | undefined, deps: Depen
 
 export function createLibrarySweep(
   deps: Dependencies,
+  files: LibraryFiles,
   onError: (_id: string, _error: unknown) => void,
 ) {
-  return (startup = false) => expireLibraries(deps, onError, startup);
+  return (startup = false) => expireLibraries({ ...deps, files }, onError, startup);
 }
 async function expireLibraries(
-  deps: Dependencies,
+  deps: Dependencies & { files: LibraryFiles },
   onError: (_id: string, _error: unknown) => void,
   startup = false,
 ) {

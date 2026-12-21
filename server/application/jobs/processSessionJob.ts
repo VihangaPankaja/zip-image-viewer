@@ -1,4 +1,4 @@
-import { libraryDigest } from "../sessions/libraryFiles.js";
+import { libraryDigest } from "../../infrastructure/files/libraryFiles.js";
 import { emitFailure, waitForArchiveVolumes } from "./jobFailure.js";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";

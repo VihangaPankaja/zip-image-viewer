@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vite-plus/test";
@@ -32,8 +32,14 @@ it.each([
       pinned: expired,
     } as Session;
     const sessions = new Map([[session.id, session]]);
+    const siblingDir = await mkdtemp(path.join(tmpdir(), "keep-session-job-"));
+    const sibling = manager.createJob("https://example.com/keep.zip");
+    Object.assign(sibling, { status: "ready", workspaceDir: siblingDir, sessionId: "keep" });
+    const kept = { ...session, id: "keep", workspaceDir: siblingDir };
+    sessions.set(kept.id, kept);
+    const original = path.join(siblingDir, "original.txt");
     const queue = createSessionJobQueue({
-      initialJobs: [job],
+      initialJobs: [sibling, job],
       pendingSessionJobs: [],
       getActiveSessionJobCount: () => 0,
       incrementActiveSessionJobCount: vi.fn(),
@@ -42,7 +48,6 @@ it.each([
       processSessionJob: () => Promise.resolve(),
       logEvent: vi.fn(),
     });
-    const removeSessionJob = vi.spyOn(queue, "removeSessionJob");
     const actions = createRuntimeJobActions(
       jobs,
       sessions,
@@ -53,21 +58,25 @@ it.each([
       () => Promise.resolve(),
     );
     try {
+      await writeFile(original, "keep me");
       if (expired) {
         await actions.removeSession(session.id, "expired");
         await manager.cleanupJob(job.id, "expired");
         expect(sessions.has(session.id)).toBe(true);
-        expect(jobs.size).toBe(0);
+        expect([...jobs.keys()]).toEqual([sibling.id]);
       }
       await actions.removeSession(session.id, "rpc");
-      expect(jobs.size).toBe(0);
-      expect(sessions.size).toBe(0);
-      expect(removeSessionJob).toHaveBeenCalledWith(job.id);
-      expect(queue.getOrderedJobs()).toEqual([]);
+      expect([...jobs.keys()]).toEqual([sibling.id]);
+      expect([...sessions.entries()]).toEqual([[kept.id, kept]]);
+      expect(queue.getOrderedJobs().map(({ id, status }) => ({ id, status }))).toEqual([
+        { id: sibling.id, status: "ready" },
+      ]);
+      expect(await readFile(original, "utf8")).toBe("keep me");
       await expect(stat(workspaceDir)).rejects.toMatchObject({
         code: "ENOENT",
       });
     } finally {
+      await rm(siblingDir, { recursive: true, force: true });
       await rm(workspaceDir, { recursive: true, force: true });
     }
   },

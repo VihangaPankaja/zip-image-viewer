@@ -1,3 +1,4 @@
+import { libraryFiles } from "./infrastructure/files/libraryFiles.js";
 import { registerRequestLogging } from "./bootstrap/requestLogging.js";
 import { createLibrarySweep, restoreLibrary } from "./application/sessions/libraryRetention.js";
 import { path7za } from "7zip-bin";
@@ -103,7 +104,6 @@ const processorDependencies = {
   torrentAdapter,
 };
 const processSessionJob = createProcessSessionJob(processorDependencies);
-
 server.listen(PORT, "0.0.0.0");
 
 await restoreRetainedTorrents(retainedTorrents, jobStore, torrentAdapter, (job) =>
@@ -117,7 +117,7 @@ await restoreHttpDownloads(
   jobStore,
   processSessionJob,
   (job) => restorePublishedArchiveSession(job, processorDependencies),
-  (job) => restoreLibrary(job, sessionStore),
+  (job) => restoreLibrary(job, sessionStore, libraryFiles),
 );
 
 const sessionJobQueue = createSessionJobQueue({
@@ -160,7 +160,6 @@ const { cancelSessionJob, retrySessionJob, removeSessionJob, removeSession, touc
     logEvent,
     cleanupVideoSession,
   );
-
 const libraries = { jobs: jobStore, save: retainedTorrents.save };
 const sweepLibraries = createLibrarySweep(
   {
@@ -171,6 +170,7 @@ const sweepLibraries = createLibrarySweep(
     removeFromQueue: sessionJobQueue.removeSessionJob,
     cleanupJob,
   },
+  libraryFiles,
   (id, error) => logEvent("warn", "library.expiry.failed", { id, error: String(error) }),
 );
 await sweepLibraries(true);
@@ -348,9 +348,7 @@ registerFileRoutes(app, {
   parseRangeHeader: container.runtime.parseRangeHeader,
 });
 
-app.use("/api", (_req, res) => {
-  res.status(404).json({ error: "Not found." });
-});
+app.use("/api", (_req, res) => void res.status(404).json({ error: "Not found." }));
 
 app.get(/.*/, (_req, res) => {
   res.sendFile(path.join(distDir, "index.html"));

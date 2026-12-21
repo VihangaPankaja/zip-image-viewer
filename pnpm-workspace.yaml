@@ -22,9 +22,9 @@ patchedDependencies:
   bittorrent-tracker@11.2.3: patches/bittorrent-tracker@11.2.3.patch
   hls.js@1.7.2: patches/hls.js@1.7.2.patch
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
   vitest: 5.1.2
-  vite-plus: 1.10.0
+  vite-plus: 1.11.0
   "@vitest/coverage-v8": 5.1.2
 overrides:
   # The patched UDP parser formats IPv4 bytes directly until upstream drops ip (GHSA-2p57-rm9w-gvfp).
