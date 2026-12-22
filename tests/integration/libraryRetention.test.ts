@@ -1,4 +1,5 @@
 import { libraryDigest, libraryFiles } from "../../server/infrastructure/files/libraryFiles.js";
+import { restoreHttpDownloads } from "../../server/application/downloads/restoreHttpDownloads.js";
 import { listExtractedEntries } from "../../server/infrastructure/archive/listExtractedEntries.js";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
@@ -102,8 +103,20 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
     expect(await readFile(published, "utf8")).toBe("safe");
     sessions.clear();
     await writeFile(published, "evil");
-    await expect(restoreLibrary(job, sessions, libraryFiles)).rejects.toThrow("verified");
+    const restart = async () => {
+      jobs.clear();
+      sessions.clear();
+      await restoreHttpDownloads(store, jobs, vi.fn(), vi.fn(), (item) =>
+        restoreLibrary(item, sessions, libraryFiles),
+      );
+      return jobs.get(job.id);
+    };
+    expect(await restart()).toMatchObject({ status: "error", sessionId: session.id });
     expect(sessions.size).toBe(0);
+    await writeFile(published, "safe");
+    expect(await restart()).toMatchObject({ status: "ready", sessionId: session.id, error: "" });
+    expect(store.readHttp()[0]).toMatchObject({ status: "ready", sessionId: session.id });
+    expect(sessions.get(session.id)?.tree.name).toBe("My notes");
   } finally {
     store.close();
     await rm(root, { recursive: true, force: true });

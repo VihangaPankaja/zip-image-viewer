@@ -108,6 +108,7 @@ export async function restoreHttpDownloads(
       await assertHttpWorkspace(job);
       if (job.originalExpired) {
         await restoreLibrary(job);
+        if (snapshot.status === "error") saveRetainedTorrent(store, job);
         continue;
       }
       await restoreExtractionCancellation(job);
@@ -162,14 +163,7 @@ export async function restoreHttpDownloads(
           });
       }
     } catch (error) {
-      Object.assign(job, {
-        status: "error",
-        phase: "error",
-        canResume: false,
-        error: error instanceof Error ? error.message : "Could not restore HTTP download.",
-        message: "Stored HTTP download could not be verified.",
-        sessionId: "",
-      });
+      reportRestoreFailure(job, error);
     }
     saveRetainedTorrent(store, job);
   }
@@ -210,4 +204,17 @@ function hydrateHttpJob(
   if (!job.requiresConfirmation || !job.reportedSize)
     job.reportedSize = job.httpDownload?.size || job.reportedSize;
   return job;
+}
+
+function reportRestoreFailure(job: SessionJob, error: unknown) {
+  Object.assign(job, {
+    status: "error",
+    phase: "error",
+    canResume: false,
+    error: error instanceof Error ? error.message : "Could not restore HTTP download.",
+    message: job.originalExpired
+      ? "Restore the extracted files from backup and restart to verify this library."
+      : "Stored HTTP download could not be verified.",
+    sessionId: job.originalExpired ? job.sessionId : "",
+  });
 }

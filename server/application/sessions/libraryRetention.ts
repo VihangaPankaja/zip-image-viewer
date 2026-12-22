@@ -13,7 +13,7 @@ export async function restoreLibrary(
     !job.library ||
     job.passwordProtected ||
     !job.sessionId ||
-    job.status !== "ready" ||
+    !["ready", "error"].includes(job.status) ||
     sessions.has(job.sessionId)
   )
     throw new Error("Invalid retained library.");
@@ -29,6 +29,12 @@ export async function restoreLibrary(
     archiveProcessingMs: job.archiveProcessingMs,
   });
   session.tree.name = job.library.name;
+  Object.assign(job, {
+    status: "ready",
+    phase: "ready",
+    error: "",
+    message: "Retained library is ready to browse.",
+  });
   sessions.set(session.id, session);
 }
 

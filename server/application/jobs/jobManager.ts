@@ -169,7 +169,7 @@ class JobManager {
       message: job.message,
       error: job.error,
       requiresConfirmation: job.requiresConfirmation,
-      sessionId: job.sessionId,
+      sessionId: job.originalExpired && job.status === "error" ? "" : job.sessionId,
       transcodedEntries: job.transcodedEntries,
       totalTranscodeEntries: job.totalTranscodeEntries,
       videoQuality: job.videoQuality,
