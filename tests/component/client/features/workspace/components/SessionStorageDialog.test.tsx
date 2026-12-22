@@ -158,3 +158,21 @@ it("saves a trimmed durable name, pin and independent expiry without changing th
   });
   expect(api.remove).not.toHaveBeenCalled();
 });
+
+it("refreshes saved pins and blocks conflicting edits after a refetch", async () => {
+  const library = { name: "Library", pinned: false, expiresAt: null, expire: "both" };
+  api.get.mockResolvedValue({ ...initial, library });
+  const { user } = setup();
+  await screen.findByLabelText("Library name");
+  const refresh = () =>
+    user.click(screen.getByRole("button", { name: "Clear preview & transcode cache" }));
+  api.get.mockResolvedValue({ ...initial, library: { ...library, pinned: true } });
+  await refresh();
+  await waitFor(() => expect(screen.getByLabelText("Pin library")).toBeChecked());
+  await user.type(screen.getByLabelText("Library name"), " draft");
+  api.get.mockResolvedValue({ ...initial, library });
+  await refresh();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Library settings changed");
+  expect(screen.getByRole("button", { name: "Save library" })).toBeDisabled();
+  expect(api.save).not.toHaveBeenCalled();
+});

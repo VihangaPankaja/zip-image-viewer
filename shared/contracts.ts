@@ -637,7 +637,14 @@ const sessionStorageSchema = z.object({
 export type SessionStorage = z.infer<typeof sessionStorageSchema>;
 const storageInputSchema = z.object({ id: z.uuid() });
 const storageContract = {
-  save: oc.input(storageInputSchema.extend({ policy: libraryPolicySchema })).output(z.void()),
+  save: oc
+    .input(
+      storageInputSchema.extend({
+        policy: libraryPolicySchema,
+        expected: libraryPolicySchema.optional(),
+      }),
+    )
+    .output(z.void()),
   get: oc.input(storageInputSchema).output(sessionStorageSchema),
   clear: oc.input(storageInputSchema).output(z.void()),
   pin: oc.input(storageInputSchema.extend({ pinned: z.boolean() })).output(z.void()),

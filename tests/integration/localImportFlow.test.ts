@@ -284,7 +284,11 @@ it("reconciles pins, separate expiries, cache and deletion across restarts", asy
       ...remote,
       policy: { ...policy, name: "Remote notes", pinned: false },
     });
-    await api.client.storage.save({ ...zip, policy });
+    const previous = (await api.client.storage.get(zip)).library;
+    await api.client.storage.save({ ...zip, policy, expected: previous });
+    await expect(
+      api.client.storage.save({ ...zip, policy: { ...policy, pinned: false }, expected: previous }),
+    ).rejects.toThrow("Library settings changed");
     await api.client.storage.save({
       ...text,
       policy: { ...policy, pinned: false, expire: "extracted" },

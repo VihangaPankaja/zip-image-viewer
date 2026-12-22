@@ -46,7 +46,7 @@ export type ServerRpcDependencies = {
     select: (_id: string, _fingerprint: string, _fileIds: string[]) => Promise<Job>;
   };
   storage: {
-    save: (_id: string, _policy: LibraryPolicy) => void;
+    save: (_id: string, _policy: LibraryPolicy, _expected?: LibraryPolicy) => void;
     get: (_id: string) => Promise<SessionStorage>;
     clear: (_id: string) => Promise<void>;
     pin: (_id: string, _pinned: boolean) => void;
@@ -188,7 +188,7 @@ function createStorageRouter(deps: ServerRpcDependencies["storage"]) {
   return contract.router({
     get: contract.get.handler(({ input }) => applicationResult(() => deps.get(input.id))),
     save: contract.save.handler(({ input }) =>
-      applicationResult(() => deps.save(input.id, input.policy)),
+      applicationResult(() => deps.save(input.id, input.policy, input.expected)),
     ),
     clear: contract.clear.handler(({ input }) => applicationResult(() => deps.clear(input.id))),
     pin: contract.pin.handler(({ input }) =>

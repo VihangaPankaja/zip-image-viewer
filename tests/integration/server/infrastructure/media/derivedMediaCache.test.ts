@@ -223,16 +223,38 @@ it("charges nested indexes, published files and previews separately from an expi
   item.retained = true;
   item.jobId = "owner";
   const index = path.join(item.workspaceDir, ".nested-archives", "e".repeat(64));
-  const child = path.join(index, "child");
+  const childId = "00000000-0000-4000-8000-000000000002";
+  const child = path.join(index, childId);
   await cachedFile(path.join(index, "index.json"), "{}", 0);
   await cachedFile(path.join(child, "extracted", "previews", "photo.png"), "photo", 0);
   await cachedFile(path.join(child, "previews", "photo.webp"), "preview", 0);
   await cachedFile(path.join(child, "video-quality", "video.mp4"), "remux", 0);
-  const cache = createDerivedMediaCache(new Map([[item.id, item]]), new Map(), 1000);
+  const nested = { id: childId, workspaceDir: child, parentSessionId: item.id } as Session;
+  const sessions = new Map([
+    [item.id, item],
+    [childId, nested],
+  ]);
+  item.pinned = true;
+  const cache = createDerivedMediaCache(sessions, new Map(), 0);
+  await cache.enforce();
+  const release = cache.protectSession(childId);
+  await expect(cache.clear(item)).rejects.toMatchObject({ status: 409 });
+  release();
   expect(await cache.storage(item)).toEqual({
     originalsBytes: 0,
     extractedBytes: 15,
     previewsBytes: 7,
     transcodesBytes: 5,
   });
+  await cache.clear(item);
+  expect(await cache.storage(item)).toEqual({
+    originalsBytes: 0,
+    extractedBytes: 15,
+    previewsBytes: 0,
+    transcodesBytes: 0,
+  });
+  await cachedFile(path.join(child, "previews", "photo.webp"), "preview", 0);
+  sessions.delete(childId);
+  await cache.clear(item);
+  expect((await cache.storage(item)).previewsBytes).toBe(0);
 });

@@ -32,8 +32,8 @@ function useStorageActions({ id, onClose, onDeleted }: Props) {
     }
   }
   return {
-    save: (policy: LibraryPolicy) =>
-      void perform(() => save.mutateAsync({ id, policy }), "Library settings saved."),
+    save: (policy: LibraryPolicy, expected: LibraryPolicy) =>
+      void perform(() => save.mutateAsync({ id, policy, expected }), "Library settings saved."),
     busy:
       save.isPending || pendingPin !== null || clear.isPending || pin.isPending || remove.isPending,
     pendingPin,
@@ -63,6 +63,8 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
   const actions = useStorageActions({ id, onClose, onDeleted });
   const storage = useQuery(workspaceRpc.storage.get.queryOptions({ input: { id }, retry: false }));
   const data = storage.data;
+  const [draft, setDraft] = useState<LibraryPolicy>();
+  const conflict = draft && JSON.stringify(draft) !== JSON.stringify(data?.library);
   return (
     <dialog
       ref={dialog}
@@ -87,12 +89,19 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
             <StorageTotals data={data} />
             {data.library ? (
               <LibrarySettings
-                key={id}
-                policy={data.library}
+                key={JSON.stringify([id, draft ?? data.library])}
+                policy={draft ?? data.library}
+                onEdit={setDraft}
+                conflict={!!conflict}
                 protectedSource={!!data.passwordProtected}
                 originalExpired={!!data.originalExpired}
                 busy={actions.busy}
-                save={actions.save}
+                save={(policy) => {
+                  if (data.library) {
+                    setDraft(undefined);
+                    actions.save(policy, data.library);
+                  }
+                }}
               />
             ) : (
               <StorageRetention data={data} actions={actions} />

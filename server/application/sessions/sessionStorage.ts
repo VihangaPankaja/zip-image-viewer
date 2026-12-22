@@ -24,7 +24,7 @@ export function createSessionStorage(
     )
       return job;
   }
-  function save(id: string, input: LibraryPolicy) {
+  function save(id: string, input: LibraryPolicy, expected?: LibraryPolicy) {
     const item = session(id);
     const job = owner(item);
     if (
@@ -35,16 +35,7 @@ export function createSessionStorage(
       item.archiveRefreshing
     )
       throw new ApplicationError("CONFLICT", "Wait for the library to be ready.", 409);
-    if (
-      input.expiresAt &&
-      input.expire === "original" &&
-      (job.passwordProtected || job.originalExpired)
-    )
-      throw new ApplicationError(
-        "CONFLICT",
-        "This library cannot discard its original separately.",
-        409,
-      );
+    validatePolicy(job, input, policy(item, job), expected);
     retained?.save({ ...job, library: input });
     job.library = input;
     item.tree.name = input.name;
@@ -90,4 +81,34 @@ function policy(item: Session, job: SessionJob): LibraryPolicy {
       expire: "both",
     }
   );
+}
+
+function validatePolicy(
+  job: SessionJob,
+  input: LibraryPolicy,
+  current: LibraryPolicy,
+  expected?: LibraryPolicy,
+) {
+  if (
+    expected &&
+    (expected.name !== current.name ||
+      expected.pinned !== current.pinned ||
+      expected.expire !== current.expire ||
+      expected.expiresAt !== current.expiresAt)
+  )
+    throw new ApplicationError(
+      "CONFLICT",
+      "Library settings changed. Reopen Storage to review the latest settings.",
+      409,
+    );
+  if (
+    input.expiresAt &&
+    input.expire === "original" &&
+    (job.passwordProtected || job.originalExpired)
+  )
+    throw new ApplicationError(
+      "CONFLICT",
+      "This library cannot discard its original separately.",
+      409,
+    );
 }

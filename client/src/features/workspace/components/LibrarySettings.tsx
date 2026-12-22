@@ -6,6 +6,8 @@ type Props = {
   protectedSource: boolean;
   originalExpired: boolean;
   busy: boolean;
+  conflict: boolean;
+  onEdit: (_policy: LibraryPolicy) => void;
   save: (_policy: LibraryPolicy) => void;
 };
 
@@ -14,7 +16,15 @@ function localTime(time: number) {
   return new Date(time - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-export function LibrarySettings({ policy, protectedSource, originalExpired, busy, save }: Props) {
+export function LibrarySettings({
+  policy,
+  protectedSource,
+  originalExpired,
+  busy,
+  save,
+  conflict,
+  onEdit,
+}: Props) {
   const [name, setName] = useState(policy.name);
   const [pinned, setPinned] = useState(policy.pinned);
   const [keep, setKeep] = useState(!policy.expiresAt);
@@ -25,8 +35,10 @@ export function LibrarySettings({ policy, protectedSource, originalExpired, busy
   return (
     <form
       className="library-settings"
+      onChange={() => onEdit(policy)}
       onSubmit={(event) => {
         event.preventDefault();
+        if (conflict) return;
         save({
           name: name.trim(),
           pinned,
@@ -72,19 +84,11 @@ export function LibrarySettings({ policy, protectedSource, originalExpired, busy
           {...{ expiry, setExpiry, expire, setExpire, protectedSource, originalExpired, busy }}
         />
       ) : null}
-      <p>
-        {pinned
-          ? "Pinned libraries survive restart and skip automatic cleanup."
-          : keep
-            ? "Files stay until you delete them. Turn off Keep library to set an expiry."
-            : "Idle files will be permanently deleted after expiry."}{" "}
-        {!keep && expire === "original"
-          ? "You won’t be able to extract more files."
-          : !keep && expire === "extracted"
-            ? "Retry in Downloads to rebuild from the original."
-            : null}
-      </p>
-      <button className="primary-button" type="submit" disabled={busy || !name.trim()}>
+      <RetentionNotice {...{ keep, pinned, expire }} />
+      {conflict ? (
+        <p role="alert">Library settings changed. Reopen Storage to review the latest settings.</p>
+      ) : null}
+      <button className="primary-button" type="submit" disabled={busy || conflict || !name.trim()}>
         {!keep && !pinned ? "Save deletion schedule" : "Save library"}
       </button>
     </form>
@@ -132,5 +136,30 @@ function ExpiryFields({
         </label>
       ) : null}
     </div>
+  );
+}
+
+function RetentionNotice({
+  keep,
+  pinned,
+  expire,
+}: {
+  keep: boolean;
+  pinned: boolean;
+  expire: LibraryPolicy["expire"];
+}) {
+  return (
+    <p>
+      {pinned
+        ? "Pinned libraries survive restart and skip automatic cleanup."
+        : keep
+          ? "Files stay until you delete them. Turn off Keep library to set an expiry."
+          : "Idle files will be permanently deleted after expiry."}{" "}
+      {!keep && expire === "original"
+        ? "You won’t be able to extract more files."
+        : !keep && expire === "extracted"
+          ? "Retry in Downloads to rebuild from the original."
+          : null}
+    </p>
   );
 }
