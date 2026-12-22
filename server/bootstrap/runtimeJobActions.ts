@@ -69,6 +69,8 @@ function retrySessionJob(
   manager: ReturnType<typeof createJobManager>,
   queue: ReturnType<typeof createSessionJobQueue>,
 ): SessionJob {
+  if (previous.expiring || previous.cleanupToken)
+    throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
   if (previous.originalExpired)
     throw new ApplicationError(
       "CONFLICT",

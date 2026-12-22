@@ -27,7 +27,13 @@ export function createSessionStorage(
   function save(id: string, input: LibraryPolicy) {
     const item = session(id);
     const job = owner(item);
-    if (!job || job.status !== "ready" || job.expiring || item.archiveRefreshing)
+    if (
+      !job ||
+      job.status !== "ready" ||
+      job.expiring ||
+      job.cleanupToken ||
+      item.archiveRefreshing
+    )
       throw new ApplicationError("CONFLICT", "Wait for the library to be ready.", 409);
     if (
       input.expiresAt &&

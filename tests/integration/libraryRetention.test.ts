@@ -16,7 +16,15 @@ import { createRetainedTorrentStore } from "../../server/repositories/retainedTo
 import { createDerivedMediaCache } from "../../server/infrastructure/media/derivedMediaCache.js";
 import type { SessionJob } from "../../server/domain/models.js";
 
-it("defers expiry for active owners and rejects replaced or unindexed files", async () => {
+it.each([
+  "verify",
+  "interrupted cleanup",
+  "original retry",
+  "error refresh",
+  "partial volumes",
+  "missing extraction",
+  "source removal",
+])("protects active owners and reconciles %s", async (scenario) => {
   const root = await mkdtemp(path.join(tmpdir(), "expiry-"));
   const store = createRetainedTorrentStore(root);
   try {
@@ -60,6 +68,13 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
     const sessions = new Map([[session.id, session]]);
     const cache = createDerivedMediaCache(sessions, new Map(), 0);
     const failure = vi.fn();
+    const cleanupJob = vi.fn((id: string) => {
+      store.remove(id);
+      jobs.delete(id);
+      return Promise.resolve();
+    });
+    const discardOriginals = vi.fn(libraryFiles.discardOriginals);
+    const removeExtraction = vi.fn(libraryFiles.removeExtraction);
     const sweep = createLibrarySweep(
       {
         sessions,
@@ -68,11 +83,107 @@ it("defers expiry for active owners and rejects replaced or unindexed files", as
         clearMediaCache: cache.clear,
         save: store.save,
         removeFromQueue: vi.fn(),
-        cleanupJob: vi.fn(),
+        cleanupJob,
       },
-      libraryFiles,
+      { ...libraryFiles, removeExtraction, discardOriginals },
       failure,
     );
+    if (scenario === "missing extraction") {
+      await rm(job.extractDir, { recursive: true });
+      job.library.expire = "both";
+      await sweep(true);
+      expect(failure).toHaveBeenCalledOnce();
+      expect(job.cleanupToken).toBeUndefined();
+      expect(await readFile(job.zipPath, "utf8")).toBe("safe");
+      return;
+    }
+    if (scenario === "partial volumes") {
+      const folder = path.join(job.workspaceDir, "volumes");
+      await mkdir(folder);
+      const names = ["parts.7z.001", "parts.7z.002"];
+      job.volumeSources = names.map((name) => ({
+        url: "https://example.com/" + name,
+        name,
+        checkpoint: job.httpDownload,
+      }));
+      job.zipPath = path.join(folder, names[0]);
+      for (const name of names) await writeFile(path.join(folder, name), "safe");
+      discardOriginals.mockImplementationOnce(async (paths) => {
+        await rm(paths[0]);
+        throw new Error("Busy");
+      });
+      await sweep(true);
+      expect(failure).toHaveBeenCalledOnce();
+      expect(store.readHttp()[0].cleanupToken).toBeTruthy();
+      jobs.clear();
+      sessions.clear();
+      await restoreHttpDownloads(store, jobs, vi.fn(), vi.fn());
+      await sweep(true);
+      expect(failure).toHaveBeenCalledOnce();
+      expect(sessions.has(session.id)).toBe(true);
+      await expect(readFile(path.join(folder, names[1]))).rejects.toMatchObject({ code: "ENOENT" });
+      return;
+    }
+    if (scenario === "original retry") {
+      discardOriginals.mockRejectedValueOnce(new Error("Busy"));
+      await sweep(true);
+      expect(store.readHttp()[0].library?.expiresAt).toBe(1);
+      await writeFile(published, "evil");
+      await sweep(true);
+      expect(await readFile(job.zipPath, "utf8")).toBe("safe");
+      await writeFile(published, "safe");
+      await sweep(true);
+      expect(store.readHttp()[0].library?.expiresAt).toBeNull();
+      await expect(readFile(job.zipPath)).rejects.toMatchObject({ code: "ENOENT" });
+      return;
+    }
+    if (scenario === "error refresh") {
+      job.status = "error";
+      session.lastAccessedAt = 0;
+      session.archiveOperations = new Set([
+        { controller: new AbortController(), done: Promise.resolve() },
+      ]);
+      await sweep();
+      expect(await readFile(job.zipPath, "utf8")).toBe("safe");
+      session.archiveOperations.clear();
+      await sweep();
+      expect(job.originalExpired).toBe(true);
+      return;
+    }
+    if (scenario === "interrupted cleanup" || scenario === "source removal") {
+      const nested = path.join(job.workspaceDir, ".nested-archives", "a".repeat(64));
+      await mkdir(path.join(nested, "child"), { recursive: true });
+      await writeFile(path.join(nested, "index.json"), "{}");
+      await writeFile(path.join(nested, "child", "plain.txt"), "secret");
+      const unrelated = path.join(job.workspaceDir, ".nested-archives", "other.txt");
+      await writeFile(unrelated, "keep");
+      job.library.expire = "both";
+      job.status = "cancelled";
+      if (scenario === "interrupted cleanup")
+        removeExtraction.mockRejectedValueOnce(new Error("Busy"));
+      else discardOriginals.mockRejectedValueOnce(new Error("Busy"));
+      await sweep(true);
+      expect(failure).toHaveBeenCalledOnce();
+      expect(await readFile(job.zipPath, "utf8")).toBe("safe");
+      expect(store.readHttp()[0].cleanupToken).toBeTruthy();
+      jobs.clear();
+      const process = vi.fn();
+      await restoreHttpDownloads(store, jobs, process, vi.fn());
+      expect(process).not.toHaveBeenCalled();
+      await sweep(true);
+      expect(failure).toHaveBeenCalledOnce();
+      expect(store.readHttp()).toEqual([]);
+      expect(await readFile(unrelated, "utf8")).toBe("keep");
+      await expect(readFile(path.join(nested, "index.json"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      await expect(readFile(path.join(nested, "child", "plain.txt"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      await expect(readFile(job.zipPath)).rejects.toMatchObject({ code: "ENOENT" });
+      await expect(readFile(published)).rejects.toMatchObject({ code: "ENOENT" });
+      return;
+    }
     await sweep();
     session.lastAccessedAt = 0;
     const release = cache.protectSession(session.id);

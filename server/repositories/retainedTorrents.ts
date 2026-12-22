@@ -15,6 +15,7 @@ import type { SessionJob } from "../domain/models.js";
 
 const retainedHttpJobSchema = jobSchema.extend({
   library: libraryPolicySchema.optional(),
+  cleanupToken: z.uuid().optional(),
   originalExpired: z.boolean().optional(),
   publishedDigest: z
     .string()
@@ -52,21 +53,7 @@ export function createRetainedTorrentStore(directory: string) {
   return {
     directory,
     save: (job: SessionJob) => {
-      const snapshot = {
-        library: job.library,
-        publishedDigest: job.publishedDigest,
-        originalExpired: job.originalExpired,
-        volumeSources: job.volumeSources,
-        localSource: job.localSource,
-        ...jobSchema.parse(job),
-        downloadOptions: job.downloadOptions,
-        torrentArchivePath: job.torrentArchivePath,
-        httpDownload: job.httpDownload
-          ? httpDownloadStateSchema.parse(job.httpDownload)
-          : undefined,
-        oversizeConfirmed: job.oversizeConfirmed ?? false,
-        zipSelection: job.zipSelection,
-      };
+      const snapshot = retainedSnapshot(job);
       database.exec("BEGIN IMMEDIATE");
       try {
         if (job.sourceKind !== "torrent") saveHttp.run(job.id, JSON.stringify(snapshot));
@@ -132,4 +119,21 @@ export function saveRetainedTorrent(store: RetainedTorrentStore | undefined, job
     job.abortController?.abort(failure);
     return failure;
   }
+}
+
+function retainedSnapshot(job: SessionJob) {
+  return {
+    library: job.library,
+    publishedDigest: job.publishedDigest,
+    originalExpired: job.originalExpired,
+    cleanupToken: job.cleanupToken,
+    volumeSources: job.volumeSources,
+    localSource: job.localSource,
+    ...jobSchema.parse(job),
+    downloadOptions: job.downloadOptions,
+    torrentArchivePath: job.torrentArchivePath,
+    httpDownload: job.httpDownload ? httpDownloadStateSchema.parse(job.httpDownload) : undefined,
+    oversizeConfirmed: job.oversizeConfirmed ?? false,
+    zipSelection: job.zipSelection,
+  };
 }

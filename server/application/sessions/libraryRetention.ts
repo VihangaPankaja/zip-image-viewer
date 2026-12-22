@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Session, SessionJob } from "../../domain/models.js";
 import type { libraryFiles } from "../../infrastructure/files/libraryFiles.js";
 import { createSession } from "../jobs/processSessionJob.js";
@@ -18,8 +19,6 @@ export async function restoreLibrary(
   )
     throw new Error("Invalid retained library.");
   const entries = await files.inspectLibrary(job);
-  // A crash can leave sources after committing the verified library snapshot.
-  if (!job.library.pinned) await files.discardOriginals(await files.originalFiles(job, true));
   const session = createSession(job.workspaceDir, job.extractDir, job.library.name, entries);
   Object.assign(session, {
     id: job.sessionId,
@@ -56,7 +55,6 @@ async function expire(
   const policy = job.library;
   if (
     !policy ||
-    !job.sessionId ||
     (session &&
       (job.workspaceDir !== session.workspaceDir ||
         session.extractDir !== job.extractDir ||
@@ -65,39 +63,52 @@ async function expire(
     job.sourceKind === "torrent"
   )
     return;
-  const files = job.originalExpired ? [] : await deps.files.originalFiles(job);
-  await deps.files.inspectLibrary(job);
+  const keepOriginal = policy.expire === "extracted" && !job.originalExpired;
+  const files = job.originalExpired
+    ? []
+    : await deps.files.originalFiles(job, !!job.cleanupToken && !keepOriginal);
+  if (!job.cleanupToken || policy.expire === "original") await deps.files.inspectLibrary(job);
   const library = { ...policy, expiresAt: null };
   if (policy.expire === "original") {
-    if (job.passwordProtected) throw new Error("Encrypted libraries require their source.");
-    const patch = { library, originalExpired: true, archive: undefined, zipSelection: undefined };
-    deps.save({ ...job, ...patch });
-    Object.assign(job, patch);
-    await deps.files.discardOriginals(files);
+    await expireOriginal(job, session, deps, files, library);
     return;
   }
-  if (session) await deps.clearMediaCache(session);
-  else await deps.files.removeDerivedFiles(job.workspaceDir);
-  if (policy.expire === "extracted" && !job.originalExpired) {
+  if (!job.cleanupToken) {
+    if (session) await deps.clearMediaCache(session);
+    else await deps.files.removeDerivedFiles(job.workspaceDir);
+    const intent = {
+      cleanupToken: randomUUID(),
+      status: "error" as const,
+      phase: "error" as const,
+      sessionId: "",
+      message: "Library cleanup pending.",
+      error: "Library cleanup pending.",
+    };
+    deps.save({ ...job, ...intent });
+    Object.assign(job, intent);
+    if (session) deps.sessions.delete(session.id);
+  }
+  await deps.files.removeNestedOutput(job);
+  await deps.files.removeExtraction(job);
+  if (keepOriginal) {
     const patch = {
       library,
+      cleanupToken: undefined,
+      publishedDigest: undefined,
+      error: "",
       status: "cancelled" as const,
       phase: "cancelled" as const,
       sessionId: "",
       message: "Extracted files expired. Retry to rebuild from the retained original.",
     };
-    await deps.files.removeExtraction(job);
     deps.save({ ...job, ...patch });
     Object.assign(job, patch);
-    if (session) deps.sessions.delete(session.id);
     return;
   }
   await deps.files.discardOriginals(files);
-  await deps.files.removeExtraction(job);
   await deps.files.removeEmptyWorkspace(job);
   deps.removeFromQueue(job.id);
   await deps.cleanupJob(job.id, "library-expired");
-  if (session) deps.sessions.delete(session.id);
 }
 
 export function createLibrarySweep(
@@ -120,22 +131,21 @@ async function expireLibraries(
       policy.expiresAt > now ||
       policy.pinned ||
       job.expiring ||
-      (job.status !== "ready" &&
-        !(job.passwordProtected && job.status === "awaiting_password" && job.publishedDigest)) ||
+      !job.publishedDigest ||
+      !["ready", "awaiting_password", "cancelled", "error"].includes(job.status) ||
       job.uploadOperation
     )
       continue;
     const session = deps.sessions.get(job.sessionId);
     if (
-      !session
-        ? job.status !== "awaiting_password"
-        : !session.retained ||
-          session.pinned ||
-          deps.mediaActive(session) ||
-          session.archiveRefreshing ||
-          session.archiveOperations?.size ||
-          (!startup && now - session.lastAccessedAt < 30_000) ||
-          [...deps.sessions.values()].some((s) => s.parentSessionId === session.id)
+      session &&
+      (!session.retained ||
+        session.pinned ||
+        deps.mediaActive(session) ||
+        session.archiveRefreshing ||
+        session.archiveOperations?.size ||
+        (!startup && now - session.lastAccessedAt < 30_000) ||
+        [...deps.sessions.values()].some((s) => s.parentSessionId === session.id))
     )
       continue;
     job.expiring = true;
@@ -149,4 +159,34 @@ async function expireLibraries(
       if (session) session.expiring = false;
     }
   }
+}
+
+async function expireOriginal(
+  job: SessionJob,
+  session: Session | undefined,
+  deps: Dependencies & { files: LibraryFiles },
+  files: string[],
+  library: NonNullable<SessionJob["library"]>,
+) {
+  if (job.passwordProtected) throw new Error("Encrypted libraries require their source.");
+  if (!job.cleanupToken) {
+    const cleanupToken = randomUUID();
+    deps.save({ ...job, cleanupToken });
+    job.cleanupToken = cleanupToken;
+  }
+  await deps.files.discardOriginals(files);
+  const patch = {
+    library,
+    cleanupToken: undefined,
+    originalExpired: true,
+    archive: undefined,
+    zipSelection: undefined,
+    sessionId: job.sessionId || randomUUID(),
+    status: "ready" as const,
+    phase: "ready" as const,
+    error: "",
+  };
+  deps.save({ ...job, ...patch });
+  Object.assign(job, patch);
+  if (!session) await restoreLibrary(job, deps.sessions, deps.files);
 }

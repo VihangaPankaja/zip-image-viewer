@@ -255,7 +255,7 @@ class JobManager {
       this.saveJob(job);
       return;
     }
-    if (job.workspaceDir && !job.sessionId) {
+    if (job.workspaceDir && !job.sessionId && reason !== "library-expired") {
       await assertHttpWorkspace(job);
       await rm(job.workspaceDir, { recursive: true, force: true });
     }

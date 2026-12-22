@@ -106,6 +106,7 @@ export async function restoreHttpDownloads(
     jobs.set(job.id, job);
     try {
       await assertHttpWorkspace(job);
+      if (job.cleanupToken) continue;
       if (job.originalExpired) {
         await restoreLibrary(job);
         if (snapshot.status === "error") saveRetainedTorrent(store, job);

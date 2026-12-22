@@ -296,14 +296,26 @@ it("reconciles pins, separate expiries, cache and deletion across restarts", asy
     const root = (id: string) => path.join(directory, "sessions", id);
     const protectedZip = path.join(directory, "encrypted.zip");
     await writeFile(path.join(directory, "secret.txt"), bytes);
-    await runCommandCapture(path7za, ["a", "-tzip", "-p", protectedZip, "secret.txt"], {
-      cwd: directory,
-      stdin: "unlock\nunlock\n",
-    });
+    await writeFile(path.join(directory, "pending.txt"), bytes);
+    await runCommandCapture(
+      path7za,
+      ["a", "-tzip", "-p", protectedZip, "secret.txt", "pending.txt"],
+      {
+        cwd: directory,
+        stdin: "unlock\nunlock\n",
+      },
+    );
     const locked = await upload(api.apiOrigin(), "encrypted.zip", await readFile(protectedZip));
     const lockedStatus = async () => (await get(locked.id))?.status;
     await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_selection");
-    await selectAllZipFiles(api.client, locked.id);
+    const manifest = await api.client.archives.get({ id: locked.id });
+    const choose = (index: number) =>
+      api.client.archives.select({
+        id: locked.id,
+        fingerprint: manifest.fingerprint,
+        fileIds: [manifest.entries[index].id],
+      });
+    await choose(0);
     await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_password");
     await api.client.jobs.password({ id: locked.id, password: "unlock" });
     await expect.poll(lockedStatus, { timeout: 20000 }).toBe("ready");
@@ -311,6 +323,11 @@ it("reconciles pins, separate expiries, cache and deletion across restarts", asy
       ...(await session(locked.id)),
       policy: { ...policy, expire: "extracted", pinned: false },
     });
+    await choose(1);
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_password");
+    await api.client.jobs.cancel({ id: locked.id });
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("cancelled");
+    expect(await readdir(path.join(root(locked.id), "extracted"))).toHaveLength(1);
     const other = path.join(root(expired.id), "unrelated.txt");
     await writeFile(other, "keep");
     await api.restart();
