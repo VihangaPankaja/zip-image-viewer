@@ -18,6 +18,7 @@ export function useViewerActivity(id: string | undefined, exploring: boolean) {
       lastTouch = Date.now();
       void workspaceRpcClient.sessions.get({ id }).catch(() => undefined);
     }
+    touch();
     // Buffered media can play without requests even when background timers are throttled.
     const timer = window.setInterval(touch, 15000);
     document.addEventListener("visibilitychange", touch);

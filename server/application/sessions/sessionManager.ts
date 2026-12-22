@@ -43,15 +43,19 @@ export function createSessionManager(
     });
   }
 
-  function touchSession(sessionId: string): Session | undefined {
-    const session = sessions.get(sessionId);
-    if (session?.expiring) return undefined;
-    if (session?.parentSessionId && !touchSession(session.parentSessionId)) return undefined;
-    if (session) session.lastAccessedAt = Date.now();
-    return session;
-  }
+  return { removeSession, touchSession: (id: string) => touchSession(sessions, id) };
+}
 
-  return { removeSession, touchSession };
+export function touchSession(
+  sessions: Map<string, Session>,
+  sessionId: string,
+): Session | undefined {
+  const session = sessions.get(sessionId);
+  if (session?.expiring) return undefined;
+  if (session?.parentSessionId && !touchSession(sessions, session.parentSessionId))
+    return undefined;
+  if (session) session.lastAccessedAt = Date.now();
+  return session;
 }
 
 async function drainArchiveOperations(session: Session) {

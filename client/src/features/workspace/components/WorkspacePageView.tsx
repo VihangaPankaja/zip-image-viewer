@@ -23,10 +23,7 @@ export function WorkspacePageView({ controller }: ViewProps) {
   const { queue, state } = controller;
   const [storageOpen, setStorageOpen] = useState(false);
   useWorkspaceNavigation(controller);
-  useViewerActivity(
-    state.parents[0]?.sessionId ?? state.session?.id,
-    state.activeView === "explore",
-  );
+  useViewerActivity(state.session?.id, state.activeView === "explore");
   const sessionAvailable =
     !queue.sessionsLoaded ||
     controller.railItems.some(

@@ -7,6 +7,7 @@ vi.mock("../../../../../client/src/services/orpcClient", () => ({
 }));
 
 it("keeps a buffered track active in Downloads and hidden tabs until playback pauses", () => {
+  get.mockClear();
   vi.useFakeTimers();
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   const audio = document.createElement("audio");
@@ -30,5 +31,23 @@ it("keeps a buffered track active in Downloads and hidden tabs until playback pa
     paused.mockRestore();
     visibility.mockRestore();
     vi.useRealTimers();
+  }
+});
+
+it("immediately reports a return to Explore and navigation to a child", () => {
+  get.mockClear();
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const hook = renderHook(({ id, exploring }) => useViewerActivity(id, exploring), {
+    initialProps: { id: "root", exploring: false },
+  });
+  try {
+    expect(get).not.toHaveBeenCalled();
+    hook.rerender({ id: "root", exploring: true });
+    expect(get).toHaveBeenCalledWith({ id: "root" });
+    hook.rerender({ id: "child", exploring: true });
+    expect(get).toHaveBeenLastCalledWith({ id: "child" });
+  } finally {
+    hook.unmount();
+    visibility.mockRestore();
   }
 });

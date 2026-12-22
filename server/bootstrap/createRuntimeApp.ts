@@ -1,3 +1,4 @@
+import { touchSession } from "../application/sessions/sessionManager.js";
 import type { Session, SessionJob } from "../domain/models.js";
 import { ApplicationError } from "../domain/models.js";
 import { isTerminalJobStatus } from "../infrastructure/runtime/runtimePrimitives.js";
@@ -69,10 +70,8 @@ function summarizeSession(session: Session) {
 }
 
 function getSessionSummary(sessions: Map<string, Session>, id: string) {
-  const session = sessions.get(id);
-  if (!session || session.expiring) return undefined;
-  session.lastAccessedAt = Date.now();
-  return summarizeSession(session);
+  const session = touchSession(sessions, id);
+  return session && summarizeSession(session);
 }
 
 export function createRuntimeApp(deps: Dependencies) {

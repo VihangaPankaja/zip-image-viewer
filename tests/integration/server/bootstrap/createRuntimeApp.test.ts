@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { once } from "node:events";
 import { createORPCClient } from "@orpc/client";
@@ -172,5 +173,26 @@ describe("createRuntimeApp", () => {
       });
       expect(retryJob).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+it("refreshes the viewed nested archive and its ancestors together", async () => {
+  const root = { id: randomUUID(), lastAccessedAt: 0 } as Session;
+  const child = {
+    id: randomUUID(),
+    parentSessionId: root.id,
+    jobId: randomUUID(),
+    firstFilePath: "file.txt",
+    stats: { fileCount: 1 },
+    lastAccessedAt: 0,
+  } as Session;
+  const sessions = new Map([
+    [root.id, root],
+    [child.id, child],
+  ]);
+  await withRuntime({ sessions }, async (rpc) => {
+    await rpc.sessions.get({ id: child.id });
+    expect(child.lastAccessedAt).toBeGreaterThan(0);
+    expect(root.lastAccessedAt).toBeGreaterThan(0);
   });
 });
