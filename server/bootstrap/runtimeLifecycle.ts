@@ -14,6 +14,7 @@ type Dependencies = {
   removeSession: (_id: string, _reason: string) => Promise<void>;
   cleanupJob: (_id: string, _reason: string) => Promise<void>;
   shutdownServices?: Array<() => Promise<void>>;
+  sweepLibraries?: () => Promise<void>;
   stopWorkers?: () => Promise<void>;
   logEvent: LogEvent;
 };
@@ -29,7 +30,12 @@ function logFailure(logEvent: LogEvent, event: string, id: string, error: unknow
 
 export function registerRuntimeLifecycle(deps: Dependencies): void {
   let shuttingDown = false;
+  let sweeping: Promise<void> | undefined;
   setInterval(() => {
+    if (shuttingDown) return;
+    sweeping ??= deps.sweepLibraries?.().finally(() => {
+      sweeping = undefined;
+    });
     const now = Date.now();
     for (const [id, session] of deps.sessions) {
       if (now - session.lastAccessedAt > SESSION_TTL_MS) {
@@ -54,6 +60,7 @@ export function registerRuntimeLifecycle(deps: Dependencies): void {
       activeSessions: deps.sessions.size,
     });
     const server = deps.getServer();
+    await sweeping;
     await deps.stopWorkers?.();
     await Promise.all([...deps.jobs.keys()].map((id) => deps.cleanupJob(id, "shutdown")));
     if (server) {

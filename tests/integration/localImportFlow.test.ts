@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -233,3 +234,157 @@ it("restores a retained import from an offline sessions backup without the origi
     await rm(root, { recursive: true, force: true });
   }
 }, 90_000);
+
+it("reconciles pins, separate expiries, cache and deletion across restarts", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "library-policy-"));
+  const api = await startRestartableHttpFixture(directory);
+  const jobs = async () => (await api.client.jobs.list()).items;
+  const get = async (id: string) => (await jobs()).find((j) => j.id === id);
+  const bytes = Buffer.from("Published contents");
+  const source = createServer((_req, res) =>
+    res.writeHead(200, { "content-length": bytes.length, etag: '"test"' }).end(bytes),
+  );
+  try {
+    const archive = await upload(
+      api.apiOrigin(),
+      "library.zip",
+      zipBytes([{ name: "chapter.txt", data: bytes }]),
+    );
+    await expect
+      .poll(async () => (await get(archive.id))?.status, { timeout: 20000 })
+      .toBe("awaiting_selection");
+    await selectAllZipFiles(api.client, archive.id);
+    const direct = await upload(api.apiOrigin(), "notes.txt", bytes);
+    const expired = await upload(api.apiOrigin(), "remove.txt", bytes);
+    await expect
+      .poll(async () => (await jobs()).filter((j) => j.status === "ready").length, {
+        timeout: 20000,
+      })
+      .toBe(3);
+    await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+    const address = source.address();
+    if (!address || typeof address === "string") throw new Error("No fixture port");
+    const {
+      items: [http],
+    } = await api.client.jobs.enqueue({
+      items: [{ url: `http://download.example:${address.port}/notes.txt` }],
+    });
+    await expect.poll(async () => (await get(http.id))?.status, { timeout: 20000 }).toBe("ready");
+    const session = async (id: string) => ({ id: (await get(id))?.sessionId ?? "" });
+    const zip = await session(archive.id);
+    const text = await session(direct.id);
+    const policy = {
+      name: "Reading list",
+      pinned: true,
+      expiresAt: 1,
+      expire: "original" as const,
+    };
+    const remote = await session(http.id);
+    await api.client.storage.save({
+      ...remote,
+      policy: { ...policy, name: "Remote notes", pinned: false },
+    });
+    const previous = (await api.client.storage.get(zip)).library;
+    await api.client.storage.save({ ...zip, policy, expected: previous });
+    await expect(
+      api.client.storage.save({ ...zip, policy: { ...policy, pinned: false }, expected: previous }),
+    ).rejects.toThrow("Library settings changed");
+    await api.client.storage.save({
+      ...text,
+      policy: { ...policy, pinned: false, expire: "extracted" },
+    });
+    await api.client.storage.save({
+      ...(await session(expired.id)),
+      policy: { ...policy, pinned: false, expire: "both" },
+    });
+    const root = (id: string) => path.join(directory, "sessions", id);
+    const protectedZip = path.join(directory, "encrypted.zip");
+    await writeFile(path.join(directory, "secret.txt"), bytes);
+    await writeFile(path.join(directory, "pending.txt"), bytes);
+    await runCommandCapture(
+      path7za,
+      ["a", "-tzip", "-p", protectedZip, "secret.txt", "pending.txt"],
+      {
+        cwd: directory,
+        stdin: "unlock\nunlock\n",
+      },
+    );
+    const locked = await upload(api.apiOrigin(), "encrypted.zip", await readFile(protectedZip));
+    const lockedStatus = async () => (await get(locked.id))?.status;
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_selection");
+    const manifest = await api.client.archives.get({ id: locked.id });
+    const choose = (index: number) =>
+      api.client.archives.select({
+        id: locked.id,
+        fingerprint: manifest.fingerprint,
+        fileIds: [manifest.entries[index].id],
+      });
+    await choose(0);
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_password");
+    await api.client.jobs.password({ id: locked.id, password: "unlock" });
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("ready");
+    await api.client.storage.save({
+      ...(await session(locked.id)),
+      policy: { ...policy, expire: "extracted", pinned: false },
+    });
+    await choose(1);
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("awaiting_password");
+    await api.client.jobs.cancel({ id: locked.id });
+    await expect.poll(lockedStatus, { timeout: 20000 }).toBe("cancelled");
+    expect(await readdir(path.join(root(locked.id), "extracted"))).toHaveLength(1);
+    const other = path.join(root(expired.id), "unrelated.txt");
+    await writeFile(other, "keep");
+    await api.restart();
+    expect(await get(expired.id)).toBeUndefined();
+    expect(await lockedStatus()).toBe("cancelled");
+    await expect(readdir(path.join(root(locked.id), "extracted"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    expect(await readFile(path.join(root(locked.id), "source", locked.name))).toEqual(
+      await readFile(protectedZip),
+    );
+    expect(await api.client.storage.get(remote)).toMatchObject({
+      originalExpired: true,
+      originalsBytes: 0,
+      extractedBytes: bytes.length,
+    });
+    expect(await readFile(other, "utf8")).toBe("keep");
+    expect(await get(direct.id)).toMatchObject({ status: "cancelled", sessionId: "" });
+    expect(await readFile(path.join(root(direct.id), "source", direct.name))).toEqual(bytes);
+    await expect(readdir(path.join(root(direct.id), "extracted"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    await api.client.jobs.retry({ id: direct.id });
+    await expect.poll(async () => (await get(direct.id))?.status, { timeout: 20000 }).toBe("ready");
+    expect(await api.client.storage.get(zip)).toMatchObject({
+      library: policy,
+      pinned: true,
+      originalsBytes: archive.size,
+      extractedBytes: bytes.length,
+    });
+    await api.client.storage.clear(zip);
+    await api.client.storage.pin({ ...zip, pinned: false });
+    await api.restart();
+    expect(await api.client.storage.get(zip)).toMatchObject({
+      originalExpired: true,
+      originalsBytes: 0,
+      extractedBytes: bytes.length,
+    });
+    await api.restart();
+    expect(await get(archive.id)).toMatchObject({
+      sessionId: zip.id,
+      libraryName: "Reading list",
+      status: "ready",
+    });
+    expect(await readFile(path.join(root(archive.id), "extracted", "chapter.txt"))).toEqual(bytes);
+    await api.client.sessions.remove(zip);
+    expect(await get(archive.id)).toBeUndefined();
+    await expect(readdir(root(archive.id))).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await get(direct.id))?.status).toBe("ready");
+    expect(await get(http.id)).toMatchObject({ status: "ready", libraryName: "Remote notes" });
+  } finally {
+    source.close();
+    await api.stop();
+    await rm(directory, { recursive: true, force: true, maxRetries: 10 });
+  }
+}, 240_000);

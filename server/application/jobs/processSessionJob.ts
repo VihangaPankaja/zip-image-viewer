@@ -1,3 +1,4 @@
+import { libraryDigest } from "../../infrastructure/files/libraryFiles.js";
 import { emitFailure, waitForArchiveVolumes } from "./jobFailure.js";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
@@ -109,6 +110,10 @@ function completeSession(
   if (job.zipSelection && job.archive) {
     job.zipSelection.extractedIds = [...job.zipSelection.selectedIds];
     job.archive.extractedCount = job.zipSelection.extractedIds.length;
+  }
+  if (job.library) {
+    session.tree.name = job.library.name;
+    session.pinned = job.library.pinned;
   }
   session.jobId = job.id;
   session.archiveProcessingMs = job.archiveProcessingMs ?? 0;
@@ -238,16 +243,22 @@ async function publishHttpSource(
 ) {
   const { workspaceDir, extractDir, zipPath } = job;
   if (!(await prepareZipArchive(job, zipPath, deps.emitJob))) return;
-  const { entries, isArchive } = await stageExtraction(
+  const { entries, isArchive, publishedDigest } = await stageExtraction(
     extractDir,
     async (staging) => {
       const extracted = await extractSessionSourceWithKind(job, zipPath, staging, deps);
       job.abortController?.signal.throwIfAborted();
       admit(extracted.entries);
-      return extracted;
+      return {
+        ...extracted,
+        publishedDigest: job.storageRoot
+          ? await libraryDigest(staging, extracted.entries, job.abortController?.signal)
+          : undefined,
+      };
     },
     job.abortController?.signal,
   );
+  job.publishedDigest = publishedDigest;
   const sourceName = job.localSource?.name ?? (new URL(job.url).pathname || "download");
   const session = createSession(workspaceDir, extractDir, sourceName, entries);
   session.id = job.sessionId || session.id;

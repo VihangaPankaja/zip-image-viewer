@@ -1,3 +1,4 @@
+import { useViewerActivity } from "../useViewerActivity";
 import { WorkspaceStatus, SidebarActions, sizeOfTree } from "./WorkspaceStatus";
 import { WorkspaceFiles, WorkspacePreview, WorkspaceMetadata } from "./WorkspacePanels";
 import { WorkspaceSettings } from "./WorkspaceSettings";
@@ -22,6 +23,7 @@ export function WorkspacePageView({ controller }: ViewProps) {
   const { queue, state } = controller;
   const [storageOpen, setStorageOpen] = useState(false);
   useWorkspaceNavigation(controller);
+  useViewerActivity(state.session?.id, state.activeView === "explore");
   const sessionAvailable =
     !queue.sessionsLoaded ||
     controller.railItems.some(

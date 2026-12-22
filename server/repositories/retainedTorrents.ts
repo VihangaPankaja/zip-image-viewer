@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  libraryPolicySchema,
   jobSchema,
   httpDownloadStateSchema,
   zipSelectionSchema,
@@ -13,6 +14,13 @@ import { sanitizeEntryPath } from "../infrastructure/runtime/runtimePrimitives.j
 import type { SessionJob } from "../domain/models.js";
 
 const retainedHttpJobSchema = jobSchema.extend({
+  library: libraryPolicySchema.optional(),
+  cleanupToken: z.uuid().optional(),
+  originalExpired: z.boolean().optional(),
+  publishedDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   localSource: localSourceSchema.optional(),
   volumeSources: archiveVolumeSourcesSchema.optional(),
   downloadOptions: z.unknown(),
@@ -27,15 +35,14 @@ export function createRetainedTorrentStore(directory: string) {
   const database = new DatabaseSync(filename);
   chmodSync(filename, 0o600);
   database.exec(`
+    CREATE TABLE IF NOT EXISTS http_downloads (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS torrents (
       id TEXT PRIMARY KEY, snapshot TEXT NOT NULL, metadata BLOB
     );
   `);
-  database.exec(
-    "CREATE TABLE IF NOT EXISTS http_downloads (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL)",
-  );
+
   const saveHttp = database.prepare(
     "INSERT INTO http_downloads VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET snapshot = excluded.snapshot",
   );
@@ -45,19 +52,8 @@ export function createRetainedTorrentStore(directory: string) {
   const remove = database.prepare("DELETE FROM torrents WHERE id = ?");
   return {
     directory,
-    save(job: SessionJob) {
-      const snapshot = {
-        volumeSources: job.volumeSources,
-        localSource: job.localSource,
-        ...jobSchema.parse(job),
-        downloadOptions: job.downloadOptions,
-        torrentArchivePath: job.torrentArchivePath,
-        httpDownload: job.httpDownload
-          ? httpDownloadStateSchema.parse(job.httpDownload)
-          : undefined,
-        oversizeConfirmed: job.oversizeConfirmed ?? false,
-        zipSelection: job.zipSelection,
-      };
+    save: (job: SessionJob) => {
+      const snapshot = retainedSnapshot(job);
       database.exec("BEGIN IMMEDIATE");
       try {
         if (job.sourceKind !== "torrent") saveHttp.run(job.id, JSON.stringify(snapshot));
@@ -123,4 +119,21 @@ export function saveRetainedTorrent(store: RetainedTorrentStore | undefined, job
     job.abortController?.abort(failure);
     return failure;
   }
+}
+
+function retainedSnapshot(job: SessionJob) {
+  return {
+    library: job.library,
+    publishedDigest: job.publishedDigest,
+    originalExpired: job.originalExpired,
+    cleanupToken: job.cleanupToken,
+    volumeSources: job.volumeSources,
+    localSource: job.localSource,
+    ...jobSchema.parse(job),
+    downloadOptions: job.downloadOptions,
+    torrentArchivePath: job.torrentArchivePath,
+    httpDownload: job.httpDownload ? httpDownloadStateSchema.parse(job.httpDownload) : undefined,
+    oversizeConfirmed: job.oversizeConfirmed ?? false,
+    zipSelection: job.zipSelection,
+  };
 }

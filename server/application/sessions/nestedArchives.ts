@@ -77,7 +77,7 @@ class NestedArchives {
       ancestor.lastAccessedAt = Date.now();
       depth++;
     }
-    if (root.archiveRefreshing)
+    if (root.expiring || root.archiveRefreshing)
       throw new ApplicationError(
         "CONFLICT",
         "Parent archive contents are being refreshed. Try again when extraction finishes.",

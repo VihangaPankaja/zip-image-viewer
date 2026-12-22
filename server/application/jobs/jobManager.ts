@@ -122,6 +122,8 @@ class JobManager {
 
   sanitizeJob = (job: SessionJob) => {
     return {
+      canRetry: !(job.originalExpired || job.cleanupToken || job.expiring),
+      libraryName: job.library?.name,
       volumes: job.volumes,
       passwordProtected: job.passwordProtected,
       id: job.id,
@@ -168,7 +170,7 @@ class JobManager {
       message: job.message,
       error: job.error,
       requiresConfirmation: job.requiresConfirmation,
-      sessionId: job.sessionId,
+      sessionId: job.originalExpired && job.status === "error" ? "" : job.sessionId,
       transcodedEntries: job.transcodedEntries,
       totalTranscodeEntries: job.totalTranscodeEntries,
       videoQuality: job.videoQuality,
@@ -254,7 +256,7 @@ class JobManager {
       this.saveJob(job);
       return;
     }
-    if (job.workspaceDir && !job.sessionId) {
+    if (job.workspaceDir && !job.sessionId && reason !== "library-expired") {
       await assertHttpWorkspace(job);
       await rm(job.workspaceDir, { recursive: true, force: true });
     }

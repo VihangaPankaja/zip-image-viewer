@@ -10,7 +10,7 @@ import { DownloadRetryAction, DownloadRetryReport } from "./DownloadRetryActions
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { DownloadTelemetry } from "./DownloadTelemetry";
-import { downloadTitle, type QueueRetryActions } from "../useQueueRetryActions";
+import { canRetryJob, downloadTitle, type QueueRetryActions } from "../useQueueRetryActions";
 
 type DownloadManagerProps = {
   jobs: readonly Job[];
@@ -105,8 +105,7 @@ function JobActions({ job, retryBlocked, retryOne, ...actions }: JobActionsProps
           Open
         </DownloadActionButton>
       ) : null}
-      {(job.status === "error" || job.status === "cancelled") &&
-      (job.sourceKind !== "local" || job.localFile?.complete) ? (
+      {canRetryJob(job) ? (
         <DownloadActionButton job={job} disabled={retryBlocked} onClick={() => retryOne(job)}>
           Retry
         </DownloadActionButton>

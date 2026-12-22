@@ -1,3 +1,4 @@
+import { jobSchema } from "../../../../shared/contracts.js";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -203,3 +204,18 @@ it.each(["cancelled", "error"] as const)(
     }
   },
 );
+
+it("exposes retry availability without publishing private cleanup state", () => {
+  const manager = createJobManager(new Map(), vi.fn());
+  const job = manager.createJob("https://example.com/library.zip");
+  job.status = "error";
+  job.phase = "error";
+  const snapshot = (changes: Partial<SessionJob>) =>
+    jobSchema.parse(manager.sanitizeJob({ ...job, ...changes }));
+  expect(snapshot({}).canRetry).toBe(true);
+  expect(snapshot({ originalExpired: true }).canRetry).toBe(false);
+  expect(snapshot({ expiring: true }).canRetry).toBe(false);
+  const pending = snapshot({ cleanupToken: "private" });
+  expect(pending.canRetry).toBe(false);
+  expect(pending).not.toHaveProperty("cleanupToken");
+});

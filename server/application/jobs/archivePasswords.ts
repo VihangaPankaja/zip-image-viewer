@@ -5,7 +5,7 @@ import { ArchivePasswordRequired } from "../../infrastructure/archive/archivePas
 // Separate from jobs so serialization and persistence cannot capture a pending secret.
 const pending = new WeakMap<SessionJob, string>();
 function acceptArchivePassword(job: SessionJob, password: string) {
-  if (job.status !== "awaiting_password")
+  if (job.expiring || job.status !== "awaiting_password")
     throw new ApplicationError("CONFLICT", "Job is not awaiting a password.", 409);
   pending.set(job, archivePasswordSchema.parse(password));
   Object.assign(job, {

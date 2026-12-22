@@ -326,7 +326,16 @@ describe("DownloadManager", () => {
     const user = userEvent.setup();
     render(
       <QueueFixture
-        jobs={[failed, cancelled]}
+        jobs={[
+          failed,
+          cancelled,
+          {
+            ...failed,
+            id: "11111111-0000-4000-8000-000000000011",
+            canRetry: false,
+            error: "Restore a backup.",
+          },
+        ]}
         onCancel={vi.fn()}
         onSelectFiles={vi.fn()}
         onFilePriority={vi.fn()}
@@ -341,6 +350,7 @@ describe("DownloadManager", () => {
       />,
     );
 
+    expect(screen.getAllByRole("button", { name: /^Retry: / })).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Retry failed HTTP downloads (1)" }));
     expect(retryFailed).toHaveBeenCalledExactlyOnceWith([
       { id: failed.id, expectedFailureAt: failed.updatedAt },

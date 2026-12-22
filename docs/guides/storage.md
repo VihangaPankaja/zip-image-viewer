@@ -1,14 +1,39 @@
 # Storage and retention
 
-## What stays on disk
+## What stays on disk by default
 
 | Download type | Retention                                                                      |
 | ------------- | ------------------------------------------------------------------------------ |
 | HTTP download | Kept across viewer close, expiry and server restarts until explicitly deleted. |
 | Torrent       | Kept across viewer close, expiry and server restarts until explicitly deleted. |
 
-Open **Storage** to see original files, previews and thumbnails, and transcodes
-and remuxes. Totals count hardlinked files once and exclude symbolic links.
+Completed local imports follow the HTTP default. Open **Storage** to see the
+space used by originals, extracted files (including standalone preview copies),
+previews and thumbnails, and transcodes and remuxes. Totals count hardlinked
+files once and exclude symbolic links.
+
+## Manage a library
+
+In **Explore**, open a ready HTTP download or local import and select **Storage**.
+Changing **Library name** changes the name in Sessions and Downloads without
+moving files. **Keep library indefinitely** is on by default. Turn it off to
+choose a local date and time, then choose what to delete and save the schedule.
+
+- **Entire library** removes the source, extracted files, generated media and queue entry.
+- **Extracted files only** clears the published copy and generated media. Use
+  **Retry** in Downloads to rebuild from the saved original.
+- **Original only** leaves the published files available. You cannot extract
+  more files afterwards. Encrypted archives require their source for password
+  checks, so this option is unavailable for them.
+
+**Pin library** suspends expiry and automatic cache eviction across restarts.
+Unpinning reactivates any saved schedule, including an overdue one. Manual
+deletion and cache clearing are still available. Save changes before closing.
+The server checks libraries at startup and every five minutes. Scheduled removal
+of previously extracted files also runs while an archive is locked. It defers
+cleanup for active viewers, playback, archive operations and nested sessions.
+Partial expiry runs once. Remaining files stay until you schedule another
+expiry or delete them.
 
 ## Clear generated media
 
@@ -50,10 +75,12 @@ corrupt prefixes; bytes written after the last checkpoint are discarded.
 
 Interrupted segment assembly rebuilds from verified parts. A completed source
 is retained while extraction runs, so extraction can restart without fetching
-the source again. Ready HTTP sessions rebuild their extracted files from the
+the source again. Ready HTTP sessions with originals rebuild their extracted files from the
 verified source before the server becomes ready. Torrents verify existing pieces
 before restoring their sessions. Pause and size-confirmation decisions survive
 restart; confirmation is still required for an oversized unconfirmed download.
+After original-only expiry the server verifies the stored file paths and hashes
+before reopening the library. Restore a backup if verification fails.
 
 ZIP contents wait for explicit file selection before extraction. The ZIP source,
 chosen files and last published selection are retained together. **Extract more**
@@ -80,8 +107,7 @@ server-wide allowance. Adding estimates from multiple ZIPs would count it
 more than once. During extraction, staging needs space for the complete new
 selection while the previous output remains available.
 
-Session storage measures originals (including retained sources and extracted
-files) plus derived media. Reservations on the same volume are shown separately
+Session storage adds originals, extracted files and derived media. Reservations on the same volume are shown separately
 because they can overlap files already written. The free space margin stays
 unused. Network ETA covers only the transfer. Indexing, extraction and media
 preparation take additional time.

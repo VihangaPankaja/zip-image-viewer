@@ -306,6 +306,8 @@ export const jobSchema = z.object({
   url: z.union([downloadSourceSchema, z.string().regex(/^local:[a-f\d-]{36}$/)]),
   sourceKind: z.enum(["http", "torrent", "local"]).default("http"),
   localFile: localImportInputSchema.omit({ id: true }).extend({ complete: z.boolean() }).optional(),
+  canRetry: z.boolean().optional(),
+  libraryName: z.string().max(120).optional(),
   retained: z.boolean().optional(),
   sourcePreference: sourcePreferenceSchema.default("auto"),
   status: jobStatusSchema,
@@ -614,8 +616,19 @@ const removeSessionContract = oc
   .input(z.object({ id: z.uuid() }))
   .output(z.void());
 
+export const libraryPolicySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  pinned: z.boolean(),
+  expiresAt: z.number().int().positive().max(8640000000000000).nullable(),
+  expire: z.enum(["both", "original", "extracted"]),
+});
+export type LibraryPolicy = z.infer<typeof libraryPolicySchema>;
 const sessionStorageSchema = z.object({
   disk: diskPlanningSchema.optional(),
+  library: libraryPolicySchema.optional(),
+  originalExpired: z.boolean().optional(),
+  passwordProtected: z.boolean().optional(),
+  extractedBytes: z.number().nonnegative().optional(),
   originalsBytes: z.number().nonnegative(),
   previewsBytes: z.number().nonnegative(),
   transcodesBytes: z.number().nonnegative(),
@@ -625,6 +638,14 @@ const sessionStorageSchema = z.object({
 export type SessionStorage = z.infer<typeof sessionStorageSchema>;
 const storageInputSchema = z.object({ id: z.uuid() });
 const storageContract = {
+  save: oc
+    .input(
+      storageInputSchema.extend({
+        policy: libraryPolicySchema,
+        expected: libraryPolicySchema.optional(),
+      }),
+    )
+    .output(z.void()),
   get: oc.input(storageInputSchema).output(sessionStorageSchema),
   clear: oc.input(storageInputSchema).output(z.void()),
   pin: oc.input(storageInputSchema.extend({ pinned: z.boolean() })).output(z.void()),

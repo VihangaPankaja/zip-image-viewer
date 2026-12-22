@@ -1,4 +1,5 @@
 import type {
+  LibraryPolicy,
   TorrentFile,
   VideoMediaTrack,
   HttpDownloadState,
@@ -54,6 +55,7 @@ export type ExplorerNode = {
 type ArchiveOperation = { controller: AbortController; done: Promise<unknown> };
 
 export type Session = {
+  expiring?: boolean;
   archiveRefreshing?: boolean;
   archiveLifecycle?: {
     remaining: (_processingMs: number) => number;
@@ -99,6 +101,11 @@ export type DownloadOptions = {
 };
 
 export type SessionJob = {
+  library?: LibraryPolicy;
+  publishedDigest?: string;
+  cleanupToken?: string;
+  originalExpired?: boolean;
+  expiring?: boolean;
   volumeSources?: ArchiveVolumeSource[];
   volumes?: Job["volumes"];
   passwordProtected?: boolean;

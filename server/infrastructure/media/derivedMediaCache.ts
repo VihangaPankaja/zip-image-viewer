@@ -25,6 +25,7 @@ type Candidate = {
 async function diskUsage(
   filePath: string,
   seen = new Set<string>(),
+  account?: (_file: string, _size: number) => void,
 ): Promise<{ size: number; modifiedAt: number }> {
   const entry = await lstat(filePath).catch(() => null);
   if (!entry || entry.isSymbolicLink()) return { size: 0, modifiedAt: 0 };
@@ -32,16 +33,26 @@ async function diskUsage(
     const identity = `${entry.dev}:${entry.ino}`;
     if (seen.has(identity)) return { size: 0, modifiedAt: entry.mtimeMs };
     seen.add(identity);
+    account?.(filePath, entry.size);
     return { size: entry.size, modifiedAt: entry.mtimeMs };
   }
   let size = 0;
   let modifiedAt = entry.mtimeMs;
   for (const name of await readdir(filePath).catch(() => [])) {
-    const child = await diskUsage(path.join(filePath, name), seen);
+    const child = await diskUsage(path.join(filePath, name), seen, account);
     size += child.size;
     modifiedAt = Math.max(modifiedAt, child.modifiedAt);
   }
   return { size, modifiedAt };
+}
+
+// Each nested workspace begins after the source path hash and child session ID.
+// Stop at extracted/ so user folders named "previews" count as published files.
+function nestedOutputDirectory(relative: string) {
+  const parts = relative.split(path.sep);
+  let index = 0;
+  while (parts[index] === ".nested-archives") index += 3;
+  return parts[index];
 }
 
 function protectSession(active: Map<string, number>, sessionId: string): () => void {
@@ -80,6 +91,13 @@ class DerivedMediaCache {
       throw new RangeError("Invalid derived media budget.");
   }
 
+  private protectedByOwner(session: Session): boolean {
+    if (session.pinned || session.expiring) return true;
+    if (!session.parentSessionId) return false;
+    const owner = this.sessions.get(session.parentSessionId);
+    return !owner || this.protectedByOwner(owner);
+  }
+
   private async sweep(): Promise<void> {
     const candidates: Candidate[] = [];
     let total = 0;
@@ -107,7 +125,8 @@ class DerivedMediaCache {
     for (const candidate of candidates) {
       if (total <= this.budgetBytes) break;
       if (this.sessions.get(candidate.session.id) !== candidate.session) continue;
-      if (this.active.has(candidate.session.id)) continue;
+      if (this.protectedByOwner(candidate.session) || this.active.has(candidate.session.id))
+        continue;
       if (this.evicting.has(candidate.session.id)) continue;
       const rendition = candidate.isTranscode
         ? findRendition(this.transcodes, candidate.path)
@@ -144,23 +163,45 @@ class DerivedMediaCache {
 
   storage = async (session: Session) => {
     const seen = new Set<string>();
+    let extractedBytes = 0;
     let originalsBytes = 0;
     let previewsBytes = 0;
     let transcodesBytes = 0;
-    for (const name of await readdir(session.workspaceDir)) {
+    const separate =
+      session.retained &&
+      session.jobId &&
+      session.extractDir === path.join(session.workspaceDir, "extracted");
+    const names = await readdir(session.workspaceDir);
+    for (const name of names.sort(
+      (a, b) => Number(a === "extracted") - Number(b === "extracted"),
+    )) {
+      if (separate && name === ".nested-archives") {
+        await diskUsage(path.join(session.workspaceDir, name), seen, (file, size) => {
+          const directory = nestedOutputDirectory(path.relative(session.workspaceDir, file));
+          if (directory === "video-transcodes" || directory === "video-quality")
+            transcodesBytes += size;
+          else if (DERIVED_DIRS.some((dir) => dir === directory)) previewsBytes += size;
+          else extractedBytes += size;
+        });
+        continue;
+      }
       const { size } = await diskUsage(path.join(session.workspaceDir, name), seen);
       if (name === "video-transcodes" || name === "video-quality") transcodesBytes += size;
       else if (DERIVED_DIRS.some((directory) => directory === name)) previewsBytes += size;
+      else if (separate && name === "extracted") extractedBytes += size;
       else originalsBytes += size;
     }
-    return { originalsBytes, previewsBytes, transcodesBytes };
+    return {
+      originalsBytes,
+      previewsBytes,
+      transcodesBytes,
+      ...(separate ? { extractedBytes } : {}),
+    };
   };
 
-  clear = async (session: Session, onCleared?: () => void): Promise<void> => {
-    await this.pending;
-    while (this.evicting.has(session.id)) await this.evicting.get(session.id);
+  mediaActive = (session: Session) => {
     const entries = [...this.transcodes.values()].filter((entry) => entry.sessionId === session.id);
-    if (
+    return (
       this.active.has(session.id) ||
       this.preparing.has(session.id) ||
       entries.some((entry) =>
@@ -172,7 +213,22 @@ class DerivedMediaCache {
               Date.now() - rendition.lastAccessedAt < ACTIVE_PLAYBACK_MS),
         ),
       )
-    )
+    );
+  };
+  clear = async (session: Session, onCleared?: (_item: Session) => void): Promise<void> => {
+    await this.pending;
+    const directories = new Set([session.workspaceDir]);
+    if (session.retained && session.jobId)
+      await addNestedWorkspaces(session.workspaceDir, directories);
+    const targets = [...this.sessions.values()].filter((item) =>
+      directories.has(item.workspaceDir),
+    );
+    const busy = targets.find((item) => this.evicting.has(item.id));
+    if (busy) {
+      await this.evicting.get(busy.id);
+      return this.clear(session, onCleared);
+    }
+    if (targets.some(this.mediaActive))
       throw new ApplicationError(
         "CONFLICT",
         "Media is active. Close playback and wait 30 seconds before clearing the cache.",
@@ -181,20 +237,18 @@ class DerivedMediaCache {
     if (this.sessions.get(session.id) !== session)
       throw new ApplicationError("NOT_FOUND", "Session not found.", 404);
     const removal = (async () => {
-      for (const directory of DERIVED_DIRS)
-        await rm(path.join(session.workspaceDir, directory), {
-          recursive: true,
-          force: true,
-        });
-      for (const [key, entry] of this.transcodes)
-        if (entry.sessionId === session.id) this.transcodes.delete(key);
-      onCleared?.();
+      for (const directory of directories) await removeDerivedFiles(directory);
+      for (const target of targets) {
+        for (const [key, entry] of this.transcodes)
+          if (entry.sessionId === target.id) this.transcodes.delete(key);
+        onCleared?.(target);
+      }
     })();
-    this.evicting.set(session.id, removal);
+    for (const target of targets) this.evicting.set(target.id, removal);
     try {
       await removal;
     } finally {
-      this.evicting.delete(session.id);
+      for (const target of targets) this.evicting.delete(target.id);
     }
   };
 
@@ -209,4 +263,31 @@ export function createDerivedMediaCache(
   budgetBytes: number,
 ) {
   return new DerivedMediaCache(sessions, transcodes, budgetBytes);
+}
+
+export async function removeDerivedFiles(workspaceDir: string) {
+  for (const directory of DERIVED_DIRS)
+    await rm(path.join(workspaceDir, directory), { recursive: true, force: true });
+}
+
+// Only descend through application-created archive indexes and session UUIDs.
+// Never follow links or inspect extracted user folders for cache names.
+async function addNestedWorkspaces(workspace: string, directories: Set<string>) {
+  const root = path.join(workspace, ".nested-archives");
+  const stat = await lstat(root).catch((error: unknown) => {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    return undefined;
+  });
+  if (!stat?.isDirectory() || stat.isSymbolicLink()) return;
+  for (const index of await readdir(root, { withFileTypes: true })) {
+    if (!index.isDirectory() || !/^[a-f0-9]{64}$/.test(index.name)) continue;
+    const base = path.join(root, index.name);
+    for (const child of await readdir(base, { withFileTypes: true })) {
+      if (!child.isDirectory() || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(child.name))
+        continue;
+      const directory = path.join(base, child.name);
+      directories.add(directory);
+      await addNestedWorkspaces(directory, directories);
+    }
+  }
 }

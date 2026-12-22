@@ -41,6 +41,7 @@ function dependencies(): ServerRpcDependencies {
     ),
     archives: { get: vi.fn(), select: vi.fn() },
     storage: {
+      save: vi.fn(),
       get: () =>
         Promise.resolve({
           originalsBytes: 8,

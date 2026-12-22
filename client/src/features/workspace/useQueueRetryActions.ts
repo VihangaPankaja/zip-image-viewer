@@ -2,11 +2,20 @@ import { useRef, useState } from "react";
 import type { Job } from "../../../../shared/contracts";
 
 export function downloadTitle(job: Job): string {
+  if (job.libraryName) return job.libraryName;
   if (job.localFile) return job.localFile.name;
   const url = new URL(job.url);
   return job.url.startsWith("magnet:")
     ? url.searchParams.get("dn") || "Magnet download"
     : url.pathname.split("/").at(-1) || job.url;
+}
+
+export function canRetryJob(job: Job) {
+  return (
+    job.canRetry !== false &&
+    (job.status === "error" || job.status === "cancelled") &&
+    (job.sourceKind !== "local" || !!job.localFile?.complete)
+  );
 }
 
 export type FailedHttpRetry = { id: string; expectedFailureAt: number };
@@ -21,7 +30,10 @@ export function useQueueRetryActions(
   const [summary, setSummary] = useState("");
   const [failure, setFailure] = useState("");
   const failedHttp = jobs
-    .filter((job) => job.status === "error" && job.sourceKind === "http" && job.retained)
+    .filter(
+      (job) =>
+        canRetryJob(job) && job.status === "error" && job.sourceKind === "http" && job.retained,
+    )
     .sort((a, b) => a.queuePosition - b.queuePosition);
 
   const run = async (mode: "single" | "batch", work: () => Promise<void>) => {

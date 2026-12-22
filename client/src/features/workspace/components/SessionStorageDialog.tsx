@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { workspaceRpc } from "../../../services/orpcClient";
 import { useModalDialog } from "../../../hooks/useModalDialog";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
-import type { SessionStorage } from "../../../../../shared/contracts";
+import { LibrarySettings } from "./LibrarySettings";
+import type { LibraryPolicy, SessionStorage } from "../../../../../shared/contracts";
 
 type Props = {
   id: string;
@@ -12,6 +13,7 @@ type Props = {
 };
 function useStorageActions({ id, onClose, onDeleted }: Props) {
   const client = useQueryClient();
+  const save = useMutation(workspaceRpc.storage.save.mutationOptions());
   const clear = useMutation(workspaceRpc.storage.clear.mutationOptions());
   const pin = useMutation(workspaceRpc.storage.pin.mutationOptions());
   const remove = useMutation(workspaceRpc.sessions.remove.mutationOptions());
@@ -30,7 +32,10 @@ function useStorageActions({ id, onClose, onDeleted }: Props) {
     }
   }
   return {
-    busy: pendingPin !== null || clear.isPending || pin.isPending || remove.isPending,
+    save: (policy: LibraryPolicy, expected: LibraryPolicy) =>
+      void perform(() => save.mutateAsync({ id, policy, expected }), "Library settings saved."),
+    busy:
+      save.isPending || pendingPin !== null || clear.isPending || pin.isPending || remove.isPending,
     pendingPin,
     message,
     error,
@@ -58,6 +63,8 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
   const actions = useStorageActions({ id, onClose, onDeleted });
   const storage = useQuery(workspaceRpc.storage.get.queryOptions({ input: { id }, retry: false }));
   const data = storage.data;
+  const [draft, setDraft] = useState<LibraryPolicy>();
+  const conflict = draft && JSON.stringify(draft) !== JSON.stringify(data?.library);
   return (
     <dialog
       ref={dialog}
@@ -79,39 +86,26 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
         {storage.error ? <p role="alert">{storage.error.message}</p> : null}
         {data ? (
           <>
-            <dl className="storage-totals">
-              <div>
-                <dt>Original files</dt>
-                <dd>{formatTransferBytes(data.originalsBytes)}</dd>
-              </div>
-              <div>
-                <dt>Previews & thumbnails</dt>
-                <dd>{formatTransferBytes(data.previewsBytes)}</dd>
-              </div>
-              <div>
-                <dt>Transcodes & remuxes</dt>
-                <dd>{formatTransferBytes(data.transcodesBytes)}</dd>
-              </div>
-              <div>
-                <dt>Derived media total</dt>
-                <dd>{formatTransferBytes(data.previewsBytes + data.transcodesBytes)}</dd>
-              </div>
-              <div>
-                <dt>Session total</dt>
-                <dd>
-                  {formatTransferBytes(
-                    data.originalsBytes + data.previewsBytes + data.transcodesBytes,
-                  )}
-                </dd>
-              </div>
-              {data.disk && (
-                <div>
-                  <dt>Reserved on volume (separate)</dt>
-                  <dd>{formatTransferBytes(data.disk.reservedBytes)}</dd>
-                </div>
-              )}
-            </dl>
-            <StorageRetention data={data} actions={actions} />
+            <StorageTotals data={data} />
+            {data.library ? (
+              <LibrarySettings
+                key={JSON.stringify([id, draft ?? data.library])}
+                policy={draft ?? data.library}
+                onEdit={setDraft}
+                conflict={!!conflict}
+                protectedSource={!!data.passwordProtected}
+                originalExpired={!!data.originalExpired}
+                busy={actions.busy}
+                save={(policy) => {
+                  if (data.library) {
+                    setDraft(undefined);
+                    actions.save(policy, data.library);
+                  }
+                }}
+              />
+            ) : (
+              <StorageRetention data={data} actions={actions} />
+            )}
             <button
               className="ghost-button"
               type="button"
@@ -121,8 +115,8 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
               Clear preview & transcode cache
             </button>
             <p>
-              Deletes generated media only. Originals stay available and previews regenerate when
-              needed. Close playback before clearing.
+              Deletes generated media only. Library files stay available and previews regenerate
+              when needed. Close playback before clearing.
             </p>
             <StorageDeletion retained={data.retained} actions={actions} />
           </>
@@ -200,5 +194,51 @@ function StorageDeletion({ retained, actions }: { retained: boolean; actions: Ac
         Delete permanently
       </button>
     </section>
+  );
+}
+
+function StorageTotals({ data }: { data: SessionStorage }) {
+  return (
+    <dl className="storage-totals">
+      <div>
+        <dt>Original files</dt>
+        <dd>{formatTransferBytes(data.originalsBytes)}</dd>
+      </div>
+      {data.extractedBytes !== undefined ? (
+        <div>
+          <dt>Extracted files</dt>
+          <dd>{formatTransferBytes(data.extractedBytes)}</dd>
+        </div>
+      ) : null}
+      <div>
+        <dt>Previews & thumbnails</dt>
+        <dd>{formatTransferBytes(data.previewsBytes)}</dd>
+      </div>
+      <div>
+        <dt>Transcodes & remuxes</dt>
+        <dd>{formatTransferBytes(data.transcodesBytes)}</dd>
+      </div>
+      <div>
+        <dt>Derived media total</dt>
+        <dd>{formatTransferBytes(data.previewsBytes + data.transcodesBytes)}</dd>
+      </div>
+      <div>
+        <dt>Session total</dt>
+        <dd>
+          {formatTransferBytes(
+            data.originalsBytes +
+              (data.extractedBytes ?? 0) +
+              data.previewsBytes +
+              data.transcodesBytes,
+          )}
+        </dd>
+      </div>
+      {data.disk && (
+        <div>
+          <dt>Reserved on volume (separate)</dt>
+          <dd>{formatTransferBytes(data.disk.reservedBytes)}</dd>
+        </div>
+      )}
+    </dl>
   );
 }

@@ -1,3 +1,4 @@
+import { ApplicationError } from "../domain/models.js";
 import type { Session, SessionJob, VideoTranscodeEntry } from "../domain/models.js";
 import type { createJobManager } from "../application/jobs/jobManager.js";
 import type { createSessionJobQueue } from "../application/jobs/sessionJobQueue.js";
@@ -15,6 +16,7 @@ export function createRuntimeJobActions(
 ) {
   const sessionManager = createSessionManager(sessions, transcodes, logEvent, cleanupVideoSession);
   const cancelSessionJob = (job: SessionJob) => {
+    if (job.expiring) throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
     queue.cancelSessionJob(job.id);
     manager.closeJob(job, job.status);
     manager.emitJob(job, {}, job.status === "cancelled" ? "cancelled" : "progress");
@@ -24,6 +26,8 @@ export function createRuntimeJobActions(
     const owningJob = [...jobs.values(), ...queue.getOrderedJobs()].find(
       (job) => job.sessionId === id,
     );
+    if (owningJob?.expiring)
+      throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
     if (owningJob && !["expired", "shutdown", "viewer"].includes(reason)) {
       await assertHttpWorkspace(owningJob);
       // Reject deletion while a worker is still using the files.
@@ -37,6 +41,7 @@ export function createRuntimeJobActions(
   }
   async function removeSessionJob(jobId: string) {
     const job = jobs.get(jobId);
+    if (job?.expiring) throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
     if (
       job &&
       (job.sourceKind === "torrent" || job.storageRoot) &&
@@ -64,6 +69,14 @@ function retrySessionJob(
   manager: ReturnType<typeof createJobManager>,
   queue: ReturnType<typeof createSessionJobQueue>,
 ): SessionJob {
+  if (previous.expiring || previous.cleanupToken)
+    throw new ApplicationError("CONFLICT", "Library cleanup in progress.", 409);
+  if (previous.originalExpired)
+    throw new ApplicationError(
+      "CONFLICT",
+      "The original expired. Restore a backup to recover these files.",
+      409,
+    );
   const retainedSource =
     previous.archive ||
     previous.torrentArchivePath ||

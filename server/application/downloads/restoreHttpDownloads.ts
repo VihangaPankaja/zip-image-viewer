@@ -91,17 +91,27 @@ async function restoreLocalJob(
   }
 }
 
+function missingLibrary(): never {
+  throw new Error("Cannot restore a library without its original.");
+}
 export async function restoreHttpDownloads(
   store: RetainedTorrentStore,
   jobs: Map<string, SessionJob>,
   processJob: (_job: SessionJob, _confirmed: boolean) => Promise<void>,
   restorePublished: (_job: SessionJob) => Promise<void>,
+  restoreLibrary: (_job: SessionJob) => Promise<void> = missingLibrary,
 ) {
   for (const snapshot of store.readHttp()) {
     const job = hydrateHttpJob(snapshot, store.directory);
     jobs.set(job.id, job);
     try {
       await assertHttpWorkspace(job);
+      if (job.cleanupToken) continue;
+      if (job.originalExpired) {
+        await restoreLibrary(job);
+        if (snapshot.status === "error") saveRetainedTorrent(store, job);
+        continue;
+      }
       await restoreExtractionCancellation(job);
       if (job.sourceKind === "local") {
         await restoreLocalJob(job, processJob, restorePublished);
@@ -154,14 +164,7 @@ export async function restoreHttpDownloads(
           });
       }
     } catch (error) {
-      Object.assign(job, {
-        status: "error",
-        phase: "error",
-        canResume: false,
-        error: error instanceof Error ? error.message : "Could not restore HTTP download.",
-        message: "Stored HTTP download could not be verified.",
-        sessionId: "",
-      });
+      reportRestoreFailure(job, error);
     }
     saveRetainedTorrent(store, job);
   }
@@ -202,4 +205,17 @@ function hydrateHttpJob(
   if (!job.requiresConfirmation || !job.reportedSize)
     job.reportedSize = job.httpDownload?.size || job.reportedSize;
   return job;
+}
+
+function reportRestoreFailure(job: SessionJob, error: unknown) {
+  Object.assign(job, {
+    status: "error",
+    phase: "error",
+    canResume: false,
+    error: error instanceof Error ? error.message : "Could not restore HTTP download.",
+    message: job.originalExpired
+      ? "Restore the extracted files from backup and restart to verify this library."
+      : "Stored HTTP download could not be verified.",
+    sessionId: job.originalExpired ? job.sessionId : "",
+  });
 }
