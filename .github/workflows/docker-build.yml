@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Retain attestations in the local image store
-        uses: docker/setup-docker-action@v5.7.0
+        uses: docker/setup-docker-action@v5.8.0
         with:
           set-host: true
           daemon-config: |
@@ -197,7 +197,7 @@ jobs:
             ${{ env.IMAGE_NAME }}:latest /app/tests/integration/containerHlsSmoke.mjs
 
       - name: Set up Vite+ for browser smoke checks
-        uses: voidzero-dev/setup-vp@v1.22.1
+        uses: voidzero-dev/setup-vp@v1.23.1
         with:
           cache: true
           run-install: false
