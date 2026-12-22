@@ -217,3 +217,22 @@ it("protects pinned generated media from automatic eviction until explicitly cle
   await cache.clear(item);
   await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
 });
+
+it("charges nested indexes, published files and previews separately from an expired original", async () => {
+  const item = await session("nested");
+  item.retained = true;
+  item.jobId = "owner";
+  const index = path.join(item.workspaceDir, ".nested-archives", "e".repeat(64));
+  const child = path.join(index, "child");
+  await cachedFile(path.join(index, "index.json"), "{}", 0);
+  await cachedFile(path.join(child, "extracted", "previews", "photo.png"), "photo", 0);
+  await cachedFile(path.join(child, "previews", "photo.webp"), "preview", 0);
+  await cachedFile(path.join(child, "video-quality", "video.mp4"), "remux", 0);
+  const cache = createDerivedMediaCache(new Map([[item.id, item]]), new Map(), 1000);
+  expect(await cache.storage(item)).toEqual({
+    originalsBytes: 0,
+    extractedBytes: 15,
+    previewsBytes: 7,
+    transcodesBytes: 5,
+  });
+});

@@ -25,6 +25,7 @@ type Candidate = {
 async function diskUsage(
   filePath: string,
   seen = new Set<string>(),
+  account?: (_file: string, _size: number) => void,
 ): Promise<{ size: number; modifiedAt: number }> {
   const entry = await lstat(filePath).catch(() => null);
   if (!entry || entry.isSymbolicLink()) return { size: 0, modifiedAt: 0 };
@@ -32,16 +33,26 @@ async function diskUsage(
     const identity = `${entry.dev}:${entry.ino}`;
     if (seen.has(identity)) return { size: 0, modifiedAt: entry.mtimeMs };
     seen.add(identity);
+    account?.(filePath, entry.size);
     return { size: entry.size, modifiedAt: entry.mtimeMs };
   }
   let size = 0;
   let modifiedAt = entry.mtimeMs;
   for (const name of await readdir(filePath).catch(() => [])) {
-    const child = await diskUsage(path.join(filePath, name), seen);
+    const child = await diskUsage(path.join(filePath, name), seen, account);
     size += child.size;
     modifiedAt = Math.max(modifiedAt, child.modifiedAt);
   }
   return { size, modifiedAt };
+}
+
+// Each nested workspace begins after the source path hash and child session ID.
+// Stop at extracted/ so user folders named "previews" count as published files.
+function nestedOutputDirectory(relative: string) {
+  const parts = relative.split(path.sep);
+  let index = 0;
+  while (parts[index] === ".nested-archives") index += 3;
+  return parts[index];
 }
 
 function protectSession(active: Map<string, number>, sessionId: string): () => void {
@@ -161,6 +172,16 @@ class DerivedMediaCache {
     for (const name of names.sort(
       (a, b) => Number(a === "extracted") - Number(b === "extracted"),
     )) {
+      if (separate && name === ".nested-archives") {
+        await diskUsage(path.join(session.workspaceDir, name), seen, (file, size) => {
+          const directory = nestedOutputDirectory(path.relative(session.workspaceDir, file));
+          if (directory === "video-transcodes" || directory === "video-quality")
+            transcodesBytes += size;
+          else if (DERIVED_DIRS.some((dir) => dir === directory)) previewsBytes += size;
+          else extractedBytes += size;
+        });
+        continue;
+      }
       const { size } = await diskUsage(path.join(session.workspaceDir, name), seen);
       if (name === "video-transcodes" || name === "video-quality") transcodesBytes += size;
       else if (DERIVED_DIRS.some((directory) => directory === name)) previewsBytes += size;
