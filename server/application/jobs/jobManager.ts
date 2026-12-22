@@ -122,6 +122,7 @@ class JobManager {
 
   sanitizeJob = (job: SessionJob) => {
     return {
+      canRetry: !(job.originalExpired || job.cleanupToken || job.expiring),
       libraryName: job.library?.name,
       volumes: job.volumes,
       passwordProtected: job.passwordProtected,

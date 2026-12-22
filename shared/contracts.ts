@@ -306,6 +306,7 @@ export const jobSchema = z.object({
   url: z.union([downloadSourceSchema, z.string().regex(/^local:[a-f\d-]{36}$/)]),
   sourceKind: z.enum(["http", "torrent", "local"]).default("http"),
   localFile: localImportInputSchema.omit({ id: true }).extend({ complete: z.boolean() }).optional(),
+  canRetry: z.boolean().optional(),
   libraryName: z.string().max(120).optional(),
   retained: z.boolean().optional(),
   sourcePreference: sourcePreferenceSchema.default("auto"),
