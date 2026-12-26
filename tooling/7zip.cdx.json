@@ -6,9 +6,9 @@
     {
       "type": "application",
       "name": "7-Zip",
-      "version": "26.05",
-      "purl": "pkg:generic/7-zip@26.05",
-      "cpe": "cpe:2.3:a:7-zip:7-zip:26.05:*:*:*:*:*:*:*",
+      "version": "26.06",
+      "purl": "pkg:generic/7-zip@26.06",
+      "cpe": "cpe:2.3:a:7-zip:7-zip:26.06:*:*:*:*:*:*:*",
       "licenses": [
         { "license": { "id": "LGPL-2.1-or-later" } },
         { "license": { "id": "BSD-3-Clause" } },
@@ -20,7 +20,7 @@
         }
       ],
       "externalReferences": [
-        { "type": "distribution", "url": "https://github.com/ip7z/7zip/releases/tag/26.05" }
+        { "type": "distribution", "url": "https://github.com/ip7z/7zip/releases/tag/26.06" }
       ]
     }
   ]
