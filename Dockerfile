@@ -32,11 +32,11 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends ca-certificates curl xz-utils \
   && case "$(dpkg --print-architecture)" in \
-       amd64) archive=x64; checksum=22cf82fcc6eb7474f1d5bb4f02c0f8ebd573a718089d6833dc30f8350a3b232e ;; \
-       arm64) archive=arm64; checksum=0b71f6cfc34669b3bf69f2347efd3429f77020665003a13b9cdc53b784270421 ;; \
+       amd64) archive=x64; checksum=2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e ;; \
+       arm64) archive=arm64; checksum=edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627 ;; \
        *) exit 1 ;; \
      esac \
-  && curl --fail --location "https://github.com/ip7z/7zip/releases/download/26.05/7z2605-linux-$archive.tar.xz" --output /tmp/7zip.tar.xz \
+  && curl --fail --location "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-$archive.tar.xz" --output /tmp/7zip.tar.xz \
   && echo "$checksum  /tmp/7zip.tar.xz" | sha256sum --check \
   && mkdir /tmp/7zip \
   && tar -xJf /tmp/7zip.tar.xz -C /tmp/7zip \
