@@ -28,7 +28,7 @@ RUN vp install --prod --frozen-lockfile \
   && test ! -e node_modules/ffmpeg-static/ffmpeg \
   && rm -rf node_modules/7zip-bin/linux node_modules/7zip-bin/mac node_modules/7zip-bin/win
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS archive-tool
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS archive-tool
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends ca-certificates curl xz-utils \
   && case "$(dpkg --print-architecture)" in \
@@ -43,7 +43,7 @@ RUN apt-get update \
   && install -Dm755 /tmp/7zip/7zz /usr/local/bin/7za \
   && install -Dm644 /tmp/7zip/License.txt /usr/local/share/doc/7zip/License.txt
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production FFMPEG_BIN=/usr/bin/ffmpeg USE_SYSTEM_7ZA=true
 # CI changes this cache key daily without invalidating the Node install stages.
