@@ -165,8 +165,8 @@ importers:
         specifier: 3.58.0
         version: 3.58.0
       fallow-type-aware:
-        specifier: 3.58.0
-        version: 3.58.0(tsrs@7.1.0)
+        specifier: 4.0.1
+        version: 4.0.1(tsrs@7.1.0)
       js-yaml:
         specifier: 5.6.0
         version: 5.6.0
@@ -2348,8 +2348,8 @@ packages:
     resolution: {integrity: sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==}
     engines: {node: '>= 18'}
 
-  fallow-type-aware@3.58.0:
-    resolution: {integrity: sha512-6yO7eDxHcvsBsaDcQic3wTuVLgx9UCFGCjPzqXVTkkCIuXc7UKVxLwTgbzQxioabLTbmXLluz/k2W6n2Qt6aTQ==}
+  fallow-type-aware@4.0.1:
+    resolution: {integrity: sha512-W7bEUqPDTab7MW8qYWKC0515X2EkARFDilC3tnNn2xBmgIrWiXIaBCs7tF+1EIQ/W6ZR5jVXo/lIbbzsB55sUA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -5773,7 +5773,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  fallow-type-aware@3.58.0(tsrs@7.1.0):
+  fallow-type-aware@4.0.1(tsrs@7.1.0):
     dependencies:
       typescript: 7.0.2
     optionalDependencies:
