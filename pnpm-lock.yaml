@@ -22,7 +22,7 @@ catalogs:
 overrides:
   bittorrent-tracker@11.2.3>ip: '-'
   pdfjs-dist>@napi-rs/canvas: '-'
-  '@axe-core/playwright>playwright-core': 1.66.0
+  '@axe-core/playwright>playwright-core': 1.66.1
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
   vitest@*: 5.1.2
 
@@ -112,7 +112,7 @@ importers:
         version: 0.9.0
       '@axe-core/playwright':
         specifier: ^4.14.1
-        version: 4.14.1(playwright-core@1.66.0)
+        version: 4.14.1(playwright-core@1.66.1)
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -4002,10 +4002,10 @@ snapshots:
 
   '@antithesishq/bombadil@0.9.0': {}
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.1)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.66.0
+      playwright-core: 1.66.1
 
   '@babel/code-frame@7.29.7':
     dependencies:
