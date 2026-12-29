@@ -197,7 +197,7 @@ jobs:
             ${{ env.IMAGE_NAME }}:latest /app/tests/integration/containerHlsSmoke.mjs
 
       - name: Set up Vite+ for browser smoke checks
-        uses: voidzero-dev/setup-vp@v1.23.1
+        uses: voidzero-dev/setup-vp@v1.23.2
         with:
           cache: true
           run-install: false
