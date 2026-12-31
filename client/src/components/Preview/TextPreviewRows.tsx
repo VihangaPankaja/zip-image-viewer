@@ -59,7 +59,27 @@ function useTextWindow(text: string, wrap: boolean) {
       .querySelector(`[data-row-index="${index}"] mark[data-match-start]`)
       ?.scrollIntoView({ block: "nearest", inline: "center" });
   }
-  return { viewport, rows, start, end, setTop, reveal };
+  const cursor = useRef<{ matches: number[]; scrollTop: number; next: number } | null>(null);
+  function findNext(matches: number[]) {
+    const element = viewport.current;
+    if (!element || !matches.length) return;
+    // Several rows can share the same scrollTop when the browser clamps at the bottom.
+    const previous = cursor.current;
+    const position =
+      previous?.matches === matches && previous.scrollTop === element.scrollTop
+        ? previous.next
+        : Math.max(
+            0,
+            matches.findIndex((index) => index * 24 > element.scrollTop + 1),
+          );
+    reveal(matches[position]);
+    cursor.current = {
+      matches,
+      scrollTop: element.scrollTop,
+      next: (position + 1) % matches.length,
+    };
+  }
+  return { viewport, rows, start, end, setTop, findNext };
 }
 
 export function TextPreviewRows({
@@ -71,17 +91,11 @@ export function TextPreviewRows({
   wrap: boolean;
   query: string;
 }) {
-  const { viewport, rows, start, end, setTop, reveal } = useTextWindow(text, wrap);
+  const { viewport, rows, start, end, setTop, findNext } = useTextWindow(text, wrap);
   const { matches, highlights } = useMemo(
     () => findTextRows(text, rows, query),
     [text, rows, query],
   );
-  function findNext() {
-    const element = viewport.current;
-    if (!element || !matches.length) return;
-    const target = matches.find((index) => index * 24 > element.scrollTop + 1) ?? matches[0];
-    reveal(target);
-  }
   return (
     <>
       {query && (
@@ -91,7 +105,7 @@ export function TextPreviewRows({
             type="button"
             className="ghost-button"
             disabled={!matches.length}
-            onClick={findNext}
+            onClick={() => findNext(matches)}
           >
             Find next
           </button>
