@@ -244,3 +244,24 @@ test("touch controls and recovery remain usable across narrow, landscape and des
   await tapVisibleTarget(page.getByRole("button", { name: "Retry audio", exact: true }));
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+for (const width of [390, 1440]) {
+  test(`keyboard removal keeps focus in the audio queue at ${width}px`, async ({
+    page,
+    appOrigin,
+  }) => {
+    await openAudio(page, appOrigin);
+    await setCssViewport(page, width, 850);
+    if (width === 390) await page.locator('label[for="workspace-pane-preview"]').click();
+    await page.getByText("Queue · 2 tracks", { exact: true }).click();
+    const first = page.getByRole("button", { name: `Remove ${filenames[3]} from queue` });
+    const second = page.getByRole("button", { name: `Remove ${secondAudio} from queue` });
+    await second.press("Enter");
+    await expect(page.getByText("Queue · 1 track", { exact: true })).toBeVisible();
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Queue empty", { exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Load session audio" })).toBeFocused();
+  });
+}
