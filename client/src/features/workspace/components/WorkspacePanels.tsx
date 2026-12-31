@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isArchiveName } from "../../../../../shared/archiveVolumes";
 import type { WorkspacePageController } from "../useWorkspacePageController";
 import { workspaceLocationSchema } from "../../../../../shared/contracts";
@@ -113,6 +113,13 @@ export function WorkspacePreview({ controller }: ViewProps) {
 function WorkspaceArchiveAction({ controller }: ViewProps) {
   const { state, actions, media } = controller;
   const [open, setOpen] = useState(false);
+  const pendingChild = useRef<string | null>(null);
+  const sessionId = state.session?.id;
+  useEffect(() => {
+    if (!sessionId || !pendingChild.current) return;
+    if (sessionId === pendingChild.current) document.getElementById("preview-title")?.focus();
+    pendingChild.current = null;
+  }, [sessionId]);
   const selected = media.selection.selectedNode;
   if (!state.session?.id || selected?.type !== "file" || !isArchiveName(selected.path)) return null;
   const id = state.session.id;
@@ -135,6 +142,7 @@ function WorkspaceArchiveAction({ controller }: ViewProps) {
           path={selected.path}
           onClose={() => setOpen(false)}
           onOpen={async (childId) => {
+            pendingChild.current = childId;
             state.setParents([
               ...state.parents,
               {
