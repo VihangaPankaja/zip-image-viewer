@@ -184,33 +184,52 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: chromium
+          - name: chromium-1-of-2
             browser: chromium
             os: ubuntu-latest
-            shard: 1/1
+            shard: 1/2
             workers: 2
-          - name: firefox
+          - name: chromium-2-of-2
+            browser: chromium
+            os: ubuntu-latest
+            shard: 2/2
+            workers: 2
+          - name: firefox-1-of-2
             browser: firefox
             os: ubuntu-latest
-            shard: 1/1
+            shard: 1/2
+            workers: 2
+          - name: firefox-2-of-2
+            browser: firefox
+            os: ubuntu-latest
+            shard: 2/2
             workers: 2
           # Isolate WebKit workers so media fixtures cannot starve concurrent UI checks.
-          - name: webkit-1-of-2
+          - name: webkit-1-of-4
             browser: webkit
             os: macos-15-intel
-            shard: 1/2
+            shard: 1/4
             workers: 1
-          - name: webkit-2-of-2
+          - name: webkit-2-of-4
             browser: webkit
             os: macos-15-intel
-            shard: 2/2
+            shard: 2/4
+            workers: 1
+          - name: webkit-3-of-4
+            browser: webkit
+            os: macos-15-intel
+            shard: 3/4
+            workers: 1
+          - name: webkit-4-of-4
+            browser: webkit
+            os: macos-15-intel
+            shard: 4/4
             workers: 1
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.23.2
         with:
-          # Compare setup + frozen install timings against the first WebKit shard.
-          cache: ${{ matrix.name != 'webkit-2-of-2' }}
+          cache: ${{ matrix.browser != 'webkit' }}
           cache-save: false
           run-install: false
           node-version-file: .node-version

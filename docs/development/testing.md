@@ -33,8 +33,7 @@ vpr test:e2e
 ```
 
 For one browser, run `vp exec playwright test --project=chromium`.
-E2E uses two workers locally. CI runs Chromium and Firefox with two workers each
-and two WebKit shards with one worker each. Use `--workers=1` when debugging.
+E2E uses two workers locally. Use `--workers=1` when debugging.
 Each worker generates the shared review media once and adds audible video on
 first use. Tests still create their own proxy servers and session state.
 In CI, filter the Playwright job log for `pw-attempt` to see each result as
@@ -148,8 +147,10 @@ concurrency group. Each verified master image receives a unique build version;
 see [deployment](../reference/deployment.md#image-versions-and-rollback).
 Chromium and Firefox E2E run on Linux; WebKit runs on macOS to exercise Safari's
 platform media support. WebKit uses Playwright's browser build rather than released Safari.
-WebKit runs in two single-worker shards so each macOS runner handles one scenario
-at a time. Verification requires both shards and the container checks to pass.
+Chromium and Firefox each run in two shards with two workers per shard.
+WebKit runs in four single-worker shards so each macOS runner handles one scenario
+at a time. WebKit jobs install dependencies without restoring the package store.
+Verification requires all eight shards and the container checks to pass.
 The WebKit browser jobs enable keyboard navigation through all controls so Tab
 and focus checks exercise buttons and radios as well as text fields and selects.
 Full media benchmarks run daily, manually and on PRs that affect the media code,
