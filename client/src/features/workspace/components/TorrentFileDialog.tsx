@@ -4,7 +4,7 @@ import type { Job, TorrentPriority } from "../../../../../shared/contracts";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
 import { classifyExtension } from "../../../lib/mimeTypeSystem";
 import { fileState } from "./TorrentFileContents";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import { TorrentFileArea, useTorrentPlayback } from "./TorrentEarlyVideo";
 import { groupArchiveVolumes } from "../../../../../shared/archiveVolumes";
 
@@ -55,13 +55,13 @@ function filePriorityAction(
 function useTorrentSelection({ job, onClose, onSubmit, onPriorityChange }: Props) {
   const { adding, setAdding, displayJob, selected, setSelected } = useTorrentChoices(job);
   const selecting = job.status === "awaiting_selection" || adding;
-  const dialogRef = useModalDialog();
+  const dialog = useDismissibleDialog(onClose);
   const [search, setSearch] = useState("");
   const [mediaType, setMediaType] = useState("all");
   const [status, setStatus] = useState("all");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const playback = useTorrentPlayback(dialogRef);
+  const playback = useTorrentPlayback(dialog.ref);
   const chosen = useMemo(
     () =>
       displayJob.torrentFiles.filter((file) => (selecting ? selected.has(file.id) : file.selected)),
@@ -102,7 +102,7 @@ function useTorrentSelection({ job, onClose, onSubmit, onPriorityChange }: Props
       setMediaType("all");
       setAdding(true);
     },
-    dialogRef,
+    dialog,
     selecting,
     status,
     setStatus,
@@ -126,12 +126,12 @@ function useTorrentSelection({ job, onClose, onSubmit, onPriorityChange }: Props
 export type Selection = ReturnType<typeof useTorrentSelection>;
 
 export function TorrentFileDialog(props: Props) {
-  const { job, onClose } = props;
+  const { job } = props;
   const selection = useTorrentSelection(props);
-  const { dialogRef, selecting, submitting, error, chosen, total } = selection;
+  const { dialog, selecting, submitting, error, chosen, total } = selection;
   return (
     <dialog
-      ref={dialogRef}
+      ref={dialog.ref}
       className="download-dialog torrent-file-dialog"
       aria-labelledby="torrent-file-title"
       aria-describedby="torrent-file-description"
@@ -139,7 +139,7 @@ export function TorrentFileDialog(props: Props) {
       onCancel={(event) => {
         event.preventDefault();
         if (selection.playingFile) selection.stopPlaying();
-        else if (!submitting) onClose();
+        else if (!submitting) dialog.dismiss();
       }}
     >
       <div className="download-dialog-sheet torrent-file-sheet">
@@ -154,7 +154,12 @@ export function TorrentFileDialog(props: Props) {
                   : "Torrent files"}
             </h2>
           </div>
-          <button type="button" className="ghost-button" disabled={submitting} onClick={onClose}>
+          <button
+            type="button"
+            className="ghost-button"
+            disabled={submitting}
+            onClick={dialog.dismiss}
+          >
             Close
           </button>
         </header>

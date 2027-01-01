@@ -1,7 +1,7 @@
 import { KeyboardConfiguration } from "./KeyboardConfiguration";
 import { BrowserPreferencesReset } from "./BrowserPreferencesReset";
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { useModalDialog } from "../hooks/useModalDialog";
+import { useDismissibleDialog } from "../hooks/useModalDialog";
 import { AppearanceConfiguration } from "./AppearanceConfiguration";
 import type { Accent, DarkSurface, ThemePreference } from "../hooks/useLocalStorageSettings";
 import type { DownloadSettings } from "../lib/appConstants";
@@ -85,17 +85,13 @@ function updateDownloadSettings(props: DownloadUpdateProps, patch: Record<string
   props.setDownloadSettings((current) => props.normalizeDownloadSettings({ ...current, ...patch }));
 }
 
-function SettingsHeader({ setSettingsOpen }: Pick<GlobalSettingsSheetProps, "setSettingsOpen">) {
+function SettingsHeader({ onClose }: { onClose: () => void }) {
   return (
     <div className="panel-header">
       <div className="panel-title-group">
         <h2 id="global-settings-title">Settings</h2>
       </div>
-      <button
-        className="ghost-button compact-button"
-        type="button"
-        onClick={() => setSettingsOpen(false)}
-      >
+      <button className="ghost-button compact-button" type="button" onClick={onClose}>
         Close
       </button>
     </div>
@@ -272,18 +268,18 @@ function ToggleConfiguration(props: ToggleConfigurationProps) {
 }
 
 export function GlobalSettingsSheet(props: GlobalSettingsSheetProps) {
-  const dialogRef = useModalDialog(props.settingsOpen);
+  const dialog = useDismissibleDialog(() => props.setSettingsOpen(false), props.settingsOpen);
   if (!props.settingsOpen) return null;
 
   return (
     <dialog
-      ref={dialogRef}
+      ref={dialog.ref}
       className="settings-dialog"
       aria-labelledby="global-settings-title"
-      onClose={() => props.setSettingsOpen(false)}
+      onCancel={dialog.onCancel}
     >
       <div className="settings-sheet">
-        <SettingsHeader setSettingsOpen={props.setSettingsOpen} />
+        <SettingsHeader onClose={dialog.dismiss} />
         <div className="download-settings-grid">
           <AppearanceConfiguration {...props} />
           <DownloadConfiguration {...props} />

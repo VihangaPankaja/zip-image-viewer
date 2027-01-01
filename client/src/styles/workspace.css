@@ -791,6 +791,11 @@
   max-height: calc(100dvh - 34px);
 }
 
+/* Reserve the empty composer height across source changes. */
+.add-downloads-dialog > .download-dialog-sheet {
+  min-height: min(32rem, 100dvh - 34px);
+}
+
 .download-dialog-body {
   min-height: 0;
   overflow: auto;

@@ -168,3 +168,34 @@ it("keeps inherited unlimited retries for torrent sources but bounds HTTP", asyn
     -1, -1, 7, -1,
   ]);
 });
+
+it("waits for dismissal and ignores a stale fade after reopening", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const dialog = (open: boolean) => (
+    <DownloadDialog
+      open={open}
+      defaultOptions={DEFAULT_DOWNLOAD_OPTIONS}
+      onClose={onClose}
+      onSubmit={() => Promise.resolve()}
+    />
+  );
+  const { rerender } = render(dialog(true));
+  let finish!: () => void;
+  const fade = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const first = screen.getByRole("dialog");
+  Object.defineProperty(first, "getAnimations", { value: () => [{ finished: fade }] });
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(first.inert).toBe(true);
+  expect(onClose).not.toHaveBeenCalled();
+  rerender(dialog(false));
+  rerender(dialog(true));
+  await act(async () => {
+    finish();
+    await fade;
+  });
+  expect(screen.getByRole("dialog")).not.toBe(first);
+  expect(onClose).not.toHaveBeenCalled();
+});

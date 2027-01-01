@@ -1,4 +1,4 @@
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import type { ExplorerNode } from "../../../components/TreeExplorer";
 import { SelectionExplorer } from "./SelectionExplorer";
 import type { SelectionExport } from "../useSelectionExport";
@@ -40,14 +40,14 @@ export function WorkspaceOverlays(props: WorkspaceOverlaysProps) {
 }
 
 function ExplorerOverlay(props: ExplorerOverlayProps) {
-  const dialogRef = useModalDialog();
+  const dialog = useDismissibleDialog(props.onCloseExplorer);
   if (!props.sortedTree) return null;
   return (
     <dialog
-      ref={dialogRef}
+      ref={dialog.ref}
       className="settings-dialog"
       aria-labelledby="explorer-dialog-title"
-      onClose={props.onCloseExplorer}
+      onCancel={dialog.onCancel}
     >
       <div className="settings-sheet explorer-modal-sheet">
         <div className="panel-header">
@@ -56,11 +56,7 @@ function ExplorerOverlay(props: ExplorerOverlayProps) {
               {props.sortedTree.name}
             </h2>
           </div>
-          <button
-            className="ghost-button compact-button"
-            type="button"
-            onClick={props.onCloseExplorer}
-          >
+          <button className="ghost-button compact-button" type="button" onClick={dialog.dismiss}>
             Close
           </button>
         </div>
