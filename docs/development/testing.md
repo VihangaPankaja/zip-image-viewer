@@ -37,6 +37,10 @@ E2E uses two workers locally. CI runs Chromium and Firefox with two workers each
 and two WebKit shards with one worker each. Use `--workers=1` when debugging.
 Each worker generates the shared review media once and adds audible video on
 first use. Tests still create their own proxy servers and session state.
+In CI, filter the Playwright job log for `pw-attempt` to see each result as
+JSON with the test ID, file, line, duration in milliseconds, zero-based retry
+and status. The HTML and GitHub reporters still capture failure details.
+
 E2E artifacts stay in `test-results/e2e-run/` so the runner's cleanup preserves
 other verification evidence.
 The suite covers workspace flows, keyboard and touch input, responsive layouts
