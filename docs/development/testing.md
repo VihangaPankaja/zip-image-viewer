@@ -33,7 +33,13 @@ vpr test:e2e
 ```
 
 For one browser, run `vp exec playwright test --project=chromium`.
-E2E uses two workers locally and in CI; override with `--workers=1` when debugging.
+E2E uses two workers locally. Use `--workers=1` when debugging.
+Each worker generates the shared review media once and adds audible video on
+first use. Tests still create their own proxy servers and session state.
+In CI, filter the Playwright job log for `pw-attempt` to see each result as
+JSON with the test ID, file, line, duration in milliseconds, zero-based retry
+and status. The HTML and GitHub reporters still capture failure details.
+
 E2E artifacts stay in `test-results/e2e-run/` so the runner's cleanup preserves
 other verification evidence.
 The suite covers workspace flows, keyboard and touch input, responsive layouts
@@ -81,9 +87,10 @@ reports in test artifacts or PR evidence, not maintained guides.
 ## CI
 
 PRs and unverified master pushes show Linux, Windows and macOS compatibility checks,
-dependency review and three separate browser checks. Each compatibility check
-verifies dependency installation and the production build. A separate Linux job
-runs the full quality gate, validates workflow syntax with Actionlint and runs
+dependency review and checks for all three browser engines. Windows and macOS
+install dependencies, lint CSS and build both targets. Linux compatibility
+requires the same steps in the Ubuntu quality job. That job also validates
+workflow syntax with Actionlint and runs
 every Vitest suite once with coverage. Formatting, lint and full type checks
 run once on Linux.
 PRs also gate new Fallow findings against their base commit. Dead-code,
@@ -92,6 +99,13 @@ health score is advisory.
 The `version-bump` check validates a stable numeric `major.minor.patch` app
 version and rejects decreases. An unchanged version passes, including on
 Dependabot PRs. Its check name is retained for existing required-check settings.
+
+One job per OS saves the dependency store. Browser jobs never save it. When
+a verified squash merge changes the lockfile, master refreshes each platform's
+store with a frozen install. Vite+ can reuse CSS lint and the two builds across
+runs of the same PR on the same OS and architecture. Source, configuration
+and dependency inputs determine reuse. Tests, coverage, audits and container
+verification always run uncached when their jobs run.
 
 Successful PR runs retain a small verification record for 14 days. After a
 squash merge, a read-only planning job checks that the push contains exactly
@@ -133,8 +147,10 @@ concurrency group. Each verified master image receives a unique build version;
 see [deployment](../reference/deployment.md#image-versions-and-rollback).
 Chromium and Firefox E2E run on Linux; WebKit runs on macOS to exercise Safari's
 platform media support. WebKit uses Playwright's browser build rather than released Safari.
-WebKit runs in two single-worker shards so each macOS runner handles one scenario
-at a time. Verification requires both shards and the container checks to pass.
+Chromium and Firefox each run in two shards with two workers per shard.
+One macOS job runs the full WebKit project with three workers to leave CPU
+capacity for FFmpeg. It installs dependencies without restoring the package store.
+Verification requires all five browser jobs and the container checks to pass.
 The WebKit browser jobs enable keyboard navigation through all controls so Tab
 and focus checks exercise buttons and radios as well as text fields and selects.
 Full media benchmarks run daily, manually and on PRs that affect the media code,

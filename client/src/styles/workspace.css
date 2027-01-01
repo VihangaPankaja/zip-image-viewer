@@ -665,6 +665,18 @@
   text-align: center;
 }
 
+@media (width <= 480px) and (height <= 700px) {
+  .download-empty:has(> .empty-state-icon) {
+    min-height: 0;
+    align-content: start;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .download-empty > .empty-state-icon {
+    display: none;
+  }
+}
+
 .download-refresh-error {
   display: flex;
   flex-wrap: wrap;
@@ -1197,15 +1209,21 @@
   display: none;
 }
 
-@media (width <= 1000px) {
+@container (width < 520px) {
   .workspace-appbar {
     grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1);
+    padding-block: var(--space-1);
   }
 
   .workspace-tabs {
     grid-row: 2;
     grid-column: 1 / -1;
     justify-content: center;
+  }
+
+  .workspace-tabs button {
+    flex: 1;
   }
 }
 
@@ -1247,24 +1265,6 @@
     flex: 1 1 0% !important;
   }
   /* stylelint-enable selector-max-id */
-
-  .workspace-appbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .workspace-tabs {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    justify-content: center;
-  }
-
-  .workspace-tabs button {
-    min-height: var(--control-height);
-    flex: 1;
-    justify-content: center;
-  }
 
   .workspace-appbar-actions .primary-button {
     width: var(--control-height);
@@ -1716,10 +1716,6 @@
 }
 
 @media (width <= 430px) {
-  .workspace-appbar {
-    gap: var(--space-2);
-  }
-
   .workspace-appbar-actions {
     gap: var(--space-1);
   }
@@ -1796,36 +1792,32 @@
     align-content: center;
   }
 }
-@container (360px <= width <= 760px) {
-  .workspace-appbar {
-    grid-template-columns: auto auto minmax(0, 1fr);
+
+@container (520px <= width <= 900px) {
+  .workspace-appbar,
+  .workspace-appbar-actions {
     gap: var(--space-1);
   }
+
   .workspace-brand h1,
-  .workspace-storage-button span,
-  .workspace-tabs button span {
+  .workspace-storage-button span {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .workspace-tabs {
-    grid-row: 1;
-    grid-column: 2;
+
+  .workspace-brand {
+    gap: 0;
   }
-  .workspace-tabs button,
+
   .workspace-appbar-actions > .workspace-storage-button {
     width: var(--control-height);
     padding: 0;
   }
+
   .workspace-storage-button svg {
     display: block;
-  }
-  .workspace-appbar-actions {
-    gap: var(--space-1);
-  }
-  .workspace-brand {
-    gap: 0;
   }
 }

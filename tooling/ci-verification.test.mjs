@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { load } from "js-yaml";
 import { test } from "vite-plus/test";
 import {
   findVerifiedPullRequest,
@@ -188,6 +190,7 @@ function jobs(event, reuse = false) {
   return {
     prepare: { result: "success", outputs: { reuse: String(reuse) } },
     checks: { result: reuse ? "skipped" : "success" },
+    linux: { result: reuse ? "skipped" : "success" },
     compatibility: { result: reuse ? "skipped" : "success" },
     dependencies: { result: reuse ? "skipped" : "success" },
     e2e: { result: reuse ? "skipped" : "success" },
@@ -222,4 +225,22 @@ test("Verification requires the event's container and every applicable check", (
       }
     }
   }
+});
+
+test("browser jobs cover both Linux shards and the full WebKit project", () => {
+  const { jobs } = load(readFileSync(".github/workflows/quality.yml", "utf8"));
+  const rows = jobs.e2e.strategy.matrix.include;
+  assert.equal(new Set(rows.map((row) => row.name)).size, rows.length);
+  assert.deepEqual(
+    rows.map(({ browser, shard, workers }) => [browser, shard, workers]),
+    [
+      ["chromium", "1/2", 2],
+      ["chromium", "2/2", 2],
+      ["firefox", "1/2", 2],
+      ["firefox", "2/2", 2],
+      ["webkit", undefined, 3],
+    ],
+  );
+  assert.equal(jobs.e2e.strategy["fail-fast"], false);
+  for (const job of [jobs.release, jobs.verified]) assert.ok(job.needs.includes("e2e"));
 });

@@ -8,10 +8,21 @@ describe("Docker runtime image", () => {
     expect(inventory).toMatch(/"cpe": "cpe:2\.3:a:7-zip:7-zip:\d+\.\d+:\*:\*:\*:\*:\*:\*:\*"/);
   });
 
-  it("copies the complete server build into the runtime stage", async () => {
+  it("builds client and server independently and ships both outputs", async () => {
     const dockerfile = await readFile("Dockerfile", "utf8");
 
-    expect(dockerfile).toContain("COPY --from=build /app/build ./build");
+    const client = dockerfile
+      .split("FROM sources AS client-build")[1]
+      ?.split("FROM sources AS server-build")[0];
+    const server = dockerfile
+      .split("FROM sources AS server-build")[1]
+      ?.split("FROM dependencies AS server-manifest")[0];
+    expect(client).toContain("RUN vp run build:client");
+    expect(client).not.toContain("server ./server");
+    expect(server).toContain("RUN vp run build:server");
+    expect(server).not.toContain("client ./client");
+    expect(dockerfile).toContain("COPY --from=server-build /app/build ./build");
+    expect(dockerfile).toContain("COPY --from=client-build /app/dist ./dist");
   });
 
   it("requires detached containers to retain plain startup logs", async () => {
