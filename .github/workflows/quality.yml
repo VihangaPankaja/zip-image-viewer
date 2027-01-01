@@ -204,27 +204,11 @@ jobs:
             os: ubuntu-latest
             shard: 2/2
             workers: 2
-          # Isolate WebKit workers so media fixtures cannot starve concurrent UI checks.
-          - name: webkit-1-of-4
+          # Leave CPU capacity for FFmpeg while running the full WebKit project.
+          - name: webkit
             browser: webkit
             os: macos-15-intel
-            shard: 1/4
-            workers: 1
-          - name: webkit-2-of-4
-            browser: webkit
-            os: macos-15-intel
-            shard: 2/4
-            workers: 1
-          - name: webkit-3-of-4
-            browser: webkit
-            os: macos-15-intel
-            shard: 3/4
-            workers: 1
-          - name: webkit-4-of-4
-            browser: webkit
-            os: macos-15-intel
-            shard: 4/4
-            workers: 1
+            workers: 3
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.23.2
@@ -241,7 +225,7 @@ jobs:
       - name: Enable WebKit keyboard navigation through all controls
         if: runner.os == 'macOS'
         run: defaults write org.webkit.Playwright AppleKeyboardUIMode -int 2
-      - run: vp exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --workers=${{ matrix.workers }}
+      - run: vp exec playwright test --project=${{ matrix.browser }} ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }} --workers=${{ matrix.workers }}
       - name: Retain browser failure evidence
         if: failure()
         uses: actions/upload-artifact@v7

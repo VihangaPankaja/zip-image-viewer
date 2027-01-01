@@ -148,9 +148,9 @@ see [deployment](../reference/deployment.md#image-versions-and-rollback).
 Chromium and Firefox E2E run on Linux; WebKit runs on macOS to exercise Safari's
 platform media support. WebKit uses Playwright's browser build rather than released Safari.
 Chromium and Firefox each run in two shards with two workers per shard.
-WebKit runs in four single-worker shards so each macOS runner handles one scenario
-at a time. WebKit jobs install dependencies without restoring the package store.
-Verification requires all eight shards and the container checks to pass.
+One macOS job runs the full WebKit project with three workers to leave CPU
+capacity for FFmpeg. It installs dependencies without restoring the package store.
+Verification requires all five browser jobs and the container checks to pass.
 The WebKit browser jobs enable keyboard navigation through all controls so Tab
 and focus checks exercise buttons and radios as well as text fields and selects.
 Full media benchmarks run daily, manually and on PRs that affect the media code,
