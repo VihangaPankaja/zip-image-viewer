@@ -4,39 +4,44 @@ import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { test as base } from "@playwright/test";
+import { workerFixture } from "../review/workerFixture";
 import { prepareMedia } from "../review/fixtures";
 import { proxyApp } from "../fixtures/proxyApp";
+
+const audioVideo = "sample-with-audio.mp4";
+const prepareAudioVideo = workerFixture(async () => {
+  const mediaDirectory = await prepareMedia();
+  // Audible media follows WebKit's user-initiated background playback policy.
+  execFileSync(
+    createRequire(import.meta.url)("ffmpeg-static") as string,
+    [
+      "-y",
+      "-loglevel",
+      "error",
+      "-i",
+      path.join(mediaDirectory, "sample.mp4"),
+      "-i",
+      path.join(mediaDirectory, "sample.wav"),
+      "-c:v",
+      "copy",
+      "-c:a",
+      "aac",
+      "-movflags",
+      "+faststart",
+      "-shortest",
+      path.join(mediaDirectory, audioVideo),
+    ],
+    { timeout: 30_000 },
+  );
+});
 
 export const test = base.extend<{ appOrigin: string; withAudio: boolean }>({
   withAudio: [false, { option: true }],
   appOrigin: async ({ baseURL, withAudio }, provide) => {
     if (!baseURL) throw new Error("The app base URL is required.");
     const mediaDirectory = await prepareMedia();
-    const filename = withAudio ? "sample-with-audio.mp4" : "sample.mp4";
-    if (withAudio) {
-      // Audible media follows WebKit's user-initiated background playback policy.
-      execFileSync(
-        createRequire(import.meta.url)("ffmpeg-static") as string,
-        [
-          "-y",
-          "-loglevel",
-          "error",
-          "-i",
-          path.join(mediaDirectory, "sample.mp4"),
-          "-i",
-          path.join(mediaDirectory, "sample.wav"),
-          "-c:v",
-          "copy",
-          "-c:a",
-          "aac",
-          "-movflags",
-          "+faststart",
-          "-shortest",
-          path.join(mediaDirectory, filename),
-        ],
-        { timeout: 30_000 },
-      );
-    }
+    const filename = withAudio ? audioVideo : "sample.mp4";
+    if (withAudio) await prepareAudioVideo();
     const app = express();
     app.get("/api/sessions/:id/file", (req, res, next) => {
       if (req.query.path === "invalid-audio.wav")

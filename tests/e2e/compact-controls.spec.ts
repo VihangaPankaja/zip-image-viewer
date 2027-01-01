@@ -260,3 +260,28 @@ test("long labels and fields reflow at 200% zoom", async ({ page }) => {
   await page.getByLabel("Seek jump seconds").scrollIntoViewIfNeeded();
   await expect(page.getByLabel("Seek jump seconds")).toBeInViewport();
 });
+
+test("Appearance aligns all theme icons and labels at phone widths", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const appearance = page.getByRole("group", { name: "Appearance" });
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [390, 844],
+  ] as const) {
+    await setCssViewport(page, width, height);
+    for (const theme of ["Light", "Dark"]) {
+      await appearance.getByText(theme, { exact: true }).click();
+      await expect(appearance.getByRole("radio", { name: theme, exact: true })).toBeChecked();
+      const stacked = await appearance.locator(".theme-option svg").evaluateAll((icons) =>
+        icons.map((icon) => {
+          const label = icon.nextElementSibling;
+          if (!label) throw new Error("Missing theme label");
+          return label.getBoundingClientRect().top >= icon.getBoundingClientRect().bottom;
+        }),
+      );
+      expect(stacked).toEqual(width < 390 ? [true, true, true] : [false, false, false]);
+    }
+  }
+});

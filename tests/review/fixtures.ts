@@ -4,6 +4,7 @@ import { rmSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { workerFixture } from "./workerFixture";
 import sharp from "sharp";
 import { jobSchema, type Job } from "../../shared/contracts";
 import type { Page } from "@playwright/test";
@@ -22,7 +23,7 @@ export const filenames = [
 const mediaDirectory = path.join(tmpdir(), `ziv-review-media-${process.pid}`);
 process.on("exit", () => rmSync(mediaDirectory, { recursive: true, force: true }));
 
-export async function prepareMedia() {
+export const prepareMedia = workerFixture(async () => {
   await mkdir(mediaDirectory, { recursive: true });
   const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
   for (const [name, source, options] of [
@@ -124,7 +125,7 @@ export async function prepareMedia() {
     .png()
     .toFile(path.join(mediaDirectory, "sample.png"));
   return mediaDirectory;
-}
+});
 
 export function reviewJobs() {
   const common = {

@@ -76,3 +76,23 @@ test("keeps the last known downloads when a refresh fails", async ({ page }) => 
   await expect(queue.getByRole("alert")).toHaveCount(0);
   await expect(queue.getByText("field-notes.zip", { exact: true })).toBeVisible();
 });
+
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 360, height: 640 },
+]) {
+  test(`shows empty download guidance without scrolling at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.route("**/rpc/jobs/list", (route) =>
+      route.fulfill({ json: { json: { items: [] } } }),
+    );
+    await page.goto("/");
+    const queue = page.getByRole("region", { name: "Downloads", exact: true });
+    await expect(queue.getByText("No transfers yet")).toBeInViewport({ ratio: 1 });
+    await expect(
+      queue.getByText("Add direct download links or magnet URLs to start a transfer."),
+    ).toBeInViewport({ ratio: 1 });
+  });
+}
