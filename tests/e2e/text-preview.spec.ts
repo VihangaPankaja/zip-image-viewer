@@ -49,6 +49,39 @@ for (const width of [1440, 360]) {
   });
 }
 
+for (const lines of [1, 100]) {
+  test(`Find next cycles at the scroll limit in a ${lines + 2}-line file`, async ({
+    page,
+    baseURL,
+  }) => {
+    const app = await startLocalImportApp(baseURL ?? "");
+    try {
+      await page.goto(app.origin);
+      const text = "Heading\n".repeat(lines) + "NEEDLE left\n" + " ".repeat(500) + "NEEDLE right";
+      await page.getByLabel("Choose local files", { exact: true }).setInputFiles({
+        name: "matches.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from(text),
+      });
+      await page.getByRole("button", { name: "Open: matches.txt", exact: true }).click();
+      await page.getByRole("searchbox", { name: "Search complete file" }).fill("NEEDLE");
+      const next = page.getByRole("button", { name: "Find next" });
+      const marks = page.locator(".text-line-code mark");
+      await next.click();
+      await expect(marks.first()).toBeInViewport({ ratio: 1 });
+      await expect(marks.last()).not.toBeInViewport();
+      await next.press("Enter");
+      await expect(marks.last()).toBeInViewport({ ratio: 1 });
+      await tapVisibleTarget(next);
+      await expect(marks.first()).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("checkbox", { name: "Wrap lines" })).not.toBeChecked();
+    } finally {
+      await page.goto("about:blank").catch(() => undefined);
+      await app.close();
+    }
+  });
+}
+
 test("Find next skips the previous match's continuation on the target row", async ({
   page,
   baseURL,
