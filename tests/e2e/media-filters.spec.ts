@@ -96,18 +96,22 @@ test("media filter keeps nested folders, sorting and keyboard preview usable", a
     }),
   );
   await openCollection(page, true);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("button", { name: "Settings", exact: true });
+  await settings.click();
   await page
     .getByRole("combobox", { name: "Default sort", exact: true })
     .selectOption({ label: "Name Z-A" });
   await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
   const filter = page.getByRole("combobox", { name: "Media type" });
-  await page.getByRole("searchbox", { name: "Search explorer files" }).fill("Season 1/episode");
+  const search = page.getByRole("searchbox", { name: "Search explorer files" });
+  await search.fill("Season 1/episode");
+  await expect(search).toHaveValue("Season 1/episode");
   await expect(
     page.getByRole("treeitem", { name: "episode-02.txt txt", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("treeitem", { name: "cover.png png", exact: true })).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search explorer files" }).clear();
+  await search.clear();
   await filter.selectOption("text");
   await expect(page.getByRole("treeitem", { name: "Unused Folder", exact: true })).toHaveCount(0);
   const folder = page.getByRole("treeitem", { name: "Season 1 Folder", exact: true });
