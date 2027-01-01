@@ -11,12 +11,19 @@ RUN vp install --frozen-lockfile
 RUN cp "$(vp env which node | head -1)" /tmp/node \
   && test "$(/tmp/node --version)" = "v$(tr -d '\r' < .node-version)"
 
-FROM dependencies AS build
-COPY --chown=vp:vp tsconfig*.json vite.config.ts ./
-COPY --chown=vp:vp client ./client
-COPY --chown=vp:vp server ./server
+FROM dependencies AS sources
+COPY --chown=vp:vp tsconfig.json vite.config.ts ./
 COPY --chown=vp:vp shared ./shared
-RUN vp run build
+
+FROM sources AS client-build
+COPY --chown=vp:vp tsconfig.app.json ./
+COPY --chown=vp:vp client ./client
+RUN vp run build:client
+
+FROM sources AS server-build
+COPY --chown=vp:vp tsconfig.server.json ./
+COPY --chown=vp:vp server ./server
+RUN vp run build:server
 
 FROM dependencies AS server-manifest
 COPY --chown=vp:vp tooling/server-manifest.mjs ./
@@ -63,11 +70,11 @@ RUN apt-get update \
 COPY --from=archive-tool /usr/local/bin/7za /usr/local/bin/7za
 COPY --from=archive-tool /usr/local/share/doc/7zip /usr/local/share/doc/7zip
 COPY tooling/7zip.cdx.json /usr/local/share/doc/7zip/7zip.cdx.json
-COPY --from=build /tmp/node /usr/local/bin/node
+COPY --from=dependencies /tmp/node /usr/local/bin/node
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/package.json ./
-COPY --from=build /app/build ./build
-COPY --from=build /app/dist ./dist
+COPY --from=server-build /app/build ./build
+COPY --from=client-build /app/dist ./dist
 ARG IMAGE_VERSION
 RUN if [ -n "$IMAGE_VERSION" ]; then \
       node -e 'const pkg = require("./package.json"); pkg.version = process.env.IMAGE_VERSION; require("node:fs").writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")'; \

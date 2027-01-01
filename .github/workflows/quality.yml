@@ -27,6 +27,7 @@ jobs:
       reuse: ${{ steps.plan.outputs.reuse }}
       tree: ${{ steps.plan.outputs.tree }}
       audit: ${{ steps.plan.outputs.audit }}
+      warm: ${{ steps.plan.outputs.warm }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,6 +54,9 @@ jobs:
                 core.warning(`Cannot determine image audit scope; keeping audit enabled: ${error.message}`);
               }
             }
+            // Verified squash merges bypass the normal per-platform writers.
+            const warm = run && execFileSync('git', ['diff', '--name-only', context.payload.before, 'HEAD', '--', 'pnpm-lock.yaml'], { encoding: 'utf8' });
+            core.setOutput('warm', Boolean(warm));
             core.setOutput('tree', tree);
             core.setOutput('reuse', Boolean(run));
             core.setOutput('audit', audit);
@@ -60,6 +64,25 @@ jobs:
               ? `Reusing successful PR verification: https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${run.id}\n`
               : 'No matching successful PR verification; running full CI.\n')
               .addRaw(audit ? 'Image audit enabled.\n' : 'Image audit skipped: no dependency or container input changes.\n').write();
+
+  warm:
+    name: Cache dependencies on ${{ matrix.os }}
+    needs: prepare
+    if: needs.prepare.outputs.warm == 'true'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.23.2
+        with:
+          cache: true
+          run-install: false
+          node-version-file: .node-version
+      # setup-vp also reports cache-hit for older lockfiles. Populate the new store before saving.
+      - run: vp install --frozen-lockfile
 
   checks:
     name: Static checks and coverage
@@ -81,7 +104,17 @@ jobs:
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
       - run: vp exec vp toolchain
+      - &task-cache
+        name: Restore this PR's Vite+ tasks
+        if: github.event_name == 'pull_request'
+        uses: actions/cache@v5
+        with:
+          path: node_modules/.vite/task-cache
+          key: vp-tasks-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.number }}-${{ github.sha }}
+          restore-keys: vp-tasks-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.number }}-
       - run: vpr quality
+        env: &task-env
+          ZIV_CACHE_TASKS: "1"
       - name: Review new code issues against the PR base
         if: github.event_name == 'pull_request'
         env:
@@ -96,6 +129,16 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  linux:
+    name: Linux compatibility
+    needs: [prepare, checks]
+    if: ${{ !cancelled() && needs.prepare.outputs.reuse != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require the Ubuntu install, CSS lint and builds from quality
+        run: test "${{ needs.checks.result }}" = success
+
   compatibility:
     name: ${{ matrix.platform }} compatibility
     needs: prepare
@@ -106,8 +149,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: Linux
-            os: ubuntu-latest
           - platform: Windows
             os: windows-latest
           - platform: macOS
@@ -120,8 +161,11 @@ jobs:
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
+      - *task-cache
       - run: vpr lint:css
+        env: *task-env
       - run: vpr build
+        env: *task-env
 
   dependencies:
     name: Dependencies
@@ -165,14 +209,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.23.2
         with:
-          cache: true
+          # Compare setup + frozen install timings against the first WebKit shard.
+          cache: ${{ matrix.name != 'webkit-2-of-2' }}
+          cache-save: false
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
       - name: Use HTTPS for Ubuntu packages
         if: runner.os == 'Linux'
         run: sudo sed -Ei 's|https?://(azure\.)?archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
-      - run: vp exec playwright install --with-deps ${{ matrix.browser }}
+      - run: vp exec playwright install --with-deps ${{ matrix.browser == 'chromium' && '--only-shell' || '' }} ${{ matrix.browser }}
       - name: Enable WebKit keyboard navigation through all controls
         if: runner.os == 'macOS'
         run: defaults write org.webkit.Playwright AppleKeyboardUIMode -int 2
@@ -199,12 +245,12 @@ jobs:
 
   release:
     name: Release container
-    needs: [prepare, checks, compatibility, dependencies, e2e]
+    needs: [prepare, checks, linux, compatibility, dependencies, e2e]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && needs.prepare.result == 'success' &&
-      (needs.checks.result == 'success' && needs.compatibility.result == 'success' &&
+      (needs.checks.result == 'success' && needs.linux.result == 'success' && needs.compatibility.result == 'success' &&
       needs.dependencies.result == 'success' && needs.e2e.result == 'success' ||
-      needs.prepare.outputs.reuse == 'true' && needs.checks.result == 'skipped' &&
+      needs.prepare.outputs.reuse == 'true' && needs.checks.result == 'skipped' && needs.linux.result == 'skipped' &&
       needs.compatibility.result == 'skipped' && needs.dependencies.result == 'skipped' &&
       needs.e2e.result == 'skipped')
     uses: ./.github/workflows/docker-build.yml
@@ -218,7 +264,7 @@ jobs:
   verified:
     name: Verification
     if: always()
-    needs: [prepare, checks, compatibility, dependencies, e2e, container, release]
+    needs: [prepare, checks, linux, compatibility, dependencies, e2e, container, release]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

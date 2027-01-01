@@ -188,6 +188,7 @@ function jobs(event, reuse = false) {
   return {
     prepare: { result: "success", outputs: { reuse: String(reuse) } },
     checks: { result: reuse ? "skipped" : "success" },
+    linux: { result: reuse ? "skipped" : "success" },
     compatibility: { result: reuse ? "skipped" : "success" },
     dependencies: { result: reuse ? "skipped" : "success" },
     e2e: { result: reuse ? "skipped" : "success" },
