@@ -14,6 +14,14 @@ A batch accepts up to 50 entries. The queue shows progress, speed, retries and
 available actions. Use the arrows or drag a row to change priority. Confirm a
 large download when prompted. Failed downloads offer **Retry**.
 
+**Pause all** shows how many active transfers can pause across all filters.
+Jobs already waiting in the queue can still start. To resume several paused
+downloads, check **Select** on each row and choose **Resume selected**.
+The count includes selections hidden by the current filter. Downloads resume
+in queue priority order and keep their verified data and file selections.
+The result counts finished and ineligible jobs separately. Failed requests
+show the affected names, and failed resumes stay selected while still eligible.
+
 Use **Retry failed HTTP downloads** to requeue eligible HTTP failures across the
 current Downloads queue. The button shows the eligible count. Cancelled
 downloads, torrents and local imports are excluded. If a retry request is

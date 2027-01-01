@@ -1,3 +1,4 @@
+import { transferEligibility, type TransferAction } from "../../../../shared/queueControls";
 import { safe } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queueConflictMessage } from "../../../../shared/contracts";
@@ -9,7 +10,7 @@ import type {
 } from "../../../../shared/contracts";
 import type { DownloadOptions } from "../../types/download";
 import { workspaceRpc, workspaceRpcClient } from "../../services/orpcClient";
-import { useQueueRetryActions, type FailedHttpRetry } from "./useQueueRetryActions";
+import { useQueueActions, type FailedHttpRetry } from "./useQueueActions";
 
 async function reorderJobs(jobIds: string[]) {
   const result = await safe(workspaceRpcClient.jobs.reorder({ jobIds }));
@@ -32,6 +33,23 @@ async function retryFailedHttpDownloads(targets: readonly FailedHttpRetry[]) {
     }
   }
   return failedIds;
+}
+
+async function controlTransfers(action: TransferAction, jobs: readonly Job[]) {
+  const result = { succeeded: 0, ineligible: 0, finished: 0, failed: [] as Job[] };
+  for (const job of jobs) {
+    const eligibility = transferEligibility(job, action);
+    if (eligibility !== "eligible") {
+      result[eligibility]++;
+      continue;
+    }
+    const reply = await safe(workspaceRpcClient.jobs[action]({ id: job.id }));
+    if (reply.isSuccess) result.succeeded++;
+    else if (!reply.isDefined) result.failed.push(job);
+    else if (reply.error.code === "ALREADY_FINISHED") result.finished++;
+    else result.ineligible++;
+  }
+  return result;
 }
 
 function useTorrentControls(control: <Result>(promise: Promise<Result>) => Promise<Result>) {
@@ -76,8 +94,6 @@ export function useWorkspaceQueue() {
     }),
   );
   const enqueueMutation = useMutation(workspaceRpc.jobs.enqueue.mutationOptions());
-  const pauseMutation = useMutation(workspaceRpc.jobs.pause.mutationOptions());
-  const resumeMutation = useMutation(workspaceRpc.jobs.resume.mutationOptions());
   const cancelMutation = useMutation(workspaceRpc.jobs.cancel.mutationOptions());
   const confirmMutation = useMutation(workspaceRpc.jobs.confirm.mutationOptions());
   const selectFilesMutation = useMutation(workspaceRpc.jobs.selectFiles.mutationOptions());
@@ -102,10 +118,11 @@ export function useWorkspaceQueue() {
 
   const torrent = useTorrentControls(control);
   const jobs = jobsQuery.data?.items ?? ([] as Job[]);
-  const retry = useQueueRetryActions(
+  const actions = useQueueActions(
     jobs,
     (id) => control(retryMutation.mutateAsync({ id })).then(() => undefined),
     (targets) => control(retryFailedHttpDownloads(targets)),
+    (action, targets) => control(controlTransfers(action, targets)),
   );
   return {
     ...torrent,
@@ -123,7 +140,6 @@ export function useWorkspaceQueue() {
     isEnqueueing: enqueueMutation.isPending,
     jobs,
     maxConcurrent: schedulerQuery.data?.maxConcurrent ?? 2,
-    pause: (id: string) => control(pauseMutation.mutateAsync({ id })),
     remove: (id: string) => control(removeMutation.mutateAsync({ id })),
     reorder: async (jobIds: string[]) => {
       try {
@@ -132,8 +148,7 @@ export function useWorkspaceQueue() {
         await queryClient.invalidateQueries({ queryKey: workspaceRpc.jobs.list.key() });
       }
     },
-    resume: (id: string) => control(resumeMutation.mutateAsync({ id })),
-    retry,
+    actions,
     setMaxConcurrent: (maxConcurrent: number) =>
       control(schedulerMutation.mutateAsync({ maxConcurrent })),
     sessions: sessionsQuery.data?.items ?? ([] as SessionSummary[]),

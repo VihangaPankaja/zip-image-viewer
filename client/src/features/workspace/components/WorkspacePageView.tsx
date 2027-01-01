@@ -154,11 +154,9 @@ function WorkspaceDownloads({ controller }: ViewProps) {
           const sessionId = queue.jobs.find(({ id }) => id === jobId)?.sessionId;
           if (sessionId) void controller.actions.openSession(sessionId, { fromDownloads: true });
         }}
-        onPause={(id) => void queue.pause(id)}
         onRemove={(id) => void queue.remove(id)}
         onReorder={queue.reorder}
-        onResume={(id) => void queue.resume(id)}
-        retry={queue.retry}
+        controls={queue.actions}
       />
     </>
   );

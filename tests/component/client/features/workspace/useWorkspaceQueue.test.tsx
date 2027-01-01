@@ -1,15 +1,16 @@
+import { jobSchema } from "../../../../../shared/contracts";
 import { ORPCError } from "@orpc/client";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { expect, test, vi } from "vite-plus/test";
 import { workspaceRpc } from "../../../../../client/src/services/orpcClient";
 import { useWorkspaceQueue } from "../../../../../client/src/features/workspace/useWorkspaceQueue";
 
-const reorder = vi.hoisted(() => vi.fn());
+const { reorder, pause } = vi.hoisted(() => ({ reorder: vi.fn(), pause: vi.fn() }));
 vi.mock("../../../../../client/src/services/orpcClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../../client/src/services/orpcClient")>()),
-  workspaceRpcClient: { jobs: { reorder } },
+  workspaceRpcClient: { jobs: { reorder, pause } },
 }));
 
 function seededClient() {
@@ -94,6 +95,54 @@ test("the workspace does not rerender when an unchanged jobs response is refresh
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(renders).toBe(initial);
+  } finally {
+    hook.unmount();
+    client.clear();
+  }
+});
+
+test("serializes overlapping pause requests, separates stale results and continues after failure", async () => {
+  const { client, jobsKey } = seededClient();
+  const items = [4, 3, 2, 1].map((index) =>
+    jobSchema.parse({
+      id: `00000000-0000-4000-8000-00000000000${index}`,
+      url: `https://example.org/${index}.zip`,
+      status: "downloading",
+      phase: "downloading",
+      percent: 25,
+      canPause: true,
+      canResume: true,
+      queuePosition: index,
+      createdAt: index,
+      updatedAt: index,
+    }),
+  );
+  client.setQueryData(jobsKey, { items });
+  const invalidate = vi.spyOn(client, "invalidateQueries").mockResolvedValue();
+  pause
+    .mockRejectedValueOnce(new Error("unavailable"))
+    .mockRejectedValueOnce(new ORPCError("INELIGIBLE", { defined: true, status: 409 }))
+    .mockRejectedValueOnce(new ORPCError("ALREADY_FINISHED", { defined: true, status: 409 }))
+    .mockResolvedValueOnce(items[0]);
+  const hook = renderHook(useWorkspaceQueue, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    act(() => {
+      hook.result.current.actions.pauseAll();
+      hook.result.current.actions.pauseAll();
+      hook.result.current.actions.transferOne("pause", items[0]);
+    });
+    await waitFor(() => expect(hook.result.current.actions.busy).toBe(false));
+    expect(pause.mock.calls).toEqual([...items].reverse().map(({ id }) => [{ id }]));
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(hook.result.current.actions).toMatchObject({
+      busy: false,
+      summary: "Paused 1. 1 failed. 1 already finished. 1 ineligible.",
+      failure: "Could not pause: 1.zip.",
+    });
   } finally {
     hook.unmount();
     client.clear();

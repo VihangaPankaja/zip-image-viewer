@@ -9,29 +9,31 @@ import {
 } from "../../../../../../client/src/features/workspace/components/DownloadManager";
 
 import {
-  useQueueRetryActions,
+  useQueueActions,
   type FailedHttpRetry,
-} from "../../../../../../client/src/features/workspace/useQueueRetryActions";
+} from "../../../../../../client/src/features/workspace/useQueueActions";
 
 function QueueFixture({
+  onTransfer = vi.fn(),
   onRetry,
   onRetryFailed,
   ...props
 }: Omit<
   ComponentProps<typeof DownloadManager>,
-  "retry" | "listStatus" | "listRefreshing" | "onRefresh"
+  "controls" | "listStatus" | "listRefreshing" | "onRefresh"
 > & {
+  onTransfer?: Parameters<typeof useQueueActions>[3];
   onRetry: (id: string) => Promise<void>;
   onRetryFailed: (targets: readonly FailedHttpRetry[]) => Promise<readonly string[]>;
 }) {
-  const retry = useQueueRetryActions(props.jobs, onRetry, onRetryFailed);
+  const controls = useQueueActions(props.jobs, onRetry, onRetryFailed, onTransfer);
   return (
     <DownloadManager
       {...props}
       listStatus="success"
       listRefreshing={false}
       onRefresh={() => undefined}
-      retry={retry}
+      controls={controls}
     />
   );
 }
@@ -82,10 +84,8 @@ describe("DownloadManager", () => {
           onFilePriority={vi.fn()}
           onConfirm={vi.fn()}
           onOpenSession={vi.fn()}
-          onPause={vi.fn()}
           onRemove={vi.fn()}
           onReorder={vi.fn()}
-          onResume={vi.fn()}
           onRetry={vi.fn()}
           onRetryFailed={vi.fn()}
         />,
@@ -121,10 +121,8 @@ describe("DownloadManager", () => {
           onFilePriority={vi.fn()}
           onConfirm={vi.fn()}
           onOpenSession={vi.fn()}
-          onPause={vi.fn()}
           onRemove={remove}
           onReorder={vi.fn()}
-          onResume={vi.fn()}
           onRetry={vi.fn()}
           onRetryFailed={vi.fn()}
         />,
@@ -139,7 +137,9 @@ describe("DownloadManager", () => {
     }
   });
   it("shows live work and exposes pause and priority controls", async () => {
-    const onPause = vi.fn();
+    const onPause = vi
+      .fn()
+      .mockResolvedValue({ succeeded: 1, failed: [], finished: 0, ineligible: 0 });
     const onReorder = vi.fn();
     const user = userEvent.setup();
     render(
@@ -150,10 +150,9 @@ describe("DownloadManager", () => {
         onFilePriority={vi.fn()}
         onConfirm={vi.fn()}
         onOpenSession={vi.fn()}
-        onPause={onPause}
+        onTransfer={onPause}
         onRemove={vi.fn()}
         onReorder={onReorder}
-        onResume={vi.fn()}
         onRetry={vi.fn()}
         onRetryFailed={vi.fn()}
       />,
@@ -186,10 +185,8 @@ describe("DownloadManager", () => {
         onFilePriority={vi.fn()}
         onConfirm={vi.fn()}
         onOpenSession={vi.fn()}
-        onPause={vi.fn()}
         onRemove={vi.fn()}
         onReorder={onReorder}
-        onResume={vi.fn()}
         onRetry={vi.fn()}
         onRetryFailed={vi.fn()}
       />,
@@ -229,10 +226,8 @@ describe("DownloadManager", () => {
         onFilePriority={vi.fn()}
         onConfirm={onConfirm}
         onOpenSession={vi.fn()}
-        onPause={vi.fn()}
         onRemove={vi.fn()}
         onReorder={vi.fn()}
-        onResume={vi.fn()}
         onRetry={vi.fn()}
         onRetryFailed={vi.fn()}
       />,
@@ -268,10 +263,8 @@ describe("DownloadManager", () => {
         onFilePriority={vi.fn()}
         onConfirm={vi.fn().mockRejectedValue(new Error("Confirmation failed"))}
         onOpenSession={vi.fn()}
-        onPause={vi.fn()}
         onRemove={vi.fn()}
         onReorder={vi.fn()}
-        onResume={vi.fn()}
         onRetry={vi.fn()}
         onRetryFailed={vi.fn()}
       />,
@@ -297,10 +290,8 @@ describe("DownloadManager", () => {
         onFilePriority={vi.fn()}
         onConfirm={vi.fn().mockResolvedValue(undefined)}
         onOpenSession={vi.fn()}
-        onPause={vi.fn()}
         onRemove={vi.fn()}
         onReorder={vi.fn()}
-        onResume={vi.fn()}
         onRetry={vi.fn()}
         onRetryFailed={vi.fn()}
       />,
@@ -341,10 +332,8 @@ describe("DownloadManager", () => {
         onFilePriority={vi.fn()}
         onConfirm={vi.fn()}
         onOpenSession={vi.fn()}
-        onPause={vi.fn()}
         onRemove={vi.fn()}
         onReorder={vi.fn()}
-        onResume={vi.fn()}
         onRetry={retry}
         onRetryFailed={retryFailed}
       />,
