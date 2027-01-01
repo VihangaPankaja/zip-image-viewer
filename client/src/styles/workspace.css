@@ -665,6 +665,18 @@
   text-align: center;
 }
 
+@media (width <= 480px) and (height <= 700px) {
+  .download-empty:has(> .empty-state-icon) {
+    min-height: 0;
+    align-content: start;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .download-empty > .empty-state-icon {
+    display: none;
+  }
+}
+
 .download-refresh-error {
   display: flex;
   flex-wrap: wrap;

@@ -38,12 +38,13 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1.23.2
         with:
           cache: true
+          cache-save: false
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile
       - name: Use HTTPS for Ubuntu packages
         run: sudo sed -Ei 's|https?://(azure\.)?archive\.ubuntu\.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources /etc/apt/apt-mirrors.txt
-      - run: vp exec playwright install --with-deps chromium
+      - run: vp exec playwright install --with-deps --only-shell chromium
       # Keep workloads sequential so encoders do not distort measurements.
       - name: Measure host encoders and CPU fallback
         run: vpr benchmark:encoding --output test-results/video-encoding.json

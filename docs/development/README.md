@@ -17,7 +17,7 @@ Run commands from the repository root.
 | `vpr quality`       | Run the full non-browser quality gate and build.       |
 | `vpr build`         | Build the client and server.                           |
 
-`package.json` lists all scripts. `vpr` runs a project script, so use `vpr dev`
+See `package.json` for scripts and `vite.config.ts` for CSS lint and build tasks. `vpr` runs a project script, so use `vpr dev`
 and `vpr build` for the complete app. The built-in `vp dev` and `vp build` run
 only the client.
 
