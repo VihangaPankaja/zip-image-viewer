@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import type { Job } from "../../../../../shared/contracts";
-import { downloadTitle } from "../useQueueRetryActions";
+import { downloadTitle } from "../useQueueActions";
 
 type Props = Pick<ComponentProps<"button">, "disabled" | "onClick"> & {
   job: Job;

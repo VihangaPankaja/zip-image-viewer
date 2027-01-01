@@ -210,6 +210,8 @@ export type VideoTranscodeEntry = {
 };
 
 type TypedErrorCode =
+  | "ALREADY_FINISHED"
+  | "INELIGIBLE"
   | "PASSWORD_REQUIRED"
   | "INVALID_INPUT"
   | "INVALID_JSON"

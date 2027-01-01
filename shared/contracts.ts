@@ -570,11 +570,15 @@ const retryJobContract = oc
     jobControlInputSchema.extend({ expectedFailureAt: z.number().int().nonnegative().optional() }),
   )
   .output(jobSchema);
-const pauseJobContract = oc
+const transferContract = oc.errors({
+  ALREADY_FINISHED: { status: 409, message: "Download already finished." },
+  INELIGIBLE: { status: 409, message: "Download is no longer eligible." },
+});
+const pauseJobContract = transferContract
   .route({ method: "POST", path: "/session-jobs/{id}/pause" })
   .input(jobControlInputSchema)
   .output(jobSchema);
-const resumeJobContract = oc
+const resumeJobContract = transferContract
   .route({ method: "POST", path: "/session-jobs/{id}/resume" })
   .input(jobControlInputSchema)
   .output(jobSchema);
