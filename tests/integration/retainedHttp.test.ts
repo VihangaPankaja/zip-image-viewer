@@ -130,7 +130,15 @@ it.each(["transfer", "changed", "origin", "corrupt", "assembly", "extraction"])(
         if (stage === "corrupt") expect(job.downloadedBytes).toBe(0);
         else expect(job.downloadedBytes).toBeGreaterThan(0);
         expect(job.downloadedBytes).toBeLessThanOrEqual(payload.length);
-        await server.client.jobs.resume({ id });
+        expect(job.canResume).toBe(true);
+        const attempts = await Promise.allSettled([
+          server.client.jobs.resume({ id }),
+          server.client.jobs.resume({ id }),
+        ]);
+        expect(attempts.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+        expect(attempts.find((result) => result.status === "rejected")).toMatchObject({
+          reason: { code: "INELIGIBLE" },
+        });
       }
       const client = server.client;
       if (stage !== "extraction") {

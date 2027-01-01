@@ -1,3 +1,4 @@
+import { pauseSessionJob, resumeSessionJob, type TransferState } from "./transferControls.js";
 import { queueConflictMessage } from "../../../shared/contracts.js";
 import { ApplicationError, type SessionJob } from "../../domain/models.js";
 import { getZipSelection } from "./archiveSelection.js";
@@ -22,7 +23,7 @@ type SessionJobQueueDeps = {
   decrementActiveSessionJobCount: () => void;
   maxActiveSessionJobs: number;
   processSessionJob: (job: SessionJob, confirmed: boolean) => Promise<void>;
-  pauseJob?: (job: SessionJob) => Promise<void>;
+  pauseJob?: TransferState["pauseJob"];
   logEvent: (
     level: "info" | "warn" | "error",
     event: string,
@@ -30,16 +31,13 @@ type SessionJobQueueDeps = {
   ) => void;
 };
 
-type QueueState = SessionJobQueueDeps & {
-  maxConcurrent: number;
-  activeItems: Map<string, QueueItem>;
-  jobs: Map<string, QueueItem>;
-  jobOrder: string[];
-  pausing: Set<string>;
-  requeueAfterActive: Set<string>;
-  stopping: boolean;
-  running: Set<Promise<void>>;
-};
+type QueueState = SessionJobQueueDeps &
+  TransferState & {
+    maxConcurrent: number;
+    jobOrder: string[];
+    stopping: boolean;
+    running: Set<Promise<void>>;
+  };
 
 function validateConcurrency(value: number): void {
   if (Number.isInteger(value) && value >= 1 && value <= 8) return;
@@ -73,6 +71,9 @@ function scheduleSessionJobs(state: QueueState): void {
   ) {
     const next = takeAdmittedSessionJob(state.pendingSessionJobs, state.activeItems);
     if (!next) break;
+    // An aborted worker may have published "paused" after resume was accepted.
+    if (next.job.status === "paused")
+      Object.assign(next.job, { status: "queued", phase: "queued" });
     state.incrementActiveSessionJobCount();
     state.activeItems.set(next.job.id, next);
     const task = state
@@ -163,35 +164,6 @@ function reorderSessionJobs(state: QueueState, jobIds: readonly string[]): void 
       error: error instanceof Error ? error.message : "Unknown",
     });
   });
-}
-
-async function pauseSessionJob(state: QueueState, jobId: string): Promise<SessionJob> {
-  const item = state.activeItems.get(jobId);
-  const pauseJob = state.pauseJob;
-  if (!item || !pauseJob || !item.job.canPause) throw new Error("Job cannot be paused.");
-  item.job.pauseRequested = true;
-  state.pausing.add(jobId);
-  await pauseJob(item.job);
-  return item.job;
-}
-
-function resumeSessionJob(state: QueueState, jobId: string): SessionJob {
-  const item = state.jobs.get(jobId);
-  if (!item || item.job.status !== "paused") throw new Error("Only paused jobs can be resumed.");
-  Object.assign(item.job, {
-    status: "queued",
-    phase: "queued",
-    message: "Waiting to resume",
-    canPause: false,
-  });
-  state.emitJob?.(item.job, {});
-  if (state.activeItems.has(jobId)) state.requeueAfterActive.add(jobId);
-  else if (!state.pendingSessionJobs.some(({ job }) => job.id === jobId)) {
-    state.pendingSessionJobs.push(item);
-    sortPending(state);
-  }
-  scheduleSessionJobs(state);
-  return item.job;
 }
 
 function confirmSessionJob(state: QueueState, jobId: string): SessionJob {
@@ -362,7 +334,8 @@ export function createSessionJobQueue(deps: SessionJobQueueDeps) {
     pauseSessionJob: (jobId: string) => pauseSessionJob(state, jobId),
     reorderSessionJobs: (jobIds: readonly string[]) => reorderSessionJobs(state, jobIds),
     removeSessionJob: (jobId: string) => removeSessionJob(state, jobId),
-    resumeSessionJob: (jobId: string) => resumeSessionJob(state, jobId),
+    resumeSessionJob: (jobId: string) =>
+      resumeSessionJob(state, jobId, (job, confirmed) => enqueueSessionJob(state, job, confirmed)),
     setMaxActiveSessionJobs: (value: number) => setMaxActiveSessionJobs(state, value),
   };
 }

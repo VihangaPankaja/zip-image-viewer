@@ -146,8 +146,10 @@ function createJobsRouter(deps: ServerRpcDependencies) {
     retry: contract.retry.handler(({ input }) =>
       applicationResult(() => deps.retryJob(input.id, input.expectedFailureAt)),
     ),
-    pause: contract.pause.handler(({ input }) => deps.pauseJob(input.id)),
-    resume: contract.resume.handler(({ input }) => deps.resumeJob(input.id)),
+    pause: contract.pause.handler(({ input }) => applicationResult(() => deps.pauseJob(input.id))),
+    resume: contract.resume.handler(({ input }) =>
+      applicationResult(() => deps.resumeJob(input.id)),
+    ),
     remove: contract.remove.handler(({ input }) =>
       applicationResult(() => deps.removeJob(input.id)),
     ),

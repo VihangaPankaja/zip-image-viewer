@@ -243,13 +243,22 @@ it("retains and reverifies selective downloads across graceful and forced restar
         (response) => response.status,
       ),
     ).toBe(404);
+    await server.client.jobs.setFilePriority({ id, fileId: "2", priority: "high" });
     await server.client.jobs.pause({ id });
     await expect
       .poll(async () => (await currentClient().jobs.list()).items[0].phase)
       .toBe("paused");
     await stopServer(server.child);
     server = await startServer(directory, seed.torrentPort);
-    expect((await server.client.jobs.list()).items[0].status).toBe("paused");
+    const restored = (await server.client.jobs.list()).items[0];
+    expect(restored).toMatchObject({
+      id,
+      status: "paused",
+      canResume: true,
+      queuePosition: job.queuePosition,
+    });
+    expect(restored.torrentFiles.map((file) => file.selected)).toEqual([true, true, true]);
+    expect(restored.torrentFiles[2].priority).toBe("high");
     const restoredTree: unknown = await fetch(
       `${server.origin}/api/sessions/${sessionId}/tree`,
     ).then((response) => response.json());

@@ -546,6 +546,7 @@ describe("createSessionJobQueue", () => {
     const queue = createSessionJobQueue(dependencies);
     queue.enqueueSessionJob(job, false);
 
+    job.status = "downloading";
     await queue.pauseSessionJob(job.id);
     await vi.waitFor(() => expect(active).toBe(0));
     expect(dependencies.processSessionJob).toHaveBeenCalledTimes(1);
@@ -575,14 +576,40 @@ describe("createSessionJobQueue", () => {
     });
     const job = createJob("one");
     queue.enqueueSessionJob(job, false);
+    job.status = "downloading";
     await queue.pauseSessionJob(job.id);
+    await expect(queue.pauseSessionJob(job.id)).rejects.toMatchObject({ code: "INELIGIBLE" });
     queue.resumeSessionJob(job.id);
+    // The abort handler finishes after the first resume request.
+    job.status = "paused";
+    expect(() => queue.resumeSessionJob(job.id)).toThrow(/eligible/);
     expect(dependencies.processSessionJob).toHaveBeenCalledTimes(1);
     release?.();
     await vi.waitFor(() => expect(dependencies.processSessionJob).toHaveBeenCalledTimes(2));
+    expect(() => queue.resumeSessionJob(job.id)).toThrow(/eligible/);
     expect(dependencies.getActiveSessionJobCount()).toBe(1);
     release?.();
     await vi.waitFor(() => expect(dependencies.getActiveSessionJobCount()).toBe(0));
+  });
+
+  it("keeps cancellation final during resume and distinguishes completed transfers", async () => {
+    const { queue, releases, deps } = heldQueue(2);
+    const job = createJob("cancel");
+    queue.enqueueSessionJob(job, false);
+    await queue.pauseSessionJob(job.id);
+    queue.resumeSessionJob(job.id);
+    queue.cancelSessionJob(job.id);
+    releases.get(job.id)?.();
+    await vi.waitFor(() => expect(deps.getActiveSessionJobCount()).toBe(0));
+    expect(job.status).toBe("cancelled");
+    expect(() => queue.resumeSessionJob(job.id)).toThrow(/eligible/);
+    const done = createJob("done");
+    done.status = "ready";
+    queue.registerSessionJob(done);
+    await expect(queue.pauseSessionJob(done.id)).rejects.toMatchObject({
+      code: "ALREADY_FINISHED",
+    });
+    expect(() => queue.resumeSessionJob(done.id)).toThrow(/finished/);
   });
 
   it("cancels waiting work before it can start and removes terminal history", async () => {
