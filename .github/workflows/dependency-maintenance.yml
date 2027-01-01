@@ -24,6 +24,7 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1.23.2
         with:
           cache: true
+          cache-save: ${{ github.workflow == 'Dependency maintenance' }}
           run-install: false
           node-version-file: .node-version
       - run: vp install --frozen-lockfile

@@ -6,7 +6,9 @@ export default defineConfig({
   timeout: 30_000,
   workers: 2,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [["html", { open: "never" }], ["github"]] : "list",
+  reporter: process.env.CI
+    ? [["html", { open: "never" }], ["github"], ["./tests/fixtures/attemptReporter.ts"]]
+    : "list",
   use: {
     baseURL: "http://127.0.0.1:5173",
     headless: true,
