@@ -7,6 +7,9 @@
   border-radius: var(--radius-md);
   background: var(--bg-inset);
 }
+.audio-controls:has(> p[data-queue-focus]) {
+  align-self: start;
+}
 .unified-workspace-preview > .preview-panel:has(.audio-controls) {
   flex: 1 0 auto;
 }
@@ -119,6 +122,9 @@
   padding: 0;
   overflow: auto;
   list-style: none;
+}
+.audio-queue li button:focus-visible {
+  outline-offset: -3px;
 }
 .audio-queue li {
   display: grid;

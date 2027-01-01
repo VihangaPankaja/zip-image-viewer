@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -104,7 +104,13 @@ function AudioTransport({ player }: { player: AudioPlayback }) {
   );
 }
 
-function AudioQueue({ player }: { player: AudioPlayback }) {
+function AudioQueue({
+  player,
+  onFocusedRemove,
+}: {
+  player: AudioPlayback;
+  onFocusedRemove: (index: number) => void;
+}) {
   const [limit, setLimit] = useState(50);
   return (
     <details className="audio-queue">
@@ -146,7 +152,11 @@ function AudioQueue({ player }: { player: AudioPlayback }) {
               className="ghost-button"
               type="button"
               aria-label={`Remove ${track.name} from queue`}
-              onClick={() => player.remove(track.path)}
+              data-queue-focus=""
+              onClick={(event) => {
+                if (event.currentTarget === document.activeElement) onFocusedRemove(index);
+                player.remove(track.path);
+              }}
             >
               <Trash2 aria-hidden="true" />
             </button>
@@ -225,6 +235,23 @@ function AudioOptions({ player }: { player: AudioPlayback }) {
   );
 }
 
+function useQueueFocus(queue: AudioPlayback["queue"] | undefined) {
+  const controls = useRef<HTMLDivElement>(null);
+  const removedIndex = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const index = removedIndex.current;
+    if (index === null || !controls.current) return;
+    removedIndex.current = null;
+    const targets = controls.current.querySelectorAll<HTMLElement>("[data-queue-focus]");
+    if (targets.length) targets[Math.min(index, targets.length - 1)].focus();
+  }, [queue]);
+
+  function onFocusedRemove(index: number) {
+    removedIndex.current = index;
+  }
+  return { controls, onFocusedRemove };
+}
+
 export function AudioPlayerControls({
   compact = false,
   brief = false,
@@ -233,11 +260,14 @@ export function AudioPlayerControls({
   brief?: boolean;
 }) {
   const player = useAudioPlayer();
+  const { controls, onFocusedRemove } = useQueueFocus(player?.queue);
   if (!player) return null;
   if (!player.track)
     return (
-      <div className="audio-controls">
-        <p>Queue empty</p>
+      <div ref={controls} className="audio-controls">
+        <p data-queue-focus="" tabIndex={-1}>
+          Queue empty
+        </p>
         <button className="ghost-button" type="button" onClick={player.restoreQueue}>
           Load session audio
         </button>
@@ -246,7 +276,7 @@ export function AudioPlayerControls({
   if (brief) return player.native ? null : <PlayAudioButton player={player} />;
   const { track } = player;
   return (
-    <div className={`audio-controls ${compact ? "audio-controls-compact" : ""}`}>
+    <div ref={controls} className={`audio-controls ${compact ? "audio-controls-compact" : ""}`}>
       {!compact ? (
         <div className="audio-now-playing">
           <AudioArtwork key={track.artwork} src={track.artwork} />
@@ -277,7 +307,7 @@ export function AudioPlayerControls({
       {!compact ? (
         <>
           <AudioOptions player={player} />
-          <AudioQueue player={player} />
+          <AudioQueue player={player} onFocusedRemove={onFocusedRemove} />
         </>
       ) : null}
       <label className="audio-native-choice">
