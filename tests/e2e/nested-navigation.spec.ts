@@ -28,22 +28,25 @@ for (const width of [390, 1440]) {
       await expect(page.getByRole("button", { name: "Open archive", exact: true })).toBeVisible();
       const rootLocation = page.url();
       const open = page.getByRole("button", { name: "Open archive", exact: true });
-      await open.focus();
-      await page.keyboard.press("Enter");
+      if (width === 390) await tapVisibleTarget(open);
+      else await open.click();
       const dialog = page.getByRole("dialog", { name: "Open archive", exact: true });
       await expect(
         dialog.getByRole("checkbox", { name: "read-me.txt", exact: true }),
       ).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(open).toBeFocused();
-      if (width === 390) await tapVisibleTarget(open);
-      else await open.click();
+      await page.keyboard.press("Enter");
       await dialog.getByRole("checkbox", { name: "read-me.txt", exact: true }).check();
       expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
-      await dialog.getByRole("button", { name: "Open selected files", exact: true }).click();
+      await dialog.getByRole("button", { name: "Open selected files", exact: true }).focus();
+      await page.keyboard.press("Enter");
       await expect(
         page.getByText("Text inside a selected nested 7z archive.", { exact: true }),
       ).toBeVisible();
+      const heading = page.getByRole("heading", { name: "read-me.txt", exact: true });
+      await expect(heading).toBeVisible();
+      await expect(heading).toBeFocused();
       const childLocation = page.url();
       expect(childLocation).not.toBe(rootLocation);
       const breadcrumbs = page.getByRole("navigation", { name: "Archive navigation" });

@@ -45,7 +45,12 @@ function PreviewHeader({
   return (
     <div className="panel-header">
       <div className="panel-title-group">
-        <h2 aria-live="polite" title={selectedNode?.name || "Select a file"}>
+        <h2
+          id="preview-title"
+          tabIndex={-1}
+          aria-live="polite"
+          title={selectedNode?.name || "Select a file"}
+        >
           {selectedNode?.name || "Select a file"}
         </h2>
       </div>
