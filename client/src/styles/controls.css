@@ -278,13 +278,18 @@ button:disabled,
   }
 
   .theme-option {
-    flex-wrap: wrap;
     font-size: 0.875rem;
   }
 
   .settings-sheet > .panel-header {
     margin-inline: calc(-1 * var(--space-4));
     padding-inline: var(--space-4);
+  }
+}
+
+@media (width < 390px) {
+  .settings-group-appearance > .theme-options > .theme-option {
+    flex-direction: column;
   }
 }
 
@@ -396,4 +401,23 @@ button:disabled,
 
 dialog::backdrop {
   backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.settings-dialog, .download-dialog)[open],
+  :is(.settings-dialog, .download-dialog)[open]::backdrop {
+    transition: opacity 150ms ease-out;
+  }
+
+  :is(.settings-dialog, .download-dialog)[inert],
+  :is(.settings-dialog, .download-dialog)[inert]::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
+    :is(.settings-dialog, .download-dialog)[open],
+    :is(.settings-dialog, .download-dialog)[open]::backdrop {
+      opacity: 0;
+    }
+  }
 }

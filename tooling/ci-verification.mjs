@@ -82,7 +82,7 @@ export async function findVerifiedPullRequest({ github, context, core, tree }) {
 }
 
 export function verificationPassed(jobs, eventName) {
-  const checks = ["checks", "compatibility", "dependencies", "e2e"];
+  const checks = ["checks", "linux", "compatibility", "dependencies", "e2e"];
   const pr = eventName === "pull_request";
   const reused = eventName === "push" && jobs.prepare?.outputs?.reuse === "true";
   return (

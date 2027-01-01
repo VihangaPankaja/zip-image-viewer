@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supplyVolumesInputSchema, type Job } from "../../../../../shared/contracts";
 import { workspaceRpc, workspaceRpcClient } from "../../../services/orpcClient";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 
 function VolumeUrlsForm({ job }: { job: Job }) {
   const field = useRef<HTMLTextAreaElement>(null);
@@ -67,22 +67,22 @@ function VolumeUrlsForm({ job }: { job: Job }) {
 }
 
 function VolumesDialog({ job, onClose }: { job: Job; onClose: () => void }) {
-  const dialog = useModalDialog();
+  const dialog = useDismissibleDialog(onClose);
   useEffect(() => {
     // The child form mounts before showModal, so focus it once the dialog is open.
-    dialog.current?.querySelector<HTMLTextAreaElement>("textarea:not(:disabled)")?.focus();
-  }, [dialog]);
+    dialog.ref.current?.querySelector<HTMLTextAreaElement>("textarea:not(:disabled)")?.focus();
+  }, [dialog.ref]);
   return (
     <dialog
-      ref={dialog}
+      ref={dialog.ref}
       className="download-dialog archive-password-dialog"
       aria-labelledby="archive-volumes-title"
-      onCancel={onClose}
+      onCancel={dialog.onCancel}
     >
       <div className="download-dialog-sheet">
         <header>
           <h2 id="archive-volumes-title">Supply archive volumes</h2>
-          <button type="button" className="ghost-button" onClick={onClose}>
+          <button type="button" className="ghost-button" onClick={dialog.dismiss}>
             Close
           </button>
         </header>

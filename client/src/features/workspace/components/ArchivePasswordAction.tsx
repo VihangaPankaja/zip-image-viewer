@@ -3,24 +3,24 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Job } from "../../../../../shared/contracts";
 import { workspaceRpc, workspaceRpcClient } from "../../../services/orpcClient";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import { ArchivePasswordForm } from "./ArchivePasswordForm";
 
 function PasswordDialog({ job, onClose }: { job: Job; onClose: () => void }) {
-  const dialog = useModalDialog();
+  const dialog = useDismissibleDialog(onClose);
   const query = useQueryClient();
   const busy = job.status !== "awaiting_password";
   return (
     <dialog
-      ref={dialog}
+      ref={dialog.ref}
       className="download-dialog archive-password-dialog"
       aria-labelledby="archive-password-title"
-      onCancel={onClose}
+      onCancel={dialog.onCancel}
     >
       <div className="download-dialog-sheet">
         <header>
           <h2 id="archive-password-title">Unlock archive</h2>
-          <button type="button" className="ghost-button" onClick={onClose}>
+          <button type="button" className="ghost-button" onClick={dialog.dismiss}>
             Close
           </button>
         </header>

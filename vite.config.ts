@@ -56,7 +56,45 @@ export const bombadilConfig = {
   ],
 } as const;
 
+// Only opt in on clean CI checkouts. Local builds may have untracked inputs or stale outputs.
+const toolchain = [
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  ".node-version",
+  "patches/**",
+  "vite.config.ts",
+  "tsconfig*.json",
+];
+function cachedTask(command: string, inputs: string[], output: string[]) {
+  return {
+    command,
+    cache: {
+      input: [...toolchain, ...inputs],
+      output,
+      env: ["CI", "NODE_ENV", "VITE_*"],
+      remote: false,
+    },
+  };
+}
+
 export default defineConfig({
+  run: {
+    cache: { scripts: false, tasks: process.env.ZIV_CACHE_TASKS === "1" },
+    tasks: {
+      "lint:css": cachedTask(
+        'stylelint "client/src/**/*.css" --max-warnings 0',
+        ["client/src/**/*.css", "stylelint.config.mjs"],
+        [],
+      ),
+      "build:client": cachedTask("vp build", ["client/**", "shared/**"], ["dist/**"]),
+      "build:server": cachedTask(
+        "tsc -p tsconfig.server.json",
+        ["server/**", "shared/**"],
+        ["build/**"],
+      ),
+    },
+  },
   test: {
     root: fileURLToPath(new URL(".", import.meta.url)),
     maxWorkers: 2,

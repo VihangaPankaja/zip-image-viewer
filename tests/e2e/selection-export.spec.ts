@@ -92,6 +92,8 @@ for (const width of [390, 1440]) {
       await expect(
         explorer.getByRole("button", { name: "Download selection", exact: true }),
       ).toBeEnabled();
+      // Axe blends text with the background while the native dialog fades in.
+      await expect(explorer).toHaveCSS("opacity", "1");
       expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "Open explorer", exact: true })).toBeFocused();

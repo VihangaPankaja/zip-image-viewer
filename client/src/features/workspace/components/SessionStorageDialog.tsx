@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { workspaceRpc } from "../../../services/orpcClient";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
 import { LibrarySettings } from "./LibrarySettings";
 import type { LibraryPolicy, SessionStorage } from "../../../../../shared/contracts";
@@ -59,7 +59,7 @@ function useStorageActions({ id, onClose, onDeleted }: Props) {
 type Actions = ReturnType<typeof useStorageActions>;
 
 export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
-  const dialog = useModalDialog();
+  const dialog = useDismissibleDialog(onClose);
   const actions = useStorageActions({ id, onClose, onDeleted });
   const storage = useQuery(workspaceRpc.storage.get.queryOptions({ input: { id }, retry: false }));
   const data = storage.data;
@@ -67,18 +67,23 @@ export function SessionStorageDialog({ id, onClose, onDeleted }: Props) {
   const conflict = draft && JSON.stringify(draft) !== JSON.stringify(data?.library);
   return (
     <dialog
-      ref={dialog}
+      ref={dialog.ref}
       className="download-dialog storage-dialog"
       aria-labelledby="storage-title"
       onCancel={(event) => {
         if (actions.busy) event.preventDefault();
-        else onClose();
+        else dialog.onCancel(event);
       }}
     >
       <div className="storage-dialog-content">
         <header>
           <h2 id="storage-title">Session storage</h2>
-          <button className="ghost-button" type="button" onClick={onClose} disabled={actions.busy}>
+          <button
+            className="ghost-button"
+            type="button"
+            onClick={dialog.dismiss}
+            disabled={actions.busy}
+          >
             Close
           </button>
         </header>
