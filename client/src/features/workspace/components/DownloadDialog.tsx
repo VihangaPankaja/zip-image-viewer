@@ -11,7 +11,7 @@ import {
 } from "../downloadDrafts";
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DownloadOptions } from "../../../types/download";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import { PageDiscoveryForm } from "./PageDiscoveryForm";
 import { MAX_BATCH_URLS } from "../workspaceUrls";
 import { DownloadDialogFooter } from "./DownloadDialogFooter";
@@ -227,7 +227,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
   const [submitError, setSubmitError] = useState("");
   const [fromPage, setFromPage] = useState(false);
   const nextDraftId = useRef(0);
-  const dialogRef = useModalDialog(open);
+  const dialog = useDismissibleDialog(onClose, open);
   if (!open) return null;
   const { lines, overflow, pendingDrafts } = parseDrafts(
     source,
@@ -293,17 +293,17 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
   };
   return (
     <dialog
-      ref={dialogRef}
-      className="download-dialog"
+      ref={dialog.ref}
+      className="download-dialog add-downloads-dialog"
       aria-labelledby="download-dialog-title"
-      onClose={onClose}
+      onCancel={dialog.onCancel}
     >
       {fromPage ? (
         <PageDiscoveryForm
           defaultOptions={defaultOptions}
           onSubmit={onSubmit}
           onBack={() => setFromPage(false)}
-          onClose={onClose}
+          onClose={dialog.dismiss}
         />
       ) : (
         <form
@@ -322,7 +322,7 @@ export function DownloadDialog({ defaultOptions, open, onClose, onSubmit }: Down
             <button type="button" className="ghost-button" onClick={() => setFromPage(true)}>
               From a page
             </button>
-            <button type="button" className="ghost-button" onClick={onClose}>
+            <button type="button" className="ghost-button" onClick={dialog.dismiss}>
               Close
             </button>
           </header>

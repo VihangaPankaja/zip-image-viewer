@@ -5,7 +5,7 @@ import { archiveFiles, changeArchiveSelection } from "../archiveChoices";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ArchiveManifest, Job } from "../../../../../shared/contracts";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import { formatTransferBytes } from "../../../lib/formatterUtils";
 import { workspaceRpc } from "../../../services/orpcClient";
 import { FileGroup } from "./TorrentFileGroups";
@@ -271,7 +271,7 @@ function ArchiveChoices(props: { manifest: ArchiveManifest; job: Job; onClose: (
 }
 
 function ArchiveFileDialog({ job, onClose }: { job: Job; onClose: () => void }) {
-  const dialog = useModalDialog();
+  const dialog = useDismissibleDialog(onClose);
   const manifest = useQuery(
     workspaceRpc.archives.get.queryOptions({
       input: { id: job.id },
@@ -285,15 +285,15 @@ function ArchiveFileDialog({ job, onClose }: { job: Job; onClose: () => void }) 
     job.status === "ready" && !!current && current.extractedCount === current.fileCount;
   return (
     <dialog
-      ref={dialog}
+      ref={dialog.ref}
       className="download-dialog torrent-file-dialog"
       aria-labelledby="archive-file-title"
-      onCancel={onClose}
+      onCancel={dialog.onCancel}
     >
       <div className="download-dialog-sheet archive-file-sheet">
         <header>
           <h2 id="archive-file-title">{readOnly ? "View ZIP contents" : "Choose ZIP contents"}</h2>
-          <button type="button" className="ghost-button" onClick={onClose}>
+          <button type="button" className="ghost-button" onClick={dialog.dismiss}>
             Close
           </button>
         </header>

@@ -402,3 +402,22 @@ button:disabled,
 dialog::backdrop {
   backdrop-filter: blur(6px);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.settings-dialog, .download-dialog)[open],
+  :is(.settings-dialog, .download-dialog)[open]::backdrop {
+    transition: opacity 150ms ease-out;
+  }
+
+  :is(.settings-dialog, .download-dialog)[inert],
+  :is(.settings-dialog, .download-dialog)[inert]::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
+    :is(.settings-dialog, .download-dialog)[open],
+    :is(.settings-dialog, .download-dialog)[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}

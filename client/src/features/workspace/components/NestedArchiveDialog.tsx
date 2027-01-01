@@ -3,7 +3,7 @@ import { NestedChoices } from "./NestedArchiveChoices";
 import { Activity, useEffect, useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { workspaceRpc, workspaceRpcClient } from "../../../services/orpcClient";
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 import type { ArchiveManifest } from "../../../../../shared/contracts";
 import { ArchivePasswordForm } from "./ArchivePasswordForm";
 
@@ -14,7 +14,7 @@ type Props = {
   onOpen: (id: string) => Promise<void>;
 };
 
-function useNestedWork({ id, path, onClose, onOpen }: Props) {
+function useNestedWork({ id, path, onClose, onOpen }: Props, dismiss: () => void) {
   const [closing, setClosing] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [canceling, setCanceling] = useState(false);
@@ -64,7 +64,7 @@ function useNestedWork({ id, path, onClose, onOpen }: Props) {
     setCancelError("");
     try {
       await cancelArchive({ id, path });
-      onClose();
+      dismiss();
     } catch {
       setClosing(false);
       active.current = true;
@@ -110,8 +110,8 @@ function useNestedManifest(id: string, path: string, active: RefObject<boolean>)
 
 export function NestedArchiveDialog(props: Props) {
   const { path } = props;
-  const dialog = useModalDialog();
-  const work = useNestedWork(props);
+  const dialog = useDismissibleDialog(props.onClose);
+  const work = useNestedWork(props, dialog.dismiss);
   const { manifest, extract, opening, openError, close, canceling, cancelError } = work;
   const [selection, setSelection] = useState<string[]>();
   const [returnToSearch, setReturnToSearch] = useState(false);
@@ -119,7 +119,7 @@ export function NestedArchiveDialog(props: Props) {
     manifest.error && "code" in manifest.error && manifest.error.code === "PASSWORD_REQUIRED";
   return (
     <dialog
-      ref={dialog}
+      ref={dialog.ref}
       className="download-dialog torrent-file-dialog"
       aria-labelledby="nested-archive-title"
       onCancel={(event) => {

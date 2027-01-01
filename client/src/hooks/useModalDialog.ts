@@ -30,3 +30,26 @@ export function useModalDialog(open = true) {
   }, [open]);
   return dialogRef;
 }
+
+// Keep the native modal in the top layer until both it and its backdrop finish fading.
+export function useDismissibleDialog(onClose: () => void, open = true) {
+  const ref = useModalDialog(open);
+  function dismiss() {
+    const dialog = ref.current;
+    if (!dialog || dialog.inert) return;
+    dialog.inert = true;
+    const transitions = typeof dialog.getAnimations === "function" ? dialog.getAnimations() : [];
+    if (!transitions.length) {
+      onClose();
+      return;
+    }
+    void Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+      if (ref.current === dialog) onClose();
+    });
+  }
+  function onCancel(event: React.SyntheticEvent<HTMLDialogElement>) {
+    event.preventDefault();
+    dismiss();
+  }
+  return { ref, dismiss, onCancel };
+}

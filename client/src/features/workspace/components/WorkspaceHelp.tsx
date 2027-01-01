@@ -1,18 +1,18 @@
-import { useModalDialog } from "../../../hooks/useModalDialog";
+import { useDismissibleDialog } from "../../../hooks/useModalDialog";
 
 export function WorkspaceHelp({ onClose }: { onClose: () => void }) {
-  const dialog = useModalDialog();
+  const dialog = useDismissibleDialog(onClose);
   return (
     <dialog
-      ref={dialog}
+      ref={dialog.ref}
       className="settings-dialog"
       aria-labelledby="workspace-help-title"
-      onClose={onClose}
+      onCancel={dialog.onCancel}
     >
       <div className="settings-sheet">
         <header className="panel-header">
           <h2 id="workspace-help-title">Help and shortcuts</h2>
-          <button className="ghost-button" type="button" onClick={onClose}>
+          <button className="ghost-button" type="button" onClick={dialog.dismiss}>
             Close
           </button>
         </header>

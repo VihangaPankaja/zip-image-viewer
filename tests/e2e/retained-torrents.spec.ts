@@ -59,6 +59,7 @@ for (const width of [360, 1440]) {
       await page.keyboard.press("Space");
     }
     await expect(dialog.getByRole("status")).toContainText("1 of 3 files selected");
+    await expect(dialog).toHaveCSS("opacity", "1");
     expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
     const start = dialog.getByRole("button", {
       name: "Start selected download",
