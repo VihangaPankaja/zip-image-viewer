@@ -79,3 +79,50 @@ test("short-screen download batches keep submit and close reachable while drafts
     await expect(opener).toBeFocused();
   }
 });
+
+test("workspace tabs keep their labels and share one row with actions in landscape", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const downloads = page.getByRole("tab", { name: "Downloads" });
+  const explore = page.getByRole("tab", { name: "Explore" });
+  const header = page.locator(".workspace-appbar");
+  await expect(downloads).toBeVisible();
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [379, 800],
+    [380, 800],
+    [390, 844],
+    [539, 400],
+    [540, 400],
+    [640, 400],
+    [760, 400],
+    [761, 400],
+    [780, 400],
+    [781, 400],
+    [960, 400],
+    [961, 400],
+    [1440, 900],
+  ]) {
+    await setCssViewport(page, width, height);
+    for (const tab of [downloads, explore]) {
+      await expect(tab).toBeInViewport({ ratio: 1 });
+      const label = tab.locator("span");
+      await expect(label).toHaveCSS("clip-path", "none");
+      expect((await tab.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    const bounds = await header.evaluate((element) => ({
+      height: element.clientHeight,
+      overflow: element.scrollWidth - element.clientWidth,
+    }));
+    expect(bounds.overflow).toBeLessThanOrEqual(1);
+    expect(bounds.height).toBeLessThanOrEqual(width >= 540 ? 70 : 110);
+  }
+  await setCssViewport(page, 390, 844);
+  await tapVisibleTarget(explore);
+  await expect(explore).toHaveAttribute("aria-selected", "true");
+  await explore.press("ArrowLeft");
+  await expect(downloads).toBeFocused();
+  await expect(downloads).toHaveAttribute("aria-selected", "true");
+});
